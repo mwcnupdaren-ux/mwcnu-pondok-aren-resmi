@@ -4839,7 +4839,6 @@ html{scroll-padding-top:110px}
   color:var(--ink)!important;position:relative;padding-left:16px!important;margin:0!important;
 }
 .kt2::before{content:""!important;position:absolute;left:0;top:6%;height:82%;width:4px;border-radius:99px;background:var(--acc)!important}
-.ktlead{color:var(--mut)!important;font-size:.92rem!important;margin:0!important}
 
 /* ── Arsip: main + sidebar populer ── */
 #berita .arch{display:grid!important;grid-template-columns:minmax(0,1fr) 300px!important;gap:28px!important;align-items:start}
@@ -6103,7 +6102,6 @@ html.js-rv .rv.in{transition-delay:var(--rvd,0ms)!important}
 #agenda-home .va{border-bottom-color:var(--hair)!important}
 #agenda-home .va:hover{color:var(--ink)!important;border-bottom-color:var(--ink)!important}
 .agenda-home-head{display:grid;gap:6px}
-.agenda-home-lead{margin:0;color:var(--mut);font-size:.88rem}
 .agenda-home-state{margin:0 0 6px}
 .agenda-home-state .chip.x{background:var(--cream2);color:var(--mut)}
 #agenda-home .ag{margin:0!important}
@@ -9350,12 +9348,6 @@ footer.cie-footer {
   letter-spacing:-.045em!important;
   line-height:1.07!important;
 }
-#agenda-home .agenda-home-lead{
-  margin:10px 0 0!important;
-  color:var(--mut)!important;
-  font-size:.95rem!important;
-  line-height:1.5!important;
-}
 #agenda-home .va{
   display:inline-flex!important;
   align-items:center!important;
@@ -9397,11 +9389,6 @@ footer.cie-footer {
   border-radius:999px!important;
   border:1px solid var(--acc-line)!important;
 }
-.agenda-home-meta .agh-note{
-  color:var(--mut)!important;
-  font-size:.82rem!important;
-}
-
 .agenda-home-grid{
   display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
@@ -10291,5 +10278,155 @@ header .rv,
     :root:not([data-theme="light"]) #berita .search{
       background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239DB5A8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E")!important;
     }
+  }
+}
+
+/* ===============================================================
+   FASE BERANDA — Penyelarasan judul seksi tanpa badge dekoratif
+   Satu sumber aturan untuk ritme judul Sambutan, Layanan, Berita,
+   Agenda, Kas, Kegiatan, dan Banom. Badge/eyebrow dihapus dari
+   markup; status agenda dan kategori kartu diubah jadi label teks
+   biasa agar tidak ada dua sistem gaya yang bertabrakan.
+   =============================================================== */
+
+/* 1. Skala judul seksi seragam di seluruh beranda.
+      Ukuran diturunkan dari ~45px ke ~31px agar judul seksi terbaca
+      sebagai penanda bagian, bukan headline hero. */
+#layanan-home .sh2 h2,
+#beranda-berita .sh2 .kt2,
+#agenda-home .agenda-home-head h2,
+#kas-home .kas-heading h2,
+#kegiatan .sh2 h2,
+#banom .sh2 h2{
+  font-size:clamp(1.5rem,2.2vw,1.95rem)!important;
+  font-weight:700!important;
+  line-height:1.22!important;
+  letter-spacing:-.018em!important;
+}
+
+/* 2. Ruang atas judul dirapatkan karena eyebrow sudah tidak ada. */
+#sambutan .sm-salam{margin-top:0!important}
+#agenda-home .agenda-home-head h2{margin-top:0!important}
+#portal-search .portal-search-copy p{margin-top:0!important}
+
+/* 2b. Batas lebar judul dilepas supaya kalimat judul tidak pecah
+       menjadi tiga baris dan tinggi header tiap seksi seragam. */
+#layanan-home .sh2 h2,
+#banom .sh2 h2{max-width:none!important}
+
+/* 2c. Jarak header ke isi diseragamkan (sebelumnya 34px vs 28px). */
+#beranda-berita .sh2,
+#kegiatan .sh2,
+#agenda-home .sh2,
+#banom .sh2{margin-bottom:28px!important}
+
+/* 2d. "Lihat semua" jadi tautan teks editorial, bukan pil putih. */
+#layanan-home .sh2 .va,
+#beranda-berita .sh2 .va,
+#agenda-home .sh2 .va,
+#kegiatan .sh2 .va,
+#banom .sh2 .va{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  padding:0 0 3px!important;
+  border:0!important;
+  border-bottom:1px solid color-mix(in srgb,currentColor 32%,transparent)!important;
+  border-radius:0!important;
+  background:none!important;
+  box-shadow:none!important;
+  font:600 .82rem/1.4 var(--fz)!important;
+  letter-spacing:.005em!important;
+  color:var(--g2)!important;
+  transform:none!important;
+  transition:gap .2s,color .2s,border-color .2s!important;
+}
+#layanan-home .sh2 .va:hover,
+#beranda-berita .sh2 .va:hover,
+#agenda-home .sh2 .va:hover,
+#kegiatan .sh2 .va:hover,
+#banom .sh2 .va:hover{
+  gap:10px!important;
+  color:var(--ink)!important;
+  border-bottom-color:currentColor!important;
+  background:none!important;
+  transform:none!important;
+}
+#banom .sh2 .va{min-height:0!important}
+@media(max-width:700px){
+  #banom .sh2{align-items:flex-start!important}
+}
+@media(min-width:641px){
+  #agenda-home .sh2{align-items:baseline!important}
+}
+
+/* 3. Status agenda: label teks dengan titik, bukan pil. */
+.agenda-home-meta .agh-badge{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:none!important;
+  color:var(--g2)!important;
+}
+.agenda-home-meta .agh-badge::before{
+  content:""!important;
+  display:inline-block!important;
+  width:6px!important;
+  height:6px!important;
+  margin-right:8px!important;
+  border-radius:50%!important;
+  background:currentColor!important;
+}
+
+/* 4. Kategori agenda: label mikro, bukan chip. */
+#agenda-home .ag-chip{
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:none!important;
+  color:var(--g2)!important;
+  font:700 .68rem/1.4 var(--fz)!important;
+  letter-spacing:.12em!important;
+  text-transform:uppercase!important;
+}
+
+/* 5. Berita utama: komposisi editorial dua kolom di desktop supaya
+      gambar tidak memanjang berlebihan dan teks sejajar di samping. */
+@media(min-width:901px){
+  #beranda-berita .hn-grid.hn-has-4 .hn-main{
+    display:grid!important;
+    grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)!important;
+    align-items:stretch!important;
+  }
+  #beranda-berita .hn-grid.hn-has-4 .hn-main .hn-thumb-main{
+    aspect-ratio:auto!important;
+    height:100%!important;
+    min-height:clamp(320px,30vw,390px)!important;
+  }
+  #beranda-berita .hn-grid.hn-has-4 .hn-main .hn-thumb-main img{
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+  }
+  #beranda-berita .hn-grid.hn-has-4 .hn-main .hn-main-body{
+    justify-content:center!important;
+    padding:clamp(26px,3vw,40px)!important;
+  }
+  #beranda-berita .hn-grid.hn-has-4 .hn-main .hn-read{
+    margin-top:8px!important;
+  }
+}
+
+/* 6. Panel kas: gradien terang dibuat netral di tema gelap. */
+:root[data-theme="dark"] #kas-home .kas-panel{
+  background:linear-gradient(145deg,var(--surf) 40%,color-mix(in srgb,var(--acc) 10%,var(--surf)) 100%)!important;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]):not([data-theme="dark"]) #kas-home .kas-panel{
+    background:linear-gradient(145deg,var(--surf) 40%,color-mix(in srgb,var(--acc) 10%,var(--surf)) 100%)!important;
   }
 }

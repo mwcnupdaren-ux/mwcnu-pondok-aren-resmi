@@ -257,7 +257,7 @@ function homeAgendaDraw(){
   var targetItem=isUpcoming?upcoming[0]:list.filter(function(a){return agDate(a.d)<today}).sort(function(a,b){return agDate(b.d)-agDate(a.d)})[0];
   var h='';
   if(targetItem){
-    h+='<div class="agenda-home-meta"><span class="agh-badge">'+(isUpcoming?'Agenda Terdekat':'Kegiatan Telah Berlangsung')+'</span><span class="agh-note">'+(isUpcoming?'Jadwal kegiatan terverifikasi jam\'iyyah':'Arsip kegiatan terbaru yang telah berlangsung')+'</span></div>';
+    h+='<div class="agenda-home-meta"><span class="agh-badge">'+(isUpcoming?'Agenda Terdekat':'Kegiatan Telah Berlangsung')+'</span></div>';
     h+='<div class="agenda-home-grid">'+agHomeCard(targetItem,!isUpcoming)+'</div>';
   }else{
     h+='<div class="agenda-home-empty"><div class="ag-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="14" r="2"/></svg></div><div class="ag-empty-copy"><b>Belum ada jadwal kegiatan</b><p>Jadwal kegiatan jam\'iyyah berikutnya akan dipublikasikan di sini setelah ditetapkan oleh pengurus.</p></div></div>';
