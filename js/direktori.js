@@ -164,6 +164,9 @@
   function renderTabs() {
     var tb = document.getElementById('tabs');
     if (!tb) return;
+    /* Simpan posisi geser deretan tab (mobile) supaya tidak melompat
+       kembali ke awal setiap kali tab dipilih atau filter berubah. */
+    var keepLeft = tb.scrollLeft;
     var units = unitNames(), h = '';
     h += '<button type="button" data-dir-tab="" aria-selected="' + (F.tab === '' ? 'true' : 'false') + '" role="tab">Semua<small>' + people().length + '</small></button>';
     units.forEach(function (u) {
@@ -171,6 +174,14 @@
         + esc(u.name.replace(/^(Syuriyah|Tanfidziyah) MWCNU Pondok Aren$/i, '$1')) + '<small>' + u.n + '</small></button>';
     });
     tb.innerHTML = h;
+    if (!tb.clientWidth) return;
+    tb.scrollLeft = keepLeft;
+    var sel = tb.querySelector('[aria-selected="true"]');
+    if (!sel) return;
+    var box = tb.getBoundingClientRect(), r = sel.getBoundingClientRect();
+    if (r.left < box.left || r.right > box.right) {
+      tb.scrollLeft += (r.left - box.left) - (tb.clientWidth - r.width) / 2;
+    }
   }
   function renderFilters() {
     var box = document.getElementById('dir-pengurus-filters');

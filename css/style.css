@@ -6224,6 +6224,10 @@ html.js-rv .rv.in{transition-delay:var(--rvd,0ms)!important}
 /* Perkuat keterbacaan judul pada hero hijau khusus halaman struktur. */
 #struktur .struktur-head h2{color:#fff!important}
 
+/* Nama pengurus dibuat lebih tegas dari keterangan jabatannya;
+   sebelumnya keduanya memakai warna --mut sehingga sulit dipindai. */
+#struktur .person b{color:var(--ink)}
+
 #struktur .person.top b{color:#fff!important}
 #struktur .person.top .av{color:#fff!important}
 #struktur .person.top small{color:#D5E8DD!important}
@@ -6232,8 +6236,11 @@ html.js-rv .rv.in{transition-delay:var(--rvd,0ms)!important}
 #struktur #panel .gl{display:grid}
 
 @media(max-width:700px){
-  #struktur .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;overflow:visible;}
-  #struktur .tabs button{width:100%;justify-content:center;padding:9px 8px!important;font-size:.78rem!important}
+  /* Tab bagian tetap satu baris yang bisa digeser. Sebelumnya dipaksa
+     grid 2 kolom, sehingga label panjang seperti "PRNU Jurangmangu
+     Barat" bertumpuk dengan badge jumlah dan tab sebelahnya. */
+  #struktur .tabs{display:flex;flex-wrap:nowrap;width:100%;overflow-x:auto;overflow-y:hidden;padding:5px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  #struktur .tabs button{flex:none;width:auto;min-width:0;min-height:40px;justify-content:center;padding:8px 13px!important;font-size:.78rem!important;white-space:nowrap;scroll-snap-align:start}
 }
 
 /* Route struktur dimuat pada perpindahan hash; kontennya harus tetap tampil
