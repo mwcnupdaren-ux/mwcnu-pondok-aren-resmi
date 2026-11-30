@@ -235,8 +235,8 @@ return '<article class="ag'+(past?' past':'')+'"><div class="agd" aria-label="'+
 function agDraw(){var t0=new Date();t0.setHours(0,0,0,0);
 var up=AG.filter(function(a){return agDate(a.d)>=t0}).sort(function(a,b){return agDate(a.d)-agDate(b.d)}),
 ps=AG.filter(function(a){return agDate(a.d)<t0}).sort(function(a,b){return agDate(b.d)-agDate(a.d)});
-var h='<h3 class="agh">Akan datang</h3>'+(up.length?up.map(function(a){return agCard(a,false)}).join(''):'<div class="ne"><b>Belum ada agenda mendatang</b><span>Agenda berikutnya akan tampil di sini.</span></div>');
-if(ps.length)h+='<h3 class="agh">Sudah lewat</h3>'+ps.map(function(a){return agCard(a,true)}).join('');
+var h='<h3 class="agh">Akan datang<em>'+up.length+'</em></h3>'+(up.length?up.map(function(a){return agCard(a,false)}).join(''):'<div class="ne"><span class="ne-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="ne-copy"><b>Belum ada agenda mendatang</b><span>Agenda berikutnya akan tampil di sini.</span></span></div>');
+if(ps.length)h+='<h3 class="agh">Sudah lewat<em>'+ps.length+'</em></h3>'+ps.map(function(a){return agCard(a,true)}).join('');
 put(document.getElementById('agBox'),h)}
 agDraw();
 function agHomeCard(a,past){var d=agDate(a.d),e=new Date(d.getTime()+90000000);
@@ -1493,3 +1493,63 @@ document.addEventListener('pointermove',function(ev){var c=ev.target.closest&&ev
 /* Direktori organisasi (FASE 2): ambil alih tampilan bila DB sudah berisi.
    Dipanggil paling akhir agar render bawaan app.js selesai lebih dulu. */
 if(window.MWCDIR)window.MWCDIR.init();
+
+/* Hero beranda: keterangan bergaya mesin tik (berulang).
+   Kalimat asli dipindah ke lapisan transparan supaya tinggi paragraf tetap
+   (tidak ada lompatan tata letak) dan pembaca layar tetap menerima kalimat
+   utuh; lapisan animasi ditandai aria-hidden. Tanpa JS, teks tampil biasa.
+   content.js memanggil M.apply() tepat setelah app.js selesai diurai, jadi
+   pembungkusan dijadwalkan ulang sampai lapisan animasi bertahan. */
+(function(){
+  var p=document.getElementById('heroLead');
+  if(!p)return;
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var polls=0;
+  function ensure(){
+    wrap();
+    if(++polls<16)setTimeout(ensure,160);
+  }
+  function wrap(){
+    if(p.querySelector('.tw-live'))return true;
+    var txt=String(p.textContent||'').replace(/\s+/g,' ').trim();
+    if(txt.length<40)return false;
+    var ghost=document.createElement('span'),live=document.createElement('span'),
+        out=document.createElement('span'),caret=document.createElement('i');
+    ghost.className='tw-ghost';ghost.textContent=txt;
+    live.className='tw-live';live.setAttribute('aria-hidden','true');
+    out.className='tw-txt';
+    caret.className='tw-caret';caret.setAttribute('aria-hidden','true');
+    live.appendChild(out);live.appendChild(caret);
+    p.textContent='';
+    p.appendChild(ghost);p.appendChild(live);
+    p.classList.add('is-tw');
+    play(txt,out);
+    return true;
+  }
+  function play(txt,out){
+    var n=txt.length,
+        typeMs=Math.min(4000,Math.max(2400,n*14)),
+        tStep=Math.max(10,Math.round(typeMs/n)),
+        holdMs=3200,
+        eStep=Math.max(16,Math.round(700/Math.max(1,Math.ceil(n/24)))),
+        eChunk=Math.max(3,Math.ceil(n/24)),
+        gapMs=420,
+        i=n;
+    function type(){
+      i++;
+      out.textContent=txt.slice(0,i);
+      if(i>=n){setTimeout(erase,holdMs);return}
+      setTimeout(type,tStep);
+    }
+    function erase(){
+      i-=eChunk;
+      if(i<0)i=0;
+      out.textContent=txt.slice(0,i);
+      if(i===0){setTimeout(type,gapMs);return}
+      setTimeout(erase,eStep);
+    }
+    out.textContent=txt;
+    setTimeout(erase,holdMs);
+  }
+  setTimeout(ensure,120);
+})();
