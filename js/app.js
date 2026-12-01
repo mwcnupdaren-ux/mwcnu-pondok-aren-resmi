@@ -1367,7 +1367,7 @@ P('Nisab (85 g emas)',rp(nis));P('Haul 1 tahun',hl?'Sudah':'Belum');wj=tot>0&&to
 else{var j=Math.max(parseInt(V('ft-jiwa'))||0,0),kg=j*2.5,hb=dig(V('ft-harga'));zk=kg*hb;P('Jumlah jiwa',j);P('Beras per jiwa','2,5 kg');P('Total beras',String(kg).replace('.',',')+' kg','b');P('Harga beras per kg',rp(hb));st=!j?'Isi jumlah jiwa':hb?'Siap ditunaikan':'Isi harga beras per kg';ZK='Zakat Fitrah'}
 P('Status',st,'st');P('Zakat yang harus dibayar',rp(zk)+suf,'res');if(cur=='pg'&&wj)P('Setara per tahun',rp(zk*12));
 put($('zk-tbl'),R.join(''));Z=Math.round(zk);$('zk-pay-btn').disabled=Z<=0}
-seg('zk-seg',function(b){cur=b.getAttribute('data-k');[].forEach.call(document.querySelectorAll('.zk-pn'),function(p){p.hidden=p.getAttribute('data-k')!==cur});calc()});
+seg('zk-seg',function(b){cur=b.getAttribute('data-k');[].forEach.call(document.querySelectorAll('.zk-pn'),function(p){p.hidden=p.getAttribute('data-k')!==cur});var ef=$('zk-emas-fld');if(ef)ef.hidden=cur=='ft';calc()});
 $('zk-calc').addEventListener('input',calc);$('zk-calc').addEventListener('change',calc);calc();
 var J='Zakat';
 seg('dn-seg',function(b){J=b.getAttribute('data-j');$('dn-zj').hidden=J!='Zakat';$('dn-pr').hidden=J=='Zakat'||J=='Kas'});

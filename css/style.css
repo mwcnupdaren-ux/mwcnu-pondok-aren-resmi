@@ -10657,3 +10657,138 @@ header .rv,
 :is(html.onhero,body:not(.inview)) header:not(.sc) #mb#mb:hover{
   background:rgba(255,255,255,.16)!important;
 }
+
+/* = ===============================================================
+   42. ZIS: kalkulator & pembayaran - perbaikan UI/UX
+   = =============================================================== */
+/* Prefiks "Rp" sempat menimpa angka di desktop karena padding-left
+   diturunkan oleh aturan .fld input yang lebih akhir. */
+#zis .rp{position:relative;display:block}
+#zis .rp i{left:15px!important;font-size:.94em;letter-spacing:0!important}
+#zis .rp input{padding-left:46px!important}
+
+/* Aksi utama di atas kalkulator: satu tombol primer, satu sekunder. */
+#zis .zk-go .loc-btn{min-height:44px;justify-content:center;transition:background .18s,border-color .18s,color .18s}
+#zis .zk-go [data-go="zk-calc"]{background:var(--g1)!important;border-color:var(--g1)!important;color:#fff!important}
+#zis .zk-go [data-go="zk-calc"]:hover{background:var(--g2)!important;border-color:var(--g2)!important;color:#fff!important}
+#zis .zk-go [data-go="zk-pay"]{background:var(--surf)!important}
+
+/* Label kecil di atas tabel hasil supaya blok kanan tidak dimulai mendadak. */
+#zis .zk-out-k{display:block;margin:0 0 10px;color:var(--g2);font:700 .66rem/1 var(--fz);letter-spacing:.14em;text-transform:uppercase}
+
+/* Target sentuh minimal 44px (rekomendasi aksesibilitas seluler). */
+#zis .seg button{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#zis .chp button{min-height:44px}
+#zis .bank .loc-btn{min-height:44px}
+#zis .btn:disabled{opacity:.45!important;cursor:not-allowed!important;box-shadow:none!important}
+#zis .seg button:focus-visible,
+#zis .chp button:focus-visible,
+#zis .zk-go .loc-btn:focus-visible,
+#zis .btn:focus-visible{outline:3px solid color-mix(in srgb,var(--g2) 45%,transparent);outline-offset:2px}
+
+/* Angka hasil rata dan mudah dibandingkan. */
+#zis .zk-tbl td:last-child{font-variant-numeric:tabular-nums}
+#zis .zk-tbl .res td:first-child{font-weight:700}
+
+@media(max-width:560px){
+  #zis h2{font-size:1.8rem!important;line-height:1.12!important;letter-spacing:-.03em!important;margin-bottom:12px!important}
+  #zis .pg-lead{font-size:.93rem!important;line-height:1.62!important;margin:0 0 18px!important;max-width:none!important}
+  #zis .zk-go{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+  #zis .zk-go .loc-btn{width:100%;padding:10px 8px!important;font-size:.78rem!important}
+  #zis .zc,#zis .zp{padding:18px 14px!important;border-radius:18px!important;margin-bottom:20px}
+  #zis .zc h3,#zis .zp h3{font-size:1.22rem!important;line-height:1.2!important;margin:8px 0 14px!important;letter-spacing:-.02em!important;word-spacing:.06em!important}
+  #zis .sm-k{font-size:.64rem!important;letter-spacing:.14em!important}
+  #zis .zc-g{gap:22px!important;margin-top:16px!important}
+  #zis .zk-out-k{margin-bottom:8px}
+
+  /* Tab kategori: grid 2x2 yang seimbang, bukan pill raksasa dua baris. */
+  #zis #zk-seg{display:grid!important;grid-template-columns:1fr 1fr!important;gap:4px!important;padding:4px!important;overflow:visible!important;border-radius:16px!important;margin-bottom:16px!important}
+  #zis #zk-seg button{width:100%!important;min-height:46px!important;padding:8px 6px!important;font-size:.82rem!important;line-height:1.2!important;white-space:normal!important;border-radius:12px!important}
+  #zis #zk-seg button.on{border:1px solid var(--hair)!important;background:var(--surf)!important;box-shadow:0 2px 6px rgba(0,0,0,.07)!important}
+  /* Tab jenis pembayaran: tetap satu baris agar cepat dipindai. */
+  #zis #dn-seg{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;margin-bottom:16px!important}
+  #zis #dn-seg button{flex:1 1 0!important;min-width:0!important;padding:8px 4px!important;font-size:.78rem!important}
+
+  #zis .fld{margin-bottom:12px!important;gap:5px!important}
+  #zis .fld>span{font-size:.86rem!important;line-height:1.35}
+  /* 16px mencegah Safari iOS memperbesar halaman saat kolom disentuh. */
+  #zis .fld input,#zis .fld select,#zis .fld textarea{font-size:16px!important;padding:12px 14px!important;border-radius:12px!important}
+  #zis .rp input{padding-left:44px!important}
+  #zis .rp i{left:14px!important}
+  #zis .zk-s{font-size:.78rem!important;line-height:1.5}
+  #zis .chk{min-height:44px;font-size:.86rem!important;margin:0 0 12px!important}
+  #zis .zk-tbl{font-size:.9rem!important}
+  #zis .zk-tbl td{padding:10px 3px!important;line-height:1.4}
+  #zis .zk-tbl .res td{padding:12px!important;font-size:.98rem!important}
+  #zis .zc-out .btn{width:100%;justify-content:center;margin-top:14px!important}
+  #zis .zp{gap:22px!important}
+  #zis .stp{gap:10px!important}
+  #zis .stp li{font-size:.9rem!important;line-height:1.55}
+  #zis .chp{gap:6px!important}
+  #zis .chp button{flex:1 1 30%!important;padding:8px 6px!important;font-size:.8rem!important}
+  #zis #dn-send{width:100%;justify-content:center}
+  #zis .bank{padding:12px 14px!important;gap:10px!important}
+  #zis .bank span{font-size:1.05rem!important}
+  #zis .bank .loc-btn{flex:none;padding:8px 12px!important}
+  #zis .qr img{max-width:180px!important}
+  #zis .chips{gap:8px!important;margin-top:18px!important}
+  #zis .chips .rc{padding:14px 16px!important}
+  #zis .chips .rc b{font-size:.94rem!important}
+  #zis .chips .rc small{font-size:.82rem!important;line-height:1.5}
+}
+
+@media(max-width:380px){
+  #zis .zk-go{grid-template-columns:1fr}
+  #zis #dn-seg button{font-size:.74rem!important}
+  #zis .fld>span{font-size:.83rem!important}
+}
+
+/* Mode gelap: tab aktif dan angka hasil sempat memakai hijau gelap
+   di atas permukaan gelap sehingga nyaris tak terbaca. */
+:root[data-theme="dark"] #zis #zk-seg button.on,
+:root[data-theme="dark"] #zis #dn-seg button.on{
+  background:color-mix(in srgb,var(--g2) 16%,var(--surf))!important;
+  border-color:color-mix(in srgb,var(--g2) 40%,transparent)!important;
+  color:var(--g2)!important;
+}
+:root[data-theme="dark"] #zis .zk-go [data-go="zk-calc"]{
+  background:var(--g2)!important;border-color:var(--g2)!important;color:#04231A!important;
+}
+:root[data-theme="dark"] #zis .zk-tbl .res td{
+  background:color-mix(in srgb,var(--g2) 14%,transparent)!important;
+  color:var(--g2)!important;
+}
+/* Nominal cepat: latar putih + teks terang = tak terbaca di mode gelap. */
+:root[data-theme="dark"] #zis .chp button{
+  background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important;
+}
+:root[data-theme="dark"] #zis .chp button:hover{
+  background:color-mix(in srgb,var(--g2) 12%,var(--bg))!important;border-color:var(--g2)!important;color:var(--ink)!important;
+}
+:root[data-theme="dark"] #zis .stp li::before{
+  background:var(--g2)!important;color:#04231A!important;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #zis .chp button{
+    background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important;
+  }
+  :root:not([data-theme="light"]) #zis .chp button:hover{
+    background:color-mix(in srgb,var(--g2) 12%,var(--bg))!important;border-color:var(--g2)!important;color:var(--ink)!important;
+  }
+  :root:not([data-theme="light"]) #zis .stp li::before{
+    background:var(--g2)!important;color:#04231A!important;
+  }
+  :root:not([data-theme="light"]) #zis #zk-seg button.on,
+  :root:not([data-theme="light"]) #zis #dn-seg button.on{
+    background:color-mix(in srgb,var(--g2) 16%,var(--surf))!important;
+    border-color:color-mix(in srgb,var(--g2) 40%,transparent)!important;
+    color:var(--g2)!important;
+  }
+  :root:not([data-theme="light"]) #zis .zk-go [data-go="zk-calc"]{
+    background:var(--g2)!important;border-color:var(--g2)!important;color:#04231A!important;
+  }
+  :root:not([data-theme="light"]) #zis .zk-tbl .res td{
+    background:color-mix(in srgb,var(--g2) 14%,transparent)!important;
+    color:var(--g2)!important;
+  }
+}
