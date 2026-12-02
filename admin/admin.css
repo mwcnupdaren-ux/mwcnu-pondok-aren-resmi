@@ -224,3 +224,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .pub-opt[disabled]:hover{background:transparent;color:#506158}
 .pubbar-h{flex:1 1 100%;color:var(--mut);font-size:.76rem;line-height:1.4}
 @media(max-width:520px){.pubbar{gap:8px}.pub-opt{padding:7px 13px}.pubbar-h{font-size:.72rem}}
+
+/* ---------- Tabel di editor artikel ---------- */
+.article-editor{overflow-x:auto}
+.article-editor table{width:100%;border-collapse:collapse;margin:1em 0;font-size:.92rem;table-layout:auto;min-width:420px}
+.article-editor th,.article-editor td{border:1px solid #dbe4de;padding:7px 9px;vertical-align:top;text-align:left;min-width:70px}
+.article-editor th{background:#f1f7f3;font-weight:700}
+.article-editor td:focus,.article-editor th:focus{outline:2px solid rgba(28,154,97,.35);outline-offset:-2px}
+
+/* ---------- Dialog sisip tabel ---------- */
+.tbl-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,25,18,.55)}
+.tbl-dialog{width:min(540px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(8,25,18,.28);padding:18px 20px;display:grid;gap:12px}
+.tbl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tbl-head h3{margin:0;font:800 1.02rem var(--fz);color:var(--g1)}
+.tbl-x{width:34px;height:34px;border:0;border-radius:8px;background:#f2f6f3;color:#506158;cursor:pointer;font-size:1.25rem;line-height:1}
+.tbl-x:hover,.tbl-x:focus-visible{background:#e6efe9;color:var(--g2)}
+.tbl-hint{margin:0;color:var(--mut);font-size:.82rem;line-height:1.5}
+.tbl-fld{display:grid;gap:5px;font:700 .78rem var(--fz);color:var(--g1)}
+.tbl-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tbl-note{color:var(--mut);font-size:.75rem;line-height:1.5}
+.tbl-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+@media(max-width:520px){.tbl-row{grid-template-columns:1fr}.tbl-dialog{padding:16px}}
+
+/* ---------- Lampiran PDF ---------- */
+.files{display:grid;gap:8px;margin-top:4px}
+.fileit{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#F7FAF8;flex-wrap:wrap}
+.fico{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:#FDECEC;color:#B3261E;font:800 .62rem/1 var(--fz);letter-spacing:.04em}
+.fmeta{flex:1 1 150px;min-width:0;display:grid;gap:2px}
+.fmeta b{font:700 .86rem/1.35 var(--fz);color:var(--g1);overflow-wrap:anywhere}
+.fmeta small{color:var(--mut);font-size:.74rem}
+.fopen{font:700 .78rem var(--fz);color:var(--g2);text-decoration:none;padding:6px 10px;border-radius:8px;background:#E8F2EC}
+.fopen:hover,.fopen:focus-visible{background:#DCEDE3}
+.files .btn{margin-top:2px;justify-self:start}
+@media(max-width:520px){.fileit{padding:8px 10px}.fmeta{flex-basis:100%;order:2}.fopen,.fileit .act{order:3}}

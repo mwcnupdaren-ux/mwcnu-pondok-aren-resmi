@@ -10792,3 +10792,78 @@ header .rv,
     color:var(--g2)!important;
   }
 }
+
+/* ---------- Tabel artikel (termasuk laporan keuangan) ---------- */
+#baca .abody .art-table-wrap{
+  max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;
+  margin:1.4em 0 1.6em!important;border:1px solid var(--line);border-radius:12px;background:var(--surf);
+}
+#baca .abody .art-table{
+  width:100%!important;min-width:520px;border-collapse:collapse!important;
+  font-family:var(--fz)!important;font-size:.92rem!important;line-height:1.55!important;
+  color:var(--ink2)!important;margin:0!important;
+}
+#baca .abody .art-table th,
+#baca .abody .art-table td{
+  border-bottom:1px solid var(--line)!important;border-right:1px solid var(--line)!important;
+  padding:10px 12px!important;text-align:left!important;vertical-align:top!important;background:transparent!important;
+}
+#baca .abody .art-table th{
+  background:color-mix(in srgb,var(--acc) 8%,var(--surf))!important;
+  font:700 .8rem/1.45 var(--fz)!important;letter-spacing:.02em!important;color:var(--ink)!important;
+  white-space:nowrap;
+}
+#baca .abody .art-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--acc) 3%,transparent)!important}
+#baca .abody .art-table tr:last-child td{border-bottom:0!important}
+#baca .abody .art-table th:last-child,#baca .abody .art-table td:last-child{border-right:0!important}
+#baca .abody .art-table .ta-r{text-align:right!important}
+#baca .abody .art-table .ta-c{text-align:center!important}
+#baca .abody .art-table-wrap:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:700px){
+  #baca .abody .art-table-wrap{margin-left:-4px!important;margin-right:-4px!important;border-radius:10px}
+  #baca .abody .art-table{min-width:460px;font-size:.86rem!important}
+  #baca .abody .art-table th,#baca .abody .art-table td{padding:8px 10px!important}
+}
+
+/* ---------- Lampiran PDF artikel ---------- */
+.ar-lampiran{margin:1.8em 0 0;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--acc) 4%,var(--surf))}
+.ar-lampiran-h{margin:0 0 12px!important;font:800 .78rem/1.2 var(--fz)!important;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.ar-lampiran-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ar-lampiran-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
+.ar-lampiran-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:#FDECEC;color:#B3261E;font:800 .62rem/1 var(--fz);letter-spacing:.04em}
+.ar-lampiran-meta{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.ar-lampiran-meta b{font:700 .9rem/1.35 var(--fz);color:var(--ink);overflow-wrap:anywhere}
+.ar-lampiran-meta small{font-size:.76rem;color:var(--mut)}
+.ar-lampiran-open{flex:none;border:0;cursor:pointer;font:700 .78rem var(--fz);color:#fff;background:var(--g2);padding:9px 14px;border-radius:9px}
+.ar-lampiran-open:hover{filter:brightness(1.08)}
+.ar-lampiran-open:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ar-lampiran-dl{flex:none;font:700 .78rem var(--fz);color:var(--g2);text-decoration:none;padding:9px 12px;border-radius:9px;border:1px solid var(--line)}
+.ar-lampiran-dl:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+@media(max-width:600px){
+  .ar-lampiran{padding:14px}
+  .ar-lampiran-item{flex-wrap:wrap;gap:8px}
+  .ar-lampiran-meta{flex-basis:calc(100% - 52px)}
+  .ar-lampiran-open,.ar-lampiran-dl{flex:1 1 auto;text-align:center}
+}
+/* Modal pratinjau lampiran */
+.lamp-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:24px}
+.lamp-modal-bg{position:absolute;inset:0;background:rgba(6,20,14,.72)}
+.lamp-modal-panel{position:relative;display:flex;flex-direction:column;width:min(1000px,100%);height:min(88vh,900px);background:var(--surf);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.lamp-modal-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surf)}
+.lamp-modal-head b{flex:1 1 auto;min-width:0;font:700 .92rem/1.3 var(--fz);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lamp-modal-acts{display:flex;align-items:center;gap:8px;flex:none}
+.lamp-modal-new{font:700 .78rem var(--fz);color:var(--g2);text-decoration:none;padding:7px 11px;border-radius:8px;border:1px solid var(--line)}
+.lamp-modal-new:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.lamp-modal-x{width:36px;height:36px;border:0;border-radius:9px;background:color-mix(in srgb,var(--acc) 8%,transparent);color:var(--ink);font-size:1.35rem;line-height:1;cursor:pointer}
+.lamp-modal-x:hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.lamp-modal-body{flex:1 1 auto;min-height:0;background:#525659}
+.lamp-modal-frame{width:100%;height:100%;border:0;display:block}
+.lamp-modal-foot{display:flex;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--line);background:var(--surf)}
+.lamp-modal-dl{font:700 .82rem var(--fz);color:#fff;background:var(--g2);text-decoration:none;padding:9px 16px;border-radius:9px}
+.lamp-modal-dl:hover{filter:brightness(1.08)}
+@media(max-width:600px){
+  .lamp-modal{padding:0}
+  .lamp-modal-panel{width:100%;height:100%;border-radius:0}
+  .lamp-modal-head{padding:10px 12px}
+  .lamp-modal-new{display:none}
+}

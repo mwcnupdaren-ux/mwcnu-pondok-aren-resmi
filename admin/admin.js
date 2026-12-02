@@ -13,11 +13,10 @@ var RT = window.MWC_RT;
 var TOPIK = ['Ibadah','Akidah','Akhlak & tasawuf','Muamalah','Keluarga','Waris & wasiat','Amaliyah NU','Lainnya'];
 var HARI = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Ahad','Beberapa hari dalam sepekan'];
 var BIDANG = ['Kepemudaan','Perempuan','Pelajar','Seni Bela Diri','Sosial & Dakwah','Lainnya'];
-/* Kategori artikel terkunci pada empat nilai ini karena aturan RLS di
-   supabase/schema.sql (can_edit) hanya mengizinkan kategori tersebut untuk
-   Pengurus/editor; Jurnalis hanya Literasi dan Opini.
-   Subkategori bebas diatur lewat Pengaturan > Kategori & Subkategori dan
-   disimpan sebagai data artikel (data->>subkategori), jadi tidak menyentuh RLS. */
+/* Kategori bawaan. Sejak fitur kategori kustom, daftar yang dipakai formulir
+   artikel dibaca dari Pengaturan > Kategori & Subkategori (site_settings key
+   "taksonomi"). KATEGORI hanya menjadi cadangan bila pengaturan belum pernah
+   disimpan. Jurnalis tetap dibatasi ke Literasi/Opini sesuai aturan RLS. */
 var KATEGORI = ['Berita','Laporan','Literasi','Opini'];
 var KATEGORI_JURNALIS = ['Literasi','Opini'];
 var SUBCAT_DEFAULT = {
@@ -39,11 +38,12 @@ var T = function (k, l, o) { o = o || {}; o.k = k; o.l = l; o.t = o.t || 'text';
 
 var COLS = {
  berita: { l: 'Berita & Jurnal', g: 'Konten', e: 'jurnalis', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + [d.kategori, d.subkategori].filter(Boolean).join(' › '); }, F: [
-  T('judul','Judul artikel',{req:1}), T('slug','Slug URL',{h:'Dibuat otomatis dari judul. Boleh diubah manual: huruf kecil, angka, dan tanda hubung. Slug yang sudah tersimpan tidak berubah saat judul diedit.'}), T('kategori','Kategori',{t:'select',o:KATEGORI,req:1,h:'Pilih satu kategori. Ketikan bebas tidak lagi dipakai agar kategori artikel tetap seragam.'}),
+  T('judul','Judul artikel',{req:1}), T('slug','Slug URL',{h:'Dibuat otomatis dari judul. Boleh diubah manual: huruf kecil, angka, dan tanda hubung. Slug yang sudah tersimpan tidak berubah saat judul diedit.'}), T('kategori','Kategori',{t:'select',o:KATEGORI,req:1,h:'Pilih satu kategori. Daftar kategori diatur di Pengaturan > Kategori & Subkategori.'}),
   T('subkategori','Subkategori',{t:'select',o:[],h:'Pilihan mengikuti kategori. Daftarnya diatur di Pengaturan > Kategori & Subkategori.'}),
   T('tanggal','Tanggal terbit',{t:'date',req:1}), T('penulis','Penulis',{t:'select',o:['Redaksi MWCNU Pondok Aren'],h:'Pilih dari profil penulis (menu Penulis). Nama ini tampil di artikel bersama profil penulisnya.'}),
   T('foto','Thumbnail / foto utama',{t:'image',f:'berita'}), T('ringkasan','Ringkasan artikel',{t:'area',h:'Dipakai sebagai cuplikan dan deskripsi SEO bila deskripsi SEO dikosongkan.'}),
   T('isi','Isi artikel',{t:'editor',req:1}),
+  T('lampiran','Lampiran PDF',{t:'files',max:5,h:'Unggah dokumen PDF (maks. 10 MB per berkas, maksimal 5 lampiran). Lampiran tampil di bawah artikel dan dapat dibaca langsung tanpa mengunduh. Cocok untuk laporan keuangan bendahara.'}),
   T('tag','Tag / kata kunci',{h:'Pisahkan dengan koma. Contoh: Halal Bi Halal, Pondok Aren'}), T('featured','Tampilkan sebagai sorotan',{t:'bool'}),
   T('lead','Paragraf pembuka khusus',{t:'area'}), T('caption','Keterangan foto'),
   T('meta_judul','Judul SEO',{h:'Idealnya 50–60 karakter. Kosongkan untuk memakai judul artikel.'}), T('meta_desc','Deskripsi SEO',{t:'area',h:'Disarankan 120–160 karakter. Kosongkan untuk memakai ringkasan artikel.'}),
@@ -96,7 +96,7 @@ var SETS = {
  identitas: { l: 'Identitas Organisasi', F: [T('sk1','Keterangan SK (baris 1)',{h:'Tampil pada halaman Struktur Pengurus.'}), T('sk2','Keterangan SK (baris 2)'), T('sk3','Keterangan SK (baris 3)'), T('slogan','Slogan (footer)'), T('org_judul','Judul pengantar beranda'), T('org_deskripsi','Deskripsi pengantar beranda',{t:'area'})] },
  zakat: { l: 'Zakat (Harga Emas)', F: [T('harga_emas','Harga emas per gram (Rp)',{t:'num',h:'Dipakai sebagai nilai awal kalkulator zakat. Nisab = 85 gram.'}), T('acuan','Keterangan acuan',{h:'Contoh: Antam (Logam Mulia) per 13 Okt 2026'})] },
  tipografi: { l: 'Tipografi & Bacaan', F: [T('font_judul','Font judul artikel',{t:'select',o:['Plus Jakarta Sans','Inter','Serif']}), T('font_isi','Font isi artikel',{t:'select',o:['Inter','Plus Jakarta Sans','Serif']}), T('ukuran_isi','Ukuran isi (px)',{t:'num',h:'Standar: 16. Rentang 14–20.'}), T('jarak_baris','Jarak baris',{t:'num',h:'Standar: 1.75. Rentang 1.4–2.2.'}), T('dropcap','Huruf awal besar (drop cap)',{t:'bool'})] },
- taksonomi: { l: 'Kategori & Subkategori', F: [T('subkategori','Daftar subkategori',{t:'repeat',sub:[T('kategori','Kategori',{t:'select',o:KATEGORI,req:1,empty:'Pilih kategori'}),T('daftar','Subkategori',{t:'area',h:'Satu subkategori per baris. Kosongkan bila kategori ini tidak perlu subkategori.'})],h:'Satu kategori satu baris. Urutan di sini menentukan urutan pilihan pada formulir artikel. Hapus barisnya untuk mengosongkan subkategori kategori tersebut.'})] },
+ taksonomi: { l: 'Kategori & Subkategori', F: [T('subkategori','Daftar kategori & subkategori',{t:'repeat',sub:[T('kategori','Nama kategori',{h:'Contoh: Berita, Laporan, atau nama kategori baru. Maksimal 48 karakter. Baris kosong diabaikan saat menyimpan.'}),T('daftar','Subkategori',{t:'area',h:'Satu subkategori per baris. Boleh dikosongkan bila kategori ini tidak perlu subkategori.'})],h:'Satu baris satu kategori. Tambahkan baris untuk kategori baru, hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel.'})] },
  iklan: { l: 'Iklan & Slot Utama', F: [
   T('client','Publisher ID AdSense',{h:'Format ca-pub- diikuti 16 digit. Biarkan kosong jika hanya memakai gambar.'}),
   T('slots','Slot utama per halaman',{t:'repeat',fixed:14,sub:[
@@ -124,7 +124,9 @@ function can(c, data) {
   if (!S.me || !c) return false;
   var role = S.me.role;
   if (role === 'super_admin' || role === 'admin') return true;
-  if (role === 'pengurus' || role === 'editor') return c.e === 'pengurus' || c.e === 'jurnalis' || (c.k === 'berita' && (!data || ['Berita','Laporan','Literasi','Opini'].indexOf(data.kategori) >= 0));
+  /* Pengurus boleh mengelola berita pada kategori apa pun (termasuk kategori
+     kustom). Jurnalis tetap terbatas pada Literasi/Opini, selaras dengan RLS. */
+  if (role === 'pengurus' || role === 'editor') return c.e === 'pengurus' || c.e === 'jurnalis';
   if (role === 'jurnalis') return c.e === 'jurnalis' && (!data || ['Literasi','Opini'].indexOf(data.kategori) >= 0);
   if (role === 'ustadz') return c.e === 'ustadz';
   return false;
@@ -220,7 +222,7 @@ function fieldHTML(f, v) {
   if (f.t === 'category') return h + lab + '<input class="in" id="' + id + '" type="text" list="' + id + '_options" value="' + esc(v) + '" maxlength="48" autocomplete="off"><datalist id="' + id + '_options">' + (f.o || []).map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' + hint + '<span class="em"></span></div>';
   if (f.t === 'editor') return h + lab + '<div class="article-editor-wrap"><div class="article-toolbar" role="toolbar" aria-label="Pemformatan isi artikel">' +
     '<button type="button" data-editor-block="p" title="Paragraf">Paragraf</button><button type="button" data-editor-block="h2" title="Subjudul">Subjudul</button><button type="button" data-editor-block="h3" title="Sub-subjudul">Sub-sub</button><button type="button" data-editor-block="blockquote" title="Kutipan">Kutipan</button><span></span>' +
-    '<button type="button" data-editor-cmd="bold" aria-label="Tebal" title="Tebal (Ctrl+B)"><b>B</b></button><button type="button" data-editor-cmd="italic" aria-label="Miring" title="Miring (Ctrl+I)"><i>I</i></button><button type="button" data-editor-cmd="underline" aria-label="Bergaris bawah" title="Bergaris bawah (Ctrl+U)"><u>U</u></button><button type="button" data-editor-cmd="strikeThrough" aria-label="Coret" title="Coret">S</button><button type="button" data-editor-cmd="insertUnorderedList" aria-label="Daftar berpoin" title="Daftar berpoin">• Daftar</button><button type="button" data-editor-cmd="insertOrderedList" aria-label="Daftar bernomor" title="Daftar bernomor">1. Daftar</button><button type="button" data-editor-cmd="createLink" aria-label="Sisipkan tautan" title="Sisipkan tautan">Tautan</button><button type="button" data-editor-cmd="removeFormat" aria-label="Hapus format" title="Hapus format teks">Hapus format</button><span></span>' +
+    '<button type="button" data-editor-cmd="bold" aria-label="Tebal" title="Tebal (Ctrl+B)"><b>B</b></button><button type="button" data-editor-cmd="italic" aria-label="Miring" title="Miring (Ctrl+I)"><i>I</i></button><button type="button" data-editor-cmd="underline" aria-label="Bergaris bawah" title="Bergaris bawah (Ctrl+U)"><u>U</u></button><button type="button" data-editor-cmd="strikeThrough" aria-label="Coret" title="Coret">S</button><button type="button" data-editor-cmd="insertUnorderedList" aria-label="Daftar berpoin" title="Daftar berpoin">• Daftar</button><button type="button" data-editor-cmd="insertOrderedList" aria-label="Daftar bernomor" title="Daftar bernomor">1. Daftar</button><button type="button" data-editor-table aria-label="Sisipkan tabel" title="Sisipkan tabel laporan">Tabel</button><button type="button" data-editor-cmd="createLink" aria-label="Sisipkan tautan" title="Sisipkan tautan">Tautan</button><button type="button" data-editor-cmd="removeFormat" aria-label="Hapus format" title="Hapus format teks">Hapus format</button><span></span>' +
     '<label class="article-tool-size" title="Ukuran teks terpilih">Ukuran <select class="in" data-editor-size aria-label="Ukuran teks"><option value="">Normal</option><option value="18">Kecil</option><option value="24">Sedang</option><option value="32">Besar</option><option value="42">Judul kutipan</option></select></label><span></span>' +
     '<button type="button" data-editor-cmd="justifyLeft" title="Rata kiri">Kiri</button><button type="button" data-editor-cmd="justifyCenter" title="Rata tengah">Tengah</button><button type="button" data-editor-cmd="justifyRight" title="Rata kanan">Kanan</button></div>' +
     '<div class="article-editor" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Isi artikel" data-placeholder="Mulai menulis artikel di sini…"></div><textarea class="in article-source" hidden>' + esc(v) + '</textarea></div>' +
@@ -239,30 +241,62 @@ function fieldHTML(f, v) {
   if (f.t === 'image') v = safeMediaURL(v);
   if (f.t === 'image') return h + '<span class="lab">' + esc(f.l) + (f.req ? ' *' : '') + '</span><div class="img" data-f="' + (f.f || 'umum') + '" data-png="' + (f.png ? 1 : '') + '" data-max="' + (f.max || 1600) + '"><div class="thumb" style="' + (v ? 'background-image:url(\'' + esc(v) + '\')' : '') + '">' + (v ? '' : 'Belum ada') + '</div><div><label class="btn s g">Pilih gambar<input type="file" accept="image/*" hidden></label> <button type="button" class="btn s o" data-act="imgdel">Hapus</button><input class="in" type="hidden" value="' + esc(v) + '"></div></div>' + hint + '<span class="em"></span></div>';
   if (f.t === 'images') { v = Array.isArray(v) ? v : []; return h + '<span class="lab">' + esc(f.l) + '</span><div class="imgs" data-f="' + (f.f || 'umum') + '" data-max="' + (f.max || 0) + '" data-size="1600">' + v.map(imgItem).join('') + '<label class="btn s g">Tambah gambar<input type="file" accept="image/*" multiple hidden></label></div>' + hint + '<span class="em"></span></div>'; }
+  if (f.t === 'files') { v = Array.isArray(v) ? v : []; return h + '<span class="lab">' + esc(f.l) + '</span><div class="files" data-max="' + (f.max || 5) + '">' + v.map(fileItem).join('') + '<label class="btn s g">Tambah PDF<input type="file" accept="application/pdf,.pdf" multiple hidden></label></div>' + hint + '<span class="em"></span></div>'; }
   if (f.t === 'repeat') { v = Array.isArray(v) ? v : []; while (f.fixed && v.length < f.fixed) v.push({}); return h + '<span class="lab">' + esc(f.l) + '</span>' + hint + '<div class="rep" data-fixed="' + (f.fixed || '') + '">' + v.map(function (r, i) { return rowHTML(f, r, i); }).join('') + '</div>' + (f.fixed ? '' : '<button type="button" class="btn s o" data-act="radd" data-k="' + f.k + '">+ Tambah</button>') + '</div>'; }
   if (f.t === 'color') return h + lab + '<input class="in" id="' + id + '" type="color" value="' + esc(v || '#17352A') + '">' + hint + '</div>';
   var type = f.t === 'date' ? 'date' : f.t === 'num' ? 'number' : f.t === 'url' ? 'url' : 'text';
   return h + lab + '<input class="in" id="' + id + '" type="' + type + '" value="' + esc(v) + '"' + (f.dl ? ' list="dl_' + f.k + '"' : '') + '>' + (f.dl ? '<datalist id="dl_' + f.k + '">' + f.dl.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' : '') + (f.k === 'meta_judul' ? '<small class="seo-count" data-count-for="' + id + '"></small>' : '') + hint + '<span class="em"></span></div>';
 }
 function safeMediaURL(s) { s = String(s || '').trim(); if (/^\/(?!\/)[^\\"'<>]*$/.test(s)) return s; try { var u = new URL(s, location.href); if (u.protocol === 'https:' && u.origin !== location.origin) return u.href; } catch (e) {} return ''; }
+function safeDocURL(s) { s = String(s || '').trim(); try { var u = new URL(s, location.href); if (u.protocol === 'https:' || u.protocol === 'http:') return u.href; } catch (e) {} return ''; }
+function fileSizeLabel(n) { n = Number(n); if (!n || n < 0) return 'Dokumen PDF'; var kb = n / 1024; return kb < 1024 ? 'PDF · ' + Math.max(1, Math.round(kb)) + ' KB' : 'PDF · ' + (kb / 1024).toFixed(1).replace('.', ',') + ' MB'; }
+function fileItem(o) {
+  if (!o || typeof o !== 'object') return '';
+  var url = safeDocURL(o.url); if (!url) return '';
+  var nama = String(o.nama || 'Dokumen.pdf');
+  return '<div class="fileit" data-u="' + esc(url) + '" data-n="' + esc(nama) + '" data-s="' + esc(String(o.ukuran || '')) + '">' +
+    '<span class="fico" aria-hidden="true">PDF</span>' +
+    '<span class="fmeta"><b>' + esc(nama) + '</b><small>' + esc(fileSizeLabel(o.ukuran)) + '</small></span>' +
+    '<a class="fopen" href="' + esc(url) + '" target="_blank" rel="noopener">Lihat</a>' +
+    '<button type="button" class="act d" data-act="filedel">Hapus</button></div>';
+}
 function imgItem(u) { u = safeMediaURL(u); return '<div class="it" data-u="' + esc(u) + '" style="' + (u ? 'background-image:url(\'' + esc(u) + '\')' : '') + '"><button type="button" data-act="imgrm" title="Hapus">&times;</button></div>'; }
 function rowHTML(f, r, i) { return '<div class="rrow" data-f="' + f.k + '"><div class="rh"><span>' + esc(f.l) + ' ' + (i + 1) + '</span>' + (f.fixed ? '' : '<button type="button" class="act d" data-act="rdel">Hapus</button>') + '</div>' + f.sub.map(function (s) { return fieldHTML(s, r[s.k]); }).join('') + '</div>'; }
 function formHTML(F, data) { return F.map(function (f) { return fieldHTML(f, data[f.k]); }).join(''); }
 function articleFormHTML(F, data) {
-  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi'];
+  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi','lampiran'];
   return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div><details class="article-settings"><summary><span>SEO & pengaturan lanjutan</span><small>Tag, metadata pencarian, dan media tambahan</small></summary><div class="article-settings-grid">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) < 0; }), data) + '</div></details>';
+}
+/* Baris taksonomi dari Pengaturan > Kategori & Subkategori.
+   null berarti pengaturan belum pernah disimpan (pakai daftar bawaan);
+   array kosong berarti admin sengaja mengosongkan daftar. */
+function taxonomyRows() {
+  var t = S.set.taksonomi;
+  return t && Array.isArray(t.subkategori) ? t.subkategori : null;
+}
+/* Daftar kategori aktif sesuai urutan baris pengaturan. */
+function taxonomyCategories() {
+  var rows = taxonomyRows();
+  if (rows === null) return KATEGORI.slice();
+  var out = [];
+  rows.forEach(function (r) {
+    var k = String((r && r.kategori) || '').replace(/\s+/g, ' ').trim();
+    if (k && out.indexOf(k) < 0) out.push(k);
+  });
+  return out;
 }
 /* Peta subkategori per kategori untuk formulir artikel.
    Sumbernya Pengaturan > Kategori & Subkategori (site_settings key "taksonomi").
    Bila pengaturan belum pernah disimpan, pakai daftar bawaan. Bila sudah
-   disimpan, isinya dipakai apa adanya — termasuk bila sebuah kategori
-   sengaja dikosongkan. */
+   disimpan, isinya dipakai apa adanya — termasuk kategori kustom dan kategori
+   yang sengaja dikosongkan subkategorinya. */
 function subkategoriMap() {
-  var map = {}; KATEGORI.forEach(function (k) { map[k] = []; });
-  var rows = S.set.taksonomi && S.set.taksonomi.subkategori;
-  if (!Array.isArray(rows)) { KATEGORI.forEach(function (k) { map[k] = SUBCAT_DEFAULT[k].slice(); }); return map; }
+  var map = {}, rows = taxonomyRows();
+  if (rows === null) { KATEGORI.forEach(function (k) { map[k] = SUBCAT_DEFAULT[k].slice(); }); return map; }
+  taxonomyCategories().forEach(function (k) { map[k] = []; });
   rows.forEach(function (r) {
-    var k = String((r && r.kategori) || '').trim(); if (!map[k]) return;
+    var k = String((r && r.kategori) || '').replace(/\s+/g, ' ').trim(); if (!k) return;
+    if (!map[k]) map[k] = [];
     String((r && r.daftar) || '').split(/[\n,;]+/).forEach(function (s) {
       s = String(s || '').replace(/\s+/g, ' ').trim();
       if (s && map[k].indexOf(s) < 0) map[k].push(s);
@@ -311,16 +345,100 @@ function articleInlineHTML(s) {
     .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
     .replace(/\u0002/g, '</span>');
 }
+/* ---------- tabel markdown ---------- */
+/* Format: | judul | judul | lalu | --- | --- | dan baris data.
+   Sel boleh memakai **tebal**, *miring*, [tautan](https://…), dan \| untuk
+   karakter pipa. Perataan kolom memakai ---:, :---:, atau :---. */
+function splitTableRow(line) {
+  var s = String(line == null ? '' : line).trim();
+  if (s.charAt(0) === '|') s = s.slice(1);
+  if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
+  var out = [], cur = '', escaped = false;
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (escaped) { cur += ch; escaped = false; }
+    else if (ch === '\\') { escaped = true; }
+    else if (ch === '|') { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function tableAlignOf(cell) {
+  var c = String(cell || '').trim();
+  var left = c.charAt(0) === ':', right = c.charAt(c.length - 1) === ':';
+  if (left && right) return 'center';
+  if (right) return 'right';
+  return 'left';
+}
+function markdownTableHTML(lines, inlineFn, forEditor) {
+  if (!lines || lines.length < 2) return '';
+  var rows = lines.map(splitTableRow), width = rows[0].length;
+  if (width < 2 || !rows.every(function (r) { return r.length === width; })) return '';
+  if (!rows[1].every(function (c) { return /^:?-{3,}:?$/.test(c); })) return '';
+  var aligns = rows[1].map(tableAlignOf), head = rows[0], body = rows.slice(2);
+  function attr(al) {
+    if (al === 'right') return forEditor ? ' style="text-align:right"' : ' class="ta-r"';
+    if (al === 'center') return forEditor ? ' style="text-align:center"' : ' class="ta-c"';
+    return '';
+  }
+  function cell(tag, value, i) {
+    var html = inlineFn(value);
+    if (forEditor && !html) html = '<br>';
+    return '<' + tag + (tag === 'th' ? ' scope="col"' : '') + attr(aligns[i]) + '>' + html + '</' + tag + '>';
+  }
+  return '<div class="art-table-wrap"><table class="art-table"><thead><tr>' +
+    head.map(function (c, i) { return cell('th', c, i); }).join('') +
+    '</tr></thead><tbody>' +
+    body.map(function (r) { return '<tr>' + r.map(function (c, i) { return cell('td', c, i); }).join('') + '</tr>'; }).join('') +
+    '</tbody></table></div>';
+}
+function tableCellAlign(cell) {
+  var al = (cell && cell.style && cell.style.textAlign) || (cell && cell.getAttribute && cell.getAttribute('align')) || '';
+  if (/right/i.test(al) || (cell && cell.classList && cell.classList.contains('ta-r'))) return 'right';
+  if (/center/i.test(al) || (cell && cell.classList && cell.classList.contains('ta-c'))) return 'center';
+  return 'left';
+}
+function tableToMarkdown(table, inlineFn) {
+  var rows = [].slice.call(table.rows || []);
+  if (!rows.length) return '';
+  var headRow = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0] : rows[0];
+  var headCells = [].slice.call(headRow.children);
+  if (!headCells.length) return '';
+  var width = headCells.length;
+  function cellText(cell) {
+    if (!cell) return '';
+    return String(inlineFn(cell) || '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var lines = [
+    '| ' + headCells.map(cellText).join(' | ') + ' |',
+    '| ' + headCells.map(function (cell) { var al = tableCellAlign(cell); return al === 'right' ? '---:' : al === 'center' ? ':---:' : '---'; }).join(' | ') + ' |'
+  ];
+  rows.forEach(function (tr) {
+    if (tr === headRow) return;
+    var cells = [].slice.call(tr.children), out = [];
+    for (var i = 0; i < width; i++) out.push(cellText(cells[i]));
+    lines.push('| ' + out.join(' | ') + ' |');
+  });
+  return lines.join('\n');
+}
 function articleMarkdownHTML(s) {
   var blocks = String(s || '').replace(/\r/g, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
-  return blocks.map(function (block) {
+  var html = blocks.map(function (block) {
     var lines = block.split('\n'), first = lines[0].trim(), m;
     if ((m = first.match(/^#{2,3}\s+(.+)$/))) return '<h2>' + articleInlineHTML(m[1]) + '</h2>';
+    var tbl = markdownTableHTML(lines, articleInlineHTML, true);
+    if (tbl) return tbl;
     if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
     if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
     if (lines.every(function (line) { return /^\s*&gt;\s?/.test(esc(line)); })) return '<blockquote><p>' + lines.map(function (line) { return articleInlineHTML(line.replace(/^\s*>\s?/, '')); }).join('<br>') + '</p></blockquote>';
     return '<p>' + lines.map(articleInlineHTML).join('<br>') + '</p>';
   }).join('');
+  /* Tabel di akhir artikel: sediakan paragraf kosong agar kursor bisa
+     diletakkan setelah tabel saat artikel dibuka kembali. Paragraf kosong
+     ini tidak ikut tersimpan karena artikelEditorMarkdown membuangnya. */
+  if (/<\/table><\/div>$/.test(html)) html += '<p><br></p>';
+  return html;
 }
 function articleEditorMarkdown(root) {
   function inline(node) {
@@ -348,6 +466,13 @@ function articleEditorMarkdown(root) {
     if (node.nodeType === 3) return node.nodeValue.trim();
     if (node.nodeType !== 1) return '';
     var tag = node.tagName.toLowerCase();
+    if (tag === 'table') return tableToMarkdown(node, inline);
+    if (tag === 'div' && node.classList && node.classList.contains('art-table-wrap')) {
+      /* Hanya pembungkus tabel (art-table-wrap) yang dikonversi; div lain
+         yang juga memuat teks jangan sampai kehilangan isinya. */
+      var tbl = node.querySelector('table');
+      if (tbl) return tableToMarkdown(tbl, inline);
+    }
     if (tag === 'ul' || tag === 'ol') return [].map.call(node.children, function (li, i) { return (tag === 'ul' ? '- ' : (i + 1) + '. ') + inline(li).trim(); }).join('\n');
     if (tag === 'blockquote') return inline(node).split('\n').map(function (line) { return '> ' + line; }).join('\n');
     var value = inline(node).trim();
@@ -359,6 +484,77 @@ function articleEditorMarkdown(root) {
     return value;
   }
   return [].map.call(root.childNodes, block).filter(Boolean).join('\n\n').trim();
+}
+/* Dialog tabel: pengguna menentukan kolom, jumlah baris, dan kolom angka
+   yang rata kanan. Tabel disisipkan ke editor sebagai HTML, lalu diubah lagi
+   menjadi markdown saat disimpan agar tetap satu format dengan isi artikel. */
+function openTableDialog(editor, sync) {
+  var old = document.querySelector('.tbl-backdrop'); if (old) old.remove();
+  var wrap = document.createElement('div');
+  wrap.className = 'tbl-backdrop';
+  wrap.innerHTML = '<div class="tbl-dialog" role="dialog" aria-modal="true" aria-labelledby="tblTitle">' +
+    '<div class="tbl-head"><h3 id="tblTitle">Sisipkan tabel</h3><button type="button" class="tbl-x" data-tbl-cancel aria-label="Tutup">&times;</button></div>' +
+    '<p class="tbl-hint">Cocok untuk laporan keuangan. Tulis nama kolom, tentukan jumlah baris data, lalu isi sel langsung di editor.</p>' +
+    '<label class="tbl-fld">Nama kolom <input class="in" id="tblCols" value="No | Uraian | Jumlah (Rp)" maxlength="240"></label>' +
+    '<div class="tbl-row"><label class="tbl-fld">Jumlah baris data <input class="in" id="tblRows" type="number" min="1" max="40" value="5"></label><label class="tbl-fld">Kolom rata kanan <input class="in" id="tblRight" value="3" placeholder="Contoh: 3,4"></label></div>' +
+    '<small class="tbl-note">Nama kolom dipisahkan tanda <b>|</b>. Kolom rata kanan diisi nomor kolom (1 = kolom pertama), cocok untuk nominal rupiah.</small>' +
+    '<div class="tbl-actions"><button type="button" class="btn o" data-tbl-cancel>Batal</button><button type="button" class="btn g" data-tbl-insert>Sisipkan tabel</button></div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  var colsIn = $('#tblCols', wrap), rowsIn = $('#tblRows', wrap), rightIn = $('#tblRight', wrap);
+  /* Simpan posisi kursor sebelum fokus pindah ke dialog. */
+  var savedRange = null;
+  try { var s0 = window.getSelection(); if (s0 && s0.rangeCount) { var r0 = s0.getRangeAt(0); if (editor.contains(r0.commonAncestorContainer)) savedRange = r0.cloneRange(); } } catch (e) {}
+  colsIn.focus(); colsIn.select();
+  function close() { wrap.remove(); document.removeEventListener('keydown', onKey); editor.focus(); }
+  function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+  $$('[data-tbl-cancel]', wrap).forEach(function (b) { b.addEventListener('click', close); });
+  $('[data-tbl-insert]', wrap).addEventListener('click', function () {
+    var cols = String(colsIn.value || '').split('|').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    if (cols.length < 2 || cols.length > 10) return toast('Isi 2–10 nama kolom, dipisahkan tanda |.', 1);
+    var n = parseInt(rowsIn.value, 10); if (!(n >= 1 && n <= 40)) return toast('Jumlah baris data harus 1–40.', 1);
+    var right = {};
+    String(rightIn.value || '').split(/[,;\s]+/).forEach(function (v) { var i = parseInt(v, 10); if (i >= 1 && i <= cols.length) right[i - 1] = true; });
+    var table = document.createElement('table');
+    table.className = 'art-table';
+    var thead = document.createElement('thead'), trh = document.createElement('tr');
+    cols.forEach(function (c, i) { var th = document.createElement('th'); th.scope = 'col'; th.textContent = c; if (right[i]) th.style.textAlign = 'right'; trh.appendChild(th); });
+    thead.appendChild(trh); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    for (var r = 0; r < n; r++) {
+      var tr = document.createElement('tr');
+      for (var c = 0; c < cols.length; c++) { var td = document.createElement('td'); td.innerHTML = '<br>'; if (right[c]) td.style.textAlign = 'right'; tr.appendChild(td); }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    var sel = window.getSelection(), inserted = false;
+    if (savedRange) {
+      try {
+        /* Sisipkan sebagai blok sendiri, bukan di dalam <p>, agar struktur
+           HTML tetap valid dan tabel tampil penuh. */
+        var top = savedRange.startContainer;
+        while (top && top !== editor && top.parentNode !== editor) top = top.parentNode;
+        if (top && top.nodeType !== 1) top = top.parentNode;
+        if (top && top !== editor) {
+          if (top.tagName === 'LI' && top.parentNode) top = top.parentNode;
+          editor.insertBefore(table, top.nextSibling);
+        } else {
+          savedRange.deleteContents(); savedRange.insertNode(table);
+        }
+        inserted = true;
+      } catch (e) {}
+    }
+    if (!inserted) editor.appendChild(table);
+    var p = document.createElement('p'); p.innerHTML = '<br>';
+    if (inserted && table.parentNode) table.parentNode.insertBefore(p, table.nextSibling); else editor.appendChild(p);
+    close(); sync();
+    try {
+      var first = table.querySelector('tbody td') || table.querySelector('th');
+      if (first && sel) { var r2 = document.createRange(); r2.selectNodeContents(first); sel.removeAllRanges(); sel.addRange(r2); }
+    } catch (e) {}
+  });
 }
 function initArticleEditor(form) {
   $$('.article-editor', form).forEach(function (editor) {
@@ -390,6 +586,7 @@ function initArticleEditor(form) {
     if (sizeSelect) sizeSelect.addEventListener('change', function () { var px = +sizeSelect.value; sizeSelect.value = ''; if (px) { editor.focus(); applySize(px); } });
     toolbar.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; editor.focus();
+      if (b.hasAttribute('data-editor-table')) { openTableDialog(editor, sync); return; }
       if (b.hasAttribute('data-editor-block')) document.execCommand('formatBlock', false, b.getAttribute('data-editor-block'));
       else {
         var cmd = b.getAttribute('data-editor-cmd');
@@ -431,6 +628,7 @@ function readField(w, f) {
   var el = f.t === 'editor' ? $('.article-source', w) : $('.in', w);
   if (f.t === 'bool') return el.checked;
   if (f.t === 'images') return $$('.it', w).map(function (e) { return e.getAttribute('data-u'); });
+  if (f.t === 'files') return $$('.fileit', w).map(function (e) { return { url: e.getAttribute('data-u'), nama: e.getAttribute('data-n'), ukuran: Number(e.getAttribute('data-s')) || 0 }; });
   if (f.t === 'repeat') return $$('.rrow', w).map(function (row) { return readForm(row, f.sub); });
   if (f.t === 'num') return el.value === '' ? '' : Number(el.value);
   var v = el.value.trim(); if (f.k === 'youtube') v = ytId(v); return v;
@@ -472,11 +670,37 @@ function upload(file, folder, max, png) {
     return sb.storage.from('media').upload(path, b, { contentType: b.type, cacheControl: '31536000' }).then(function (r) { if (r.error) throw r.error; return sb.storage.from('media').getPublicUrl(path).data.publicUrl; });
   });
 }
+/* Lampiran PDF: tidak dikompres, diunggah apa adanya ke bucket "dokumen".
+   Batas 10 MB mengikuti konfigurasi bucket pada patch SQL. */
+function uploadDoc(file) {
+  return new Promise(function (res, rej) {
+    var nama = String(file.name || 'Dokumen.pdf');
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(nama)) return rej(new Error('Hanya berkas PDF yang dapat dilampirkan.'));
+    if (file.size > 10 * 1024 * 1024) return rej(new Error('Ukuran PDF maksimal 10 MB.'));
+    var path = 'berita/' + new Date().getFullYear() + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.pdf';
+    sb.storage.from('dokumen').upload(path, file, { contentType: 'application/pdf', cacheControl: '31536000' }).then(function (r) {
+      if (r.error) throw r.error;
+      res({ url: sb.storage.from('dokumen').getPublicUrl(path).data.publicUrl, nama: nama, ukuran: file.size });
+    }).catch(rej);
+  });
+}
 function bindForm(el) {
   el.addEventListener('input', function () { S.dirty = true; });
   el.addEventListener('change', function (e) {
     var t = e.target; S.dirty = true;
     if (t.type !== 'file' || !t.files.length) return;
+    var fbox = t.closest('.files');
+    if (fbox) {
+      var docs = [].slice.call(t.files), flim = +fbox.getAttribute('data-max') || 5, fhave = $$('.fileit', fbox).length;
+      if (fhave + docs.length > flim) { toast('Maksimal ' + flim + ' lampiran PDF.', 1); t.value = ''; return; }
+      toast('Mengunggah lampiran…');
+      Promise.all(docs.map(uploadDoc)).then(function (items) {
+        var add = $('label', fbox);
+        items.forEach(function (d) { add.insertAdjacentHTML('beforebegin', fileItem(d)); });
+        toast('Lampiran terunggah.'); t.value = '';
+      }).catch(function (e) { toast('Gagal mengunggah: ' + errMsg(e), 1); t.value = ''; });
+      return;
+    }
     var box = t.closest('.img') || t.closest('.imgs'); if (!box) return;
     var files = [].slice.call(t.files), folder = box.getAttribute('data-f'), png = box.getAttribute('data-png') === '1';
     var max = +(box.getAttribute('data-size') || box.getAttribute('data-max') || 1600);
@@ -492,6 +716,7 @@ function bindForm(el) {
     var b = e.target.closest('[data-act]'); if (!b) return; var a = b.getAttribute('data-act');
     if (a === 'imgdel') { var bx = b.closest('.img'); $('.in', bx).value = ''; var th = $('.thumb', bx); th.style.backgroundImage = ''; th.textContent = 'Belum ada'; S.dirty = true; }
     if (a === 'imgrm') { b.closest('.it').remove(); S.dirty = true; }
+    if (a === 'filedel') { b.closest('.fileit').remove(); S.dirty = true; }
     if (a === 'rdel') { b.closest('.rrow').remove(); S.dirty = true; }
     if (a === 'radd') { var f = el.__F.filter(function (x) { return x.k === b.getAttribute('data-k'); })[0], rep = $('.rep', b.parentNode); rep.insertAdjacentHTML('beforeend', rowHTML(f, {}, $$('.rrow', rep).length)); S.dirty = true; }
   });
@@ -625,7 +850,8 @@ async function viewEdit(key, id) {
   /* FASE 10H: muat profil penulis agar pemilih penulis pada form artikel terisi. */
   if (key === 'berita') { try { var _ar = await sb.from('author_profiles').select('id,nama,email,published').order('nama', { ascending: true }); S.authors = (_ar.error ? [] : _ar.data) || []; } catch (e) { S.authors = []; } }
 
-  var data = item ? item.data : (key === 'layanan' ? { tampil: true } : (key === 'berita' ? { kategori: S.me.role === 'jurnalis' ? 'Literasi' : 'Berita', penulis: '' } : {}));
+  var _kategoriAwal = S.me.role === 'jurnalis' ? 'Literasi' : (taxonomyCategories()[0] || 'Berita');
+  var data = item ? item.data : (key === 'layanan' ? { tampil: true } : (key === 'berita' ? { kategori: _kategoriAwal, penulis: '' } : {}));
   var _missingAuthor = null;
   if (key === 'berita') {
     /* Pemilih penulis memakai id profil sebagai nilai, sedangkan data.penulis
@@ -659,7 +885,7 @@ async function viewEdit(key, id) {
     else if (_st === 'draft') hint += '<div class="note">Status: <b>draf</b>. Bila sudah siap, ajukan tinjauan agar editor dapat memeriksa sebelum terbit.</div>';
   }
   var fields = c.F.map(function (f) {
-    if (key === 'berita' && f.k === 'kategori') { var ff = Object.assign({}, f); ff.o = S.me.role === 'jurnalis' ? KATEGORI_JURNALIS : KATEGORI; ff.h = 'Pilih satu kategori.' + (S.me.role === 'jurnalis' ? ' Peran Jurnalis hanya dapat memilih Literasi dan Opini.' : ''); return ff; }
+    if (key === 'berita' && f.k === 'kategori') { var ff = Object.assign({}, f); ff.o = S.me.role === 'jurnalis' ? KATEGORI_JURNALIS : taxonomyCategories(); ff.h = 'Pilih satu kategori.' + (S.me.role === 'jurnalis' ? ' Peran Jurnalis hanya dapat memilih Literasi dan Opini.' : ' Kategori dan subkategori diatur di Pengaturan > Kategori & Subkategori.'); return ff; }
     /* Subkategori mengikuti kategori yang sedang dipilih. */
     if (key === 'berita' && f.k === 'subkategori') { var fs = Object.assign({}, f); fs.o = (subkategoriMap()[data.kategori] || []).slice(); fs.empty = 'Tanpa subkategori'; return fs; }
     /* Opsi penulis diambil dari tabel author_profiles (satu akun satu profil). */
@@ -805,10 +1031,11 @@ function viewSet(key) {
   var data = S.set[key] || {};
   if (key === 'iklan') data = Object.assign({}, data, { slots: Array.isArray(data.slots) ? data.slots : AD_ROUTES.map(function (r) { return { page:r.v, active:false, mode:'Gambar' }; }) });
   /* Taksonomi: tampilkan daftar bawaan pada kunjungan pertama agar admin
-     melihat contoh nyata yang tinggal diedit. */
+     melihat contoh nyata yang tinggal diedit. Bila pengaturan sudah ada,
+     isinya dipakai apa adanya (termasuk kategori kustom). */
   if (key === 'taksonomi') data = Object.assign({}, data, { subkategori: Array.isArray(data.subkategori) ? data.subkategori : KATEGORI.map(function (k) { return { kategori: k, daftar: SUBCAT_DEFAULT[k].join('\n') }; }) });
   var intro = key === 'iklan' ? '<div class="note">Setiap halaman memiliki satu slot Utama. Pilih Gambar untuk mengunggah banner, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
-    : key === 'taksonomi' ? '<div class="note">Daftar ini menjadi pilihan <b>Subkategori</b> pada formulir artikel. Kategori artikel tetap empat: ' + KATEGORI.join(', ') + '. Subkategori yang dihapus tidak tampil lagi pada artikel baru; artikel lama tetap menyimpan subkategorinya sampai diedit.</div>'
+    : key === 'taksonomi' ? '<div class="note">Kategori dan subkategori artikel sepenuhnya dapat Anda atur sendiri. Tambahkan baris untuk kategori baru, isi subkategori satu per baris, dan hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel. Minimal satu kategori harus tersedia.</div>'
     : '';
   shell(c.l, 'set/' + key, intro + '<form class="form panel" id="form" novalidate>' + formHTML(c.F, data) + '<div class="foot"><button class="btn g" id="save" type="submit">Simpan</button></div></form>');
   var form = $('#form'); form.__F = c.F; bindForm(form);
@@ -841,10 +1068,22 @@ function viewSet(key) {
       if ((d.slots || []).some(function (slot) { return slot.active && slot.mode === 'Google AdSense'; }) && !/^ca-pub-\d{16}$/.test(d.client || '')) return toast('Isi Publisher ID AdSense sebelum mengaktifkan slot AdSense.', 1);
     }
     if (key === 'taksonomi') {
-      var seen = {}, dupe = false;
-      (d.subkategori || []).forEach(function (row) { if (!row.kategori) return; if (seen[row.kategori]) dupe = true; seen[row.kategori] = true; });
-      if (dupe) return toast('Setiap kategori cukup satu baris. Gabungkan subkategorinya dalam satu baris.', 1);
-      (d.subkategori || []).forEach(function (row) { if (row.daftar) row.daftar = row.daftar.split(/[\n,;]+/).map(function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).join('\n'); });
+      var rows = (d.subkategori || []).filter(function (row) { return String((row && row.kategori) || '').trim() || String((row && row.daftar) || '').trim(); });
+      if (!rows.length) return toast('Tambahkan minimal satu kategori.', 1);
+      var seen = {}, normalized = [];
+      for (var ri = 0; ri < rows.length; ri++) {
+        var row = rows[ri];
+        var name = String(row.kategori || '').replace(/\s+/g, ' ').trim();
+        if (!name) return toast('Nama kategori wajib diisi.', 1);
+        if (name.length > 48) return toast('Nama kategori maksimal 48 karakter.', 1);
+        var keyName = name.toLowerCase();
+        if (seen[keyName]) return toast('Nama kategori tidak boleh sama. Gabungkan subkategorinya dalam satu baris.', 1);
+        seen[keyName] = true;
+        row.kategori = name;
+        row.daftar = String(row.daftar || '').split(/[\n,;]+/).map(function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).join('\n');
+        normalized.push(row);
+      }
+      d.subkategori = normalized;
     }
     var btn = $('#save'); btn.disabled = true;
     try { await saveSet(key, Object.assign({}, data, d)); S.dirty = false; toast('Tersimpan. Muat ulang situs untuk melihat hasilnya.'); }

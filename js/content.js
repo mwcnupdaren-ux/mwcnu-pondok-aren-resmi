@@ -11,6 +11,46 @@
   M.kv = function (s) { return M.lines(s).map(function (l) { var i = l.indexOf(':'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }); };
   M.yt = function (s) { s = String(s || '').trim(); var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : s; };
   M.mark = function (s) { return M.esc(s).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>'); };
+  /* Tabel markdown: | judul | judul | + | --- | ---: | + baris data.
+     Perataan kolom memakai ---:, :---:, atau :---. Sel mendukung **tebal**,
+     *miring*, [tautan](https://…), dan \| untuk karakter pipa. */
+  function splitTableRow(line) {
+    var s = String(line == null ? '' : line).trim();
+    if (s.charAt(0) === '|') s = s.slice(1);
+    if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
+    var out = [], cur = '', escaped = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (escaped) { cur += ch; escaped = false; }
+      else if (ch === '\\') { escaped = true; }
+      else if (ch === '|') { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  function tableAlignOf(cell) {
+    var c = String(cell || '').trim();
+    var left = c.charAt(0) === ':', right = c.charAt(c.length - 1) === ':';
+    if (left && right) return 'center';
+    if (right) return 'right';
+    return 'left';
+  }
+  function markdownTableHTML(lines, inlineFn) {
+    if (!lines || lines.length < 2) return '';
+    var rows = lines.map(splitTableRow), width = rows[0].length;
+    if (width < 2 || !rows.every(function (r) { return r.length === width; })) return '';
+    if (!rows[1].every(function (c) { return /^:?-{3,}:?$/.test(c); })) return '';
+    var aligns = rows[1].map(tableAlignOf), head = rows[0], body = rows.slice(2);
+    function attr(al) { return al === 'right' ? ' class="ta-r"' : al === 'center' ? ' class="ta-c"' : ''; }
+    /* tabindex membuat tabel lebar dapat digeser dengan keyboard; region
+       memberi nama agar pembaca layar mengumumkan konteksnya. */
+    return '<div class="art-table-wrap" role="region" aria-label="Tabel artikel" tabindex="0"><table class="art-table"><thead><tr>' +
+      head.map(function (c, i) { return '<th scope="col"' + attr(aligns[i]) + '>' + inlineFn(c) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      body.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + attr(aligns[i]) + '>' + inlineFn(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div>';
+  }
   /* teks kaya sederhana: "## Judul", "- butir", paragraf dipisah baris kosong, **tebal** */
   M.rich = function (s) {
     function inline(value) {
@@ -32,6 +72,8 @@
     return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); }).map(function (block) {
       var lines = block.split('\n'), first = lines[0].trim(), m;
       if ((m = first.match(/^#{2,3}\s+(.+)$/))) return '<h3>' + inline(m[1]) + '</h3>';
+      var tbl = markdownTableHTML(lines, inline);
+      if (tbl) return tbl;
       if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
       if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
       if (lines.every(function (line) { return /^\s*>\s?/.test(line); })) return '<blockquote><p>' + lines.map(function (line) { return inline(line.replace(/^\s*>\s?/, '')); }).join('<br>') + '</p></blockquote>';
@@ -137,7 +179,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=87' : '/js/app.js?v=87');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=89' : '/js/app.js?v=89');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }

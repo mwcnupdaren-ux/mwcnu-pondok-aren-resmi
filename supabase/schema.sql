@@ -35,7 +35,10 @@ create or replace function public.can_edit(t text, d jsonb default '{}'::jsonb) 
 language sql stable security definer set search_path = public as $$
   select case public.staff_role()
     when 'super_admin' then true
-    when 'pengurus' then (t = 'berita' and coalesce(d ->> 'kategori','Berita') in ('Berita','Laporan','Literasi','Opini')) or t in ('agenda','video','galeri','kegiatan','majelis','penulis')
+    /* Pengurus boleh mengelola berita pada kategori apa pun, termasuk
+       kategori kustom yang diatur di CMS (site_settings key "taksonomi").
+       Jurnalis tetap dibatasi ke Literasi/Opini. */
+    when 'pengurus' then t = 'berita' or t in ('agenda','video','galeri','kegiatan','majelis','penulis')
     when 'jurnalis' then t = 'berita' and coalesce(d ->> 'kategori','') in ('Literasi','Opini')
     when 'ustadz' then t = 'tanya_jawab'
     else false end
@@ -341,6 +344,30 @@ create policy media_update on storage.objects for update to authenticated
 drop policy if exists media_delete on storage.objects;
 create policy media_delete on storage.objects for delete to authenticated
   using (bucket_id = 'media' and public.is_admin());
+
+-- 8b) PENYIMPANAN LAMPIRAN PDF (bucket publik "dokumen") ----------------
+-- Lampiran artikel (mis. laporan keuangan) berukuran lebih besar dari gambar.
+-- Hanya PDF yang diterima; ubah/hapus mengikuti pola bucket "media".
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('dokumen', 'dokumen', true, 10485760, array['application/pdf'])
+on conflict (id) do update set public = true, file_size_limit = 10485760,
+  allowed_mime_types = array['application/pdf'];
+
+create or replace function public.can_upload_dokumen() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.staff_role() in ('super_admin','pengurus','editor','jurnalis')
+$$;
+revoke all on function public.can_upload_dokumen() from public, anon, authenticated;
+grant execute on function public.can_upload_dokumen() to authenticated, service_role;
+drop policy if exists dokumen_insert on storage.objects;
+create policy dokumen_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'dokumen' and public.can_upload_dokumen());
+drop policy if exists dokumen_update on storage.objects;
+create policy dokumen_update on storage.objects for update to authenticated
+  using (bucket_id = 'dokumen' and public.is_admin()) with check (bucket_id = 'dokumen' and public.is_admin());
+drop policy if exists dokumen_delete on storage.objects;
+create policy dokumen_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'dokumen' and public.is_admin());
 
 -- 9) ADMIN PERTAMA ------------------------------------------------------
 -- Admin pertama: akun Google organisasi (email resmi di situs). Ganti hanya jika ingin akun lain (huruf kecil).
