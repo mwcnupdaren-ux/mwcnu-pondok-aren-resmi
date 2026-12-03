@@ -168,7 +168,7 @@ function shell(title, active, body, actions) {
     nav += navSection('Direktori', window.MWCDIRADM.nav(active), active.indexOf('dir') === 0);
   }
   if (canMembers()) {
-    nav += navSection('Sistem', (canMembersView() ? '<a data-nav href="#/members" class="' + (active === 'members' ? 'on' : '') + '"' + (active === 'members' ? ' aria-current="page"' : '') + '>Anggota &amp; Verifikasi</a>' : '') + (isAdmin() ? '<a data-nav href="#/staff" class="' + (active === 'staff' ? 'on' : '') + '"' + (active === 'staff' ? ' aria-current="page"' : '') + '>Pengelola</a><a data-nav href="#/log" class="' + (active === 'log' ? 'on' : '') + '"' + (active === 'log' ? ' aria-current="page"' : '') + '>Riwayat perubahan</a>' : ''), ['members','staff','log'].indexOf(active) >= 0);
+    nav += navSection('Sistem', (canMembersView() ? '<a data-nav href="#/members" class="' + (active === 'members' ? 'on' : '') + '"' + (active === 'members' ? ' aria-current="page"' : '') + '>Anggota &amp; Verifikasi</a>' : '') + (window.MWCATT && window.MWCATT.visible() ? window.MWCATT.nav(active) : '') + (isAdmin() ? '<a data-nav href="#/staff" class="' + (active === 'staff' ? 'on' : '') + '"' + (active === 'staff' ? ' aria-current="page"' : '') + '>Pengelola</a><a data-nav href="#/log" class="' + (active === 'log' ? 'on' : '') + '"' + (active === 'log' ? ' aria-current="page"' : '') + '>Riwayat perubahan</a>' : ''), ['members','attendance','staff','log'].indexOf(active) >= 0);
   }
   /* FASE 10H: profil penulis — "Profil Saya" untuk semua staf, daftar untuk pengurus. */
   if (canAuthorProfile()) {
@@ -1342,6 +1342,11 @@ function route() {
   if (p[0] === 'authors') return viewAuthors();
   if (p[0] === 'staff') return viewStaff();
   if (p[0] === 'members') return viewMembers(params.get('status') || '');
+  if (p[0] === 'attendance' && window.MWCATT) {
+    if (!window.MWCATT.visible()) return noAccess();
+    return window.MWCATT.route(p[1] || '');
+  }
+  if (window.MWCATT) window.MWCATT.stop();
   if (p[0] === 'log') return viewLog();
   if (p[1]) return viewEdit(p[0], p[1]);
   return viewList(p[0], '', '', params.get('status') || '');
