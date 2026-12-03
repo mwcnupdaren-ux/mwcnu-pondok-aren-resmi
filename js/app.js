@@ -1044,6 +1044,34 @@ function profFetch(){var C=authCfg(),s=sesGet();if(!C.url||!C.key||!s||!s.user||
 if(!s.access_token)return Promise.resolve(profGet());
 return fetch(C.url+'/rest/v1/profiles?id=eq.'+encodeURIComponent(s.user.id)+'&select=*',{headers:{apikey:C.key,Authorization:'Bearer '+s.access_token}}).then(function(r){return r.ok?r.json():[]}).then(function(a){var p=a&&a[0];if(p){var l=profGet()||{};var m={nama:p.nama||l.nama||'',hp:p.hp||l.hp||'',email:p.email||s.user.email||'',nia:p.nia||'',status:p.status||'pending',issued_at:p.issued_at||null,signers:p.signers||null,wadah:p.wadah||'',tingkat:p.tingkat||'',ranting:p.ranting||'',alamat:p.alamat||'',tempat_lahir:p.tempat_lahir||'',tanggal_lahir:p.tanggal_lahir||'',jk:p.jk||'',pekerjaan:p.pekerjaan||''};try{localStorage.setItem('mwc_profile_'+profKey(),JSON.stringify(m))}catch(e){}return m}return profGet()}).catch(function(){return profGet()})}
 function authMsg(t,bad,ok){var m=$('kAuthMsg');if(m){m.textContent=t;m.style.color=bad?'#D9534F':(ok?'#1F7A4D':'')}}
+/* Tombol "Kirim ulang email konfirmasi" hanya ditampilkan saat memang relevan. */
+function showResend(on){var b=$('kResend');if(b)b.hidden=!on}
+/* Terjemahkan kode error Supabase Auth menjadi kalimat Indonesia yang bisa
+   ditindaklanjuti. Supabase memakai pesan generik yang sama untuk beberapa
+   sebab berbeda, jadi teks di bawah menjelaskan kemungkinannya. */
+function authErrText(raw){var m=String(raw||'').toLowerCase();
+  if(!m)return 'Terjadi kendala saat menghubungi server. Periksa koneksi internet Anda lalu coba lagi.';
+  if(m.indexOf('email not confirmed')>-1||m.indexOf('email_not_confirmed')>-1||m.indexOf('not confirmed')>-1)
+    return 'Email Anda belum dikonfirmasi. Buka tautan konfirmasi di kotak masuk (cek juga folder Spam/Promotions), lalu masuk kembali. Belum menerima email? Klik “Kirim ulang email konfirmasi”.';
+  if(m.indexOf('email_already_confirmed')>-1||m.indexOf('already confirmed')>-1)
+    return 'Email ini sudah dikonfirmasi. Silakan masuk dengan kata sandi Anda.';
+  if(m.indexOf('user_not_found')>-1)
+    return 'Email ini belum terdaftar. Periksa ejaan email, atau daftar di tab “Buat akun & profil”.';
+  if(m.indexOf('invalid login credentials')>-1||m.indexOf('invalid_credentials')>-1)
+    return 'Email atau kata sandi salah, atau akun belum terdaftar. Periksa ejaan email lalu coba lagi. Jika lupa sandi, gunakan “Lupa kata sandi?”. Catatan: akun yang dibuat lewat Google tidak bisa masuk dengan kata sandi.';
+  if(m.indexOf('already registered')>-1||m.indexOf('already been registered')>-1||m.indexOf('user_already_exists')>-1)
+    return 'Email ini sudah terdaftar. Silakan masuk di tab “Masuk”, atau gunakan “Lupa kata sandi?” bila lupa sandi.';
+  if(m.indexOf('weak password')>-1||m.indexOf('password should be at least')>-1||m.indexOf('weak_password')>-1)
+    return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter, sebaiknya gabungan huruf dan angka.';
+  if(m.indexOf('rate limit')>-1||m.indexOf('too many requests')>-1||m.indexOf('for security purposes')>-1||m.indexOf('over_email_send_rate_limit')>-1||m.indexOf('429')>-1)
+    return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit lalu coba lagi.';
+  if(m.indexOf('signup')>-1&&m.indexOf('disabled')>-1)
+    return 'Pendaftaran akun sedang ditutup. Hubungi sekretariat MWCNU Pondok Aren.';
+  if(m.indexOf('email_address_invalid')>-1||m.indexOf('invalid email')>-1||(m.indexOf('email address')>-1&&m.indexOf('invalid')>-1))
+    return 'Format email tidak dikenali server. Periksa kembali alamat email Anda.';
+  if(m.indexOf('failed to fetch')>-1||m.indexOf('networkerror')>-1||m.indexOf('network request failed')>-1)
+    return 'Tidak dapat terhubung ke server akun. Periksa koneksi internet Anda lalu coba lagi.';
+  return 'Gagal memproses: '+raw+'. Coba lagi beberapa saat atau hubungi sekretariat.'}
 function applyProf(){var p=profGet();if(!p)return;function set(id,v){var e=$(id);if(e&&v&&!e.value)e.value=v}set('k-nama',p.nama);set('k-hp',p.hp);set('k-wadah',p.wadah);set('k-tingkat',p.tingkat);set('k-alamat',p.alamat);set('k-tmp',p.tempat_lahir);set('k-tgl',p.tanggal_lahir);set('k-jk',p.jk);set('k-kerja',p.pekerjaan);try{if(p.tingkat)$('k-tingkat').dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}set('k-rt',p.ranting)}
 function toggleAuth(){var s=sesGet(),ok=!!(s&&s.user),p=profGet();
 /* Tautan menu Profil hanya untuk sesi server; sesi lokal/offline diarahkan ke laman Daftar. */
@@ -1053,10 +1081,25 @@ if(ok){$('kWho').textContent=p&&p.nama?p.nama:(s.user.email||'Pengguna');$('kPro
 function finishLogin(user,token,extra,rt){sesSet({access_token:token||'',refresh_token:rt||'',user:{id:user.id,email:user.email||'',email_confirmed_at:user.email_confirmed_at||''}});
 if(extra&&(extra.nama||extra.hp)){var p=profGet()||{};profSave({nama:extra.nama||p.nama||'',hp:extra.hp||p.hp||'',email:user.email||p.email||''}).catch(function(){})}
 if(!profGet())profSave({nama:(extra&&extra.nama)||'',hp:(extra&&extra.hp)||'',email:user.email||''}).catch(function(){});
-authMsg('');toggleAuth()}
-$('kTabIn').addEventListener('click',function(){$('kTabIn').classList.add('on');$('kTabUp').classList.remove('on');document.querySelectorAll('#kAuthF [data-reg]').forEach(function(e){e.hidden=true});$('kAuthBtn').textContent='Masuk';$('a-pass').autocomplete='current-password'});
-$('kTabUp').addEventListener('click',function(){$('kTabUp').classList.add('on');$('kTabIn').classList.remove('on');document.querySelectorAll('#kAuthF [data-reg]').forEach(function(e){e.hidden=false});$('kAuthBtn').textContent='Buat akun & profil';$('a-pass').autocomplete='new-password'});
+showResend(false);authMsg('');toggleAuth()}
+/* Ikon mata pada kolom kata sandi: berlaku untuk tab Masuk maupun Buat akun. */
+(function passEye(){var btn=$('a-pass-eye'),inp=$('a-pass');if(!btn||!inp)return;
+  btn.addEventListener('click',function(){
+    var show=inp.type==='password';
+    inp.type=show?'text':'password';
+    btn.classList.toggle('on',show);
+    btn.setAttribute('aria-pressed',show?'true':'false');
+    var label=show?'Sembunyikan kata sandi':'Tampilkan kata sandi';
+    btn.setAttribute('aria-label',label);btn.title=label;
+    try{inp.focus({preventScroll:true});var n=inp.value.length;inp.setSelectionRange(n,n)}catch(e){}
+  });
+})();
+$('kTabIn').addEventListener('click',function(){$('kTabIn').classList.add('on');$('kTabUp').classList.remove('on');document.querySelectorAll('#kAuthF [data-reg]').forEach(function(e){e.hidden=true});$('kAuthBtn').textContent='Masuk';$('a-pass').autocomplete='current-password';$('kForgot').hidden=false});
+$('kTabUp').addEventListener('click',function(){$('kTabUp').classList.add('on');$('kTabIn').classList.remove('on');document.querySelectorAll('#kAuthF [data-reg]').forEach(function(e){e.hidden=false});$('kAuthBtn').textContent='Buat akun & profil';$('a-pass').autocomplete='new-password';$('kForgot').hidden=true});
 document.querySelectorAll('#kAuthF [data-reg]').forEach(function(e){e.hidden=true});
+/* Tab awal adalah Masuk: tampilkan tautan lupa sandi (di markup ia tersembunyi
+   agar tidak berkedip sebelum skrip siap). */
+$('kForgot').hidden=false;
 $('kAuthF').addEventListener('submit',function(e){e.preventDefault();var em=$('a-email').value.trim().toLowerCase(),pw=$('a-pass').value,nm=$('a-nama').value.trim(),hp=$('a-hp').value.trim(),isUp=$('kTabUp').classList.contains('on');
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return authMsg('Mohon isi email yang valid.',1);
 if(pw.length<6)return authMsg('Kata sandi minimal 6 karakter.',1);
@@ -1064,16 +1107,16 @@ if(isUp){if(!nm)return authMsg('Mohon isi nama lengkap untuk membuat profil.',1)
 authMsg('Memproses…');$('kAuthBtn').disabled=true;
 sbAuth(isUp?'signup':'token?grant_type=password',isUp?{email:em,password:pw,options:{data:{name:nm},email_redirect_to:location.origin+'/'}}:{email:em,password:pw}).then(function(j){
   $('kAuthBtn').disabled=false;
-  if(j&&!j.user&&!j.access_token&&!j.session){authMsg('Pendaftaran berhasil. Kami mengirim tautan konfirmasi ke email Anda — cek juga folder Spam/Promotions. Setelah email dikonfirmasi, masuk kembali di tab Masuk.',0,1);return}
+  if(j&&!j.user&&!j.access_token&&!j.session){showResend(true);authMsg('Pendaftaran berhasil. Kami mengirim tautan konfirmasi ke email Anda — cek juga folder Spam/Promotions. Setelah email dikonfirmasi, masuk kembali di tab Masuk. Belum menerima email? Klik “Kirim ulang email konfirmasi”.',0,1);return}
   var u=(j&&j.user)||(j&&j.session&&j.session.user);if(!u){authMsg('Server tidak mengembalikan sesi. Coba lagi.',1);return}
-  if(!u.email_confirmed_at){authMsg('Email Anda belum dikonfirmasi. Buka tautan konfirmasi di email (cek juga folder Spam/Promotions), lalu masuk kembali.');return}
+  if(!u.email_confirmed_at){showResend(true);authMsg('Email Anda belum dikonfirmasi. Buka tautan konfirmasi di email (cek juga folder Spam/Promotions), lalu masuk kembali. Belum menerima email? Klik “Kirim ulang email konfirmasi”.');return}
   finishLogin(u,(j.access_token||(j.session&&j.session.access_token)),{nama:nm,hp:hp},(j.refresh_token||(j.session&&j.session.refresh_token)||''));authMsg('Berhasil masuk.')
 }).catch(function(err){$('kAuthBtn').disabled=false;
   var m=String(err||'');
-  if(isUp&&(m.indexOf('already')>-1||m.indexOf('registered')>-1)){authMsg('Email sudah terdaftar. Silakan masuk.',1);return}
   if(!authCfg().url){authMsg('Layanan akun belum tersedia. Kartu Anggota memerlukan akun terdaftar — hubungi sekretariat.',1);return}
+  showResend(/not confirmed|email_not_confirmed/i.test(m));
   /* Tidak ada lagi masuk otomatis: akun palsu lokal membuat NIA bisa diklaim orang lain. */
-  authMsg('Gagal masuk: '+(m||'periksa email dan kata sandi Anda')+'.',1)
+  authMsg(authErrText(m),1)
 })});
 $('kOut').addEventListener('click',function(){var k=profKey();sesSet(null);try{if(k)localStorage.removeItem('mwc_profile_'+k)}catch(e){}toggleAuth();authMsg('')})
 /* Lupa kata sandi: kirim tautan reset ke email yang diketik di form masuk. */
@@ -1084,6 +1127,18 @@ $('kForgot').addEventListener('click',function(){var C=authCfg(),em=v('a-email')
   fetch(C.url+'/auth/v1/recover',{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify({email:em,redirect_to:location.origin+'/'})})
   .then(function(r){authMsg('Jika email terdaftar, tautan reset sudah dikirim. Periksa kotak masuk (dan folder spam).')})
   .catch(function(){authMsg('Gagal mengirim. Periksa koneksi lalu coba lagi.',1)})
+});
+/* Kirim ulang email konfirmasi pendaftaran (hanya untuk akun yang belum dikonfirmasi). */
+$('kResend').addEventListener('click',function(){var C=authCfg(),em=v('a-email').toLowerCase(),b=$('kResend');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){authMsg('Isi email Anda di kolom Email, lalu klik lagi “Kirim ulang email konfirmasi”.',1);return}
+  if(!C.url){authMsg('Layanan akun belum tersedia — hubungi sekretariat.',1);return}
+  authMsg('Mengirim ulang email konfirmasi…');b.disabled=true;
+  fetch(C.url+'/auth/v1/resend',{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify({type:'signup',email:em,options:{email_redirect_to:location.origin+'/'}})})
+  .then(function(r){b.disabled=false;
+    if(r.ok){authMsg('Email konfirmasi sudah dikirim ulang ke '+em+'. Buka tautannya (cek juga Spam/Promotions), lalu masuk kembali.',0,1);return}
+    return r.json().catch(function(){return{}}).then(function(j){authMsg(authErrText(sbErr(j)||('HTTP '+r.status)),1)})
+  })
+  .catch(function(){b.disabled=false;authMsg('Gagal mengirim ulang email konfirmasi. Periksa koneksi internet lalu coba lagi.',1)})
 });
 /* Tautan konfirmasi/reset dari email mendarat di beranda dengan
    #access_token=... (Supabase tidak mengizinkan fragment di Redirect URL).

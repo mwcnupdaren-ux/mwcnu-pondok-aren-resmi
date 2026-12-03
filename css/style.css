@@ -5964,6 +5964,22 @@ body, .lead, .pg-head .lead, #berita .pg-head .lead,
   border:1px solid var(--line)!important;border-radius:12px!important;padding:11px 14px!important;background:var(--bg)!important;
 }
 .kt-auth-f .fld input:focus{outline:0!important;border-color:var(--acc-line)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 14%,transparent)!important}
+/* Ikon mata pada kolom kata sandi (form Masuk dan Buat akun) */
+.kt-auth-f .fld>label{font:600 .88rem var(--fz)!important;color:var(--ink)!important}
+.pw-wrap{position:relative!important;display:block!important}
+.kt-auth-f .pw-wrap>input{padding-right:48px!important}
+.pw-eye{
+  position:absolute!important;top:50%!important;right:6px!important;transform:translateY(-50%)!important;
+  width:34px!important;height:34px!important;padding:0!important;display:grid!important;place-items:center!important;
+  border:0!important;border-radius:9px!important;background:transparent!important;color:var(--mut)!important;cursor:pointer!important;
+}
+.pw-eye:hover{background:var(--bg-alt)!important;color:var(--acc-deep)!important}
+.pw-eye:focus-visible{outline:2px solid var(--acc-line)!important;outline-offset:1px!important}
+.pw-eye svg{width:19px!important;height:19px!important;display:block!important}
+.pw-eye .i-off{display:none!important}
+.pw-eye.on .i-on{display:none!important}
+.pw-eye.on .i-off{display:block!important}
+.kt-auth-f #kAuthMsg{line-height:1.55!important}
 .kt-auth-f .btn{border-radius:999px!important;padding:12px 22px!important;font:700 .92rem var(--fp)!important}
 .kt-auth-f .btn:disabled{opacity:.6!important;cursor:not-allowed!important}
 
