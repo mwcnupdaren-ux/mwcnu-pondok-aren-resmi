@@ -230,6 +230,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .article-editor table{width:100%;border-collapse:collapse;margin:1em 0;font-size:.92rem;table-layout:auto;min-width:420px}
 .article-editor th,.article-editor td{border:1px solid #dbe4de;padding:7px 9px;vertical-align:top;text-align:left;min-width:70px}
 .article-editor th{background:#f1f7f3;font-weight:700}
+.article-editor tbody tr:nth-child(even) td{background:#f7faf8}
+.article-editor tfoot td{background:#edf6f1;font-weight:800;border-top:2px solid #1c9a61;color:#123f2c;font-variant-numeric:tabular-nums}
+.article-editor tfoot td[contenteditable="false"]{cursor:default}
 .article-editor td:focus,.article-editor th:focus{outline:2px solid rgba(28,154,97,.35);outline-offset:-2px}
 
 /* ---------- Dialog sisip tabel ---------- */
@@ -243,6 +246,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tbl-fld{display:grid;gap:5px;font:700 .78rem var(--fz);color:var(--g1)}
 .tbl-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tbl-note{color:var(--mut);font-size:.75rem;line-height:1.5}
+.tbl-check{display:flex;align-items:center;gap:8px;font:700 .8rem var(--fz);color:var(--g1);cursor:pointer;user-select:none}
+.tbl-check input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--g2)}
 .tbl-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 @media(max-width:520px){.tbl-row{grid-template-columns:1fr}.tbl-dialog{padding:16px}}
 

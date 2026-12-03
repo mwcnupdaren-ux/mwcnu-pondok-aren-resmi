@@ -369,29 +369,70 @@ function tableAlignOf(cell) {
   var left = c.charAt(0) === ':', right = c.charAt(c.length - 1) === ':';
   if (left && right) return 'center';
   if (right) return 'right';
-  return 'left';
+  if (left) return 'left';
+  return '';
 }
+/* Teks sel tanpa penanda markdown, untuk deteksi angka dan baris total. */
+function tablePlain(s) {
+  return String(s == null ? '' : s).replace(/\*\*/g, '').replace(/~~/g, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+/* Angka gaya Indonesia: 1.500.000, 1,5, Rp 250.000, (75.000) = negatif. */
+function tableNumber(s) {
+  var t = tablePlain(s), neg = false;
+  if (!t) return null;
+  if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+  t = t.replace(/^(?:rp|idr)\.?\s*/i, '').replace(/\s*(?:rb|ribu|jt|juta)$/i, '').replace(/%$/, '').trim();
+  if (!t || !/^[-+]?[0-9.,]+$/.test(t) || !/[0-9]/.test(t)) return null;
+  if (t.charAt(0) === '-') { neg = true; t = t.slice(1); }
+  else t = t.replace(/^\+/, '');
+  var dec = '', i = t.lastIndexOf(',');
+  if (i >= 0) { dec = t.slice(i + 1); t = t.slice(0, i); }
+  t = t.replace(/\./g, '');
+  if (!/^[0-9]+$/.test(t) || (dec && !/^[0-9]{1,3}$/.test(dec))) return null;
+  var v = parseFloat(t + (dec ? '.' + dec : ''));
+  if (!isFinite(v)) return null;
+  return neg ? -v : v;
+}
+function isTotalLabel(s) { return /^(total|jumlah|subtotal|grand total)$/i.test(tablePlain(s)); }
 function markdownTableHTML(lines, inlineFn, forEditor) {
   if (!lines || lines.length < 2) return '';
   var rows = lines.map(splitTableRow), width = rows[0].length;
   if (width < 2 || !rows.every(function (r) { return r.length === width; })) return '';
   if (!rows[1].every(function (c) { return /^:?-{3,}:?$/.test(c); })) return '';
   var aligns = rows[1].map(tableAlignOf), head = rows[0], body = rows.slice(2);
-  function attr(al) {
+  /* Baris terakhir berlabel Total/Jumlah/Subtotal dirender sebagai <tfoot>
+     agar tampil sebagai baris rekap dan ikut tersimpan di markdown. */
+  var total = body.length > 1 && isTotalLabel(body[body.length - 1][0]) ? body.pop() : null;
+  /* Kolom angka otomatis rata kanan bila perataan tidak ditentukan penulis. */
+  var auto = aligns.map(function (al, i) {
+    if (al || i === 0) return false;
+    var filled = 0, num = 0;
+    body.forEach(function (r) {
+      var t = tablePlain(r[i]); if (!t) return;
+      filled++; if (tableNumber(t) != null) num++;
+    });
+    return filled > 0 && num / filled >= 0.6;
+  });
+  function attr(i) {
+    var al = aligns[i] || (auto[i] ? 'right' : '');
     if (al === 'right') return forEditor ? ' style="text-align:right"' : ' class="ta-r"';
     if (al === 'center') return forEditor ? ' style="text-align:center"' : ' class="ta-c"';
     return '';
   }
-  function cell(tag, value, i) {
+  function cell(tag, value, i, ro) {
     var html = inlineFn(value);
-    if (forEditor && !html) html = '<br>';
-    return '<' + tag + (tag === 'th' ? ' scope="col"' : '') + attr(aligns[i]) + '>' + html + '</' + tag + '>';
+    if (forEditor && !html && !ro) html = '<br>';
+    return '<' + tag + (tag === 'th' ? ' scope="col"' : '') + (ro ? ' contenteditable="false"' : '') + attr(i) + '>' + html + '</' + tag + '>';
   }
-  return '<div class="art-table-wrap"><table class="art-table"><thead><tr>' +
-    head.map(function (c, i) { return cell('th', c, i); }).join('') +
-    '</tr></thead><tbody>' +
-    body.map(function (r) { return '<tr>' + r.map(function (c, i) { return cell('td', c, i); }).join('') + '</tr>'; }).join('') +
-    '</tbody></table></div>';
+  function row(r, tag, ro) {
+    return '<tr>' + r.map(function (c, i) { return cell(tag, c, i, ro); }).join('') + '</tr>';
+  }
+  return '<div class="art-table-wrap"><table class="art-table"><thead>' +
+    row(head, 'th') + '</thead><tbody>' +
+    body.map(function (r) { return row(r, 'td'); }).join('') +
+    '</tbody>' + (total ? '<tfoot class="art-total">' + row(total, 'td', true) + '</tfoot>' : '') +
+    '</table></div>';
 }
 function tableCellAlign(cell) {
   var al = (cell && cell.style && cell.style.textAlign) || (cell && cell.getAttribute && cell.getAttribute('align')) || '';
@@ -421,6 +462,36 @@ function tableToMarkdown(table, inlineFn) {
     lines.push('| ' + out.join(' | ') + ' |');
   });
   return lines.join('\n');
+}
+/* Total otomatis: jumlahkan kolom angka pada baris <tfoot>. Dipanggil setiap
+   kali isi tabel berubah agar baris rekap selalu sesuai data di atasnya. */
+function tableFormatNumber(n) {
+  var neg = n < 0; n = Math.abs(n);
+  var parts = String(Math.round(n * 100) / 100).split('.');
+  var out = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (parts[1]) out += ',' + parts[1];
+  return (neg ? '-' : '') + out;
+}
+function refreshTableTotals(table) {
+  if (!table) return;
+  var row = table.querySelector('tfoot tr');
+  if (!row) return;
+  var head = table.tHead && table.tHead.rows[0];
+  var width = head ? head.children.length : row.children.length;
+  var bodyRows = table.tBodies && table.tBodies[0] ? [].slice.call(table.tBodies[0].rows) : [];
+  for (var i = 0; i < width; i++) {
+    var cell = row.children[i]; if (!cell) continue;
+    cell.setAttribute('contenteditable', 'false');
+    if (i === 0) { if (!tablePlain(cell.textContent)) cell.textContent = 'Total'; continue; }
+    var sum = 0, found = false;
+    bodyRows.forEach(function (tr) {
+      var td = tr.children[i]; if (!td) return;
+      var v = tableNumber(td.textContent);
+      if (v != null) { sum += v; found = true; }
+    });
+    cell.textContent = found ? tableFormatNumber(sum) : '';
+    if (found) cell.style.textAlign = 'right';
+  }
 }
 function articleMarkdownHTML(s) {
   var blocks = String(s || '').replace(/\r/g, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
@@ -497,7 +568,8 @@ function openTableDialog(editor, sync) {
     '<p class="tbl-hint">Cocok untuk laporan keuangan. Tulis nama kolom, tentukan jumlah baris data, lalu isi sel langsung di editor.</p>' +
     '<label class="tbl-fld">Nama kolom <input class="in" id="tblCols" value="No | Uraian | Jumlah (Rp)" maxlength="240"></label>' +
     '<div class="tbl-row"><label class="tbl-fld">Jumlah baris data <input class="in" id="tblRows" type="number" min="1" max="40" value="5"></label><label class="tbl-fld">Kolom rata kanan <input class="in" id="tblRight" value="3" placeholder="Contoh: 3,4"></label></div>' +
-    '<small class="tbl-note">Nama kolom dipisahkan tanda <b>|</b>. Kolom rata kanan diisi nomor kolom (1 = kolom pertama), cocok untuk nominal rupiah.</small>' +
+    '<label class="tbl-check"><input type="checkbox" id="tblTotal" checked><span>Baris <b>Total</b> otomatis di bawah tabel</span></label>' +
+    '<small class="tbl-note">Nama kolom dipisahkan tanda <b>|</b>. Kolom rata kanan diisi nomor kolom (1 = kolom pertama), cocok untuk nominal rupiah. Baris Total menjumlahkan kolom angka dan diperbarui otomatis saat Anda mengetik.</small>' +
     '<div class="tbl-actions"><button type="button" class="btn o" data-tbl-cancel>Batal</button><button type="button" class="btn g" data-tbl-insert>Sisipkan tabel</button></div>' +
     '</div>';
   document.body.appendChild(wrap);
@@ -529,6 +601,21 @@ function openTableDialog(editor, sync) {
       tbody.appendChild(tr);
     }
     table.appendChild(tbody);
+    if ($('#tblTotal', wrap).checked) {
+      /* Baris rekap: sel dikunci (contenteditable=false) dan diisi ulang oleh
+         refreshTableTotals setiap kali data berubah. */
+      var tfoot = document.createElement('tfoot'), trt = document.createElement('tr');
+      tfoot.className = 'art-total';
+      for (var t = 0; t < cols.length; t++) {
+        var tdt = document.createElement('td');
+        tdt.textContent = t === 0 ? 'Total' : '';
+        tdt.setAttribute('contenteditable', 'false');
+        if (right[t]) tdt.style.textAlign = 'right';
+        trt.appendChild(tdt);
+      }
+      tfoot.appendChild(trt); table.appendChild(tfoot);
+      refreshTableTotals(table);
+    }
     var sel = window.getSelection(), inserted = false;
     if (savedRange) {
       try {
@@ -561,7 +648,15 @@ function initArticleEditor(form) {
     var wrap = editor.closest('.fld'), source = $('.article-source', wrap), toolbar = $('.article-toolbar', wrap);
     editor.innerHTML = articleMarkdownHTML(source.value);
     function sync() { source.value = articleEditorMarkdown(editor); source.dispatchEvent(new Event('input', { bubbles: true })); }
-    editor.addEventListener('input', sync);
+    /* Perbarui baris Total lebih dulu, lalu simpan markdown agar angka rekap
+       tidak tertinggal satu ketikan. Bila event tidak berasal dari sel tabel
+       (mis. urungkan/redo), semua tabel di editor tetap dihitung ulang. */
+    editor.addEventListener('input', function (e) {
+      var tbl = e.target && e.target.closest ? e.target.closest('table') : null;
+      if (tbl) refreshTableTotals(tbl);
+      else [].forEach.call(editor.querySelectorAll('table'), refreshTableTotals);
+      sync();
+    });
     /* Tampilkan gaya terbatas dari penanda <size=n>/<align=…> agar penulis
        melihat hasilnya langsung di editor. */
     function paintMarks() {

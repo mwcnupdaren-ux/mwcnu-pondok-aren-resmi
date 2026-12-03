@@ -34,22 +34,68 @@
     var left = c.charAt(0) === ':', right = c.charAt(c.length - 1) === ':';
     if (left && right) return 'center';
     if (right) return 'right';
-    return 'left';
+    if (left) return 'left';
+    return '';
   }
+  /* Teks sel tanpa penanda markdown, untuk deteksi angka dan baris total. */
+  function tablePlain(s) {
+    return String(s == null ? '' : s).replace(/\*\*/g, '').replace(/~~/g, '')
+      .replace(/<\/?[a-z][^>]*>/gi, '').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+  }
+  /* Angka gaya Indonesia: 1.500.000, 1,5, Rp 250.000, (75.000) = negatif.
+     Mengembalikan null bila sel bukan angka murni. */
+  function tableNumber(s) {
+    var t = tablePlain(s), neg = false;
+    if (!t) return null;
+    if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+    t = t.replace(/^(?:rp|idr)\.?\s*/i, '').replace(/\s*(?:rb|ribu|jt|juta)$/i, '').replace(/%$/, '').trim();
+    if (!t || !/^[-+]?[0-9.,]+$/.test(t) || !/[0-9]/.test(t)) return null;
+    if (t.charAt(0) === '-') { neg = true; t = t.slice(1); }
+    else t = t.replace(/^\+/, '');
+    var dec = '', i = t.lastIndexOf(',');
+    if (i >= 0) { dec = t.slice(i + 1); t = t.slice(0, i); }
+    t = t.replace(/\./g, '');
+    if (!/^[0-9]+$/.test(t) || (dec && !/^[0-9]{1,3}$/.test(dec))) return null;
+    var v = parseFloat(t + (dec ? '.' + dec : ''));
+    if (!isFinite(v)) return null;
+    return neg ? -v : v;
+  }
+  function isTotalLabel(s) { return /^(total|jumlah|subtotal|grand total)$/i.test(tablePlain(s)); }
   function markdownTableHTML(lines, inlineFn) {
     if (!lines || lines.length < 2) return '';
     var rows = lines.map(splitTableRow), width = rows[0].length;
     if (width < 2 || !rows.every(function (r) { return r.length === width; })) return '';
     if (!rows[1].every(function (c) { return /^:?-{3,}:?$/.test(c); })) return '';
     var aligns = rows[1].map(tableAlignOf), head = rows[0], body = rows.slice(2);
-    function attr(al) { return al === 'right' ? ' class="ta-r"' : al === 'center' ? ' class="ta-c"' : ''; }
+    /* Baris terakhir berlabel Total/Jumlah/Subtotal menjadi <tfoot> agar
+       tampil sebagai baris rekap, bukan data biasa. */
+    var total = body.length > 1 && isTotalLabel(body[body.length - 1][0]) ? body.pop() : null;
+    /* Kolom angka otomatis rata kanan bila perataan tidak ditentukan penulis. */
+    var auto = aligns.map(function (al, i) {
+      if (al || i === 0) return false;
+      var filled = 0, num = 0;
+      body.forEach(function (r) {
+        var t = tablePlain(r[i]); if (!t) return;
+        filled++; if (tableNumber(t) != null) num++;
+      });
+      return filled > 0 && num / filled >= 0.6;
+    });
+    function attr(i) {
+      var al = aligns[i] || (auto[i] ? 'right' : '');
+      return al === 'right' ? ' class="ta-r"' : al === 'center' ? ' class="ta-c"' : '';
+    }
+    function rowHTML(r, tag) {
+      return '<tr>' + r.map(function (c, i) {
+        return '<' + tag + (tag === 'th' ? ' scope="col"' : '') + attr(i) + '>' + inlineFn(c) + '</' + tag + '>';
+      }).join('') + '</tr>';
+    }
     /* tabindex membuat tabel lebar dapat digeser dengan keyboard; region
        memberi nama agar pembaca layar mengumumkan konteksnya. */
-    return '<div class="art-table-wrap" role="region" aria-label="Tabel artikel" tabindex="0"><table class="art-table"><thead><tr>' +
-      head.map(function (c, i) { return '<th scope="col"' + attr(aligns[i]) + '>' + inlineFn(c) + '</th>'; }).join('') +
-      '</tr></thead><tbody>' +
-      body.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + attr(aligns[i]) + '>' + inlineFn(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '</tbody></table></div>';
+    return '<div class="art-table-wrap" role="region" aria-label="Tabel artikel" tabindex="0"><table class="art-table"><thead>' +
+      rowHTML(head, 'th') + '</thead><tbody>' +
+      body.map(function (r) { return rowHTML(r, 'td'); }).join('') +
+      '</tbody>' + (total ? '<tfoot class="art-total">' + rowHTML(total, 'td') + '</tfoot>' : '') +
+      '</table></div>';
   }
   /* teks kaya sederhana: "## Judul", "- butir", paragraf dipisah baris kosong, **tebal** */
   M.rich = function (s) {
@@ -179,7 +225,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=89' : '/js/app.js?v=89');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=90' : '/js/app.js?v=90');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }
