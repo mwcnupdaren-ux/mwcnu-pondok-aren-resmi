@@ -301,7 +301,7 @@ returns text
 language plpgsql security definer set search_path = public
 as $$
 declare
-  r record; sc text; n integer; body text; digits text;
+  r record; sc text; v_seq_no integer; body text; digits text;
 begin
   if not (public.is_admin() or public.verifies(p_id) or auth.role() = 'service_role') then
     raise exception 'Hanya pengurus wilayah yang dapat menerbitkan NIA';
@@ -317,11 +317,11 @@ begin
   sc := sc || '-' ||
         to_char(coalesce(r.issued_at, now()), 'YY');
 
-  insert into public.nia_seq(scope, n) values (sc, 1)
-    on conflict (scope) do update set n = public.nia_seq.n + 1
-    returning n into n;
+  insert into public.nia_seq as seq(scope, n) values (sc, 1)
+    on conflict (scope) do update set n = seq.n + 1
+    returning seq.n into v_seq_no;
 
-  body := sc || '-' || lpad(n::text, 6, '0');
+  body := sc || '-' || lpad(v_seq_no::text, 6, '0');
   digits := replace(body, '-', '');
 
   update public.profiles
