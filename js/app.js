@@ -1008,7 +1008,10 @@ document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key
 var $=function(i){return document.getElementById(i)};
 if(!$('kartu-app'))return;
 var W=1011,H=638;
-var MWK=window.MWC||{set:function(){return null},tok:function(s){return s}};var CFG={domain:'https://mwcnupondokaren.or.id',pejabat:(MWK.set('kartu')&&MWK.set('kartu').pejabat)||[{j:'Rois Syuriyah',n:'K.H. Mohommad Toha, S.Ag',ttd:''},{j:'Ketua Tanfidziyah',n:'H. Fathur Rahman',ttd:''}],wa:'6285161033689',
+/* Stempel/tanda tangan hanya boleh dari path situs sendiri atau URL https.
+   Didefinisikan sebelum CFG agar aman dipanggil saat inisialisasi. */
+function mediaSrc(s){s=String(s||'').trim();if(/^\/(?!\/)[^\\"'<>]*$/.test(s))return s;try{var u=new URL(s,location.href);if(u.protocol==='https:')return u.href}catch(e){}return ''}
+var MWK=window.MWC||{set:function(){return null},tok:function(s){return s}};var CFG={domain:'https://mwcnupondokaren.or.id',pejabat:(MWK.set('kartu')&&MWK.set('kartu').pejabat)||[{j:'Rois Syuriyah',n:'K.H. Mohommad Toha, S.Ag',ttd:''},{j:'Ketua Tanfidziyah',n:'H. Fathur Rahman',ttd:''}],stempel:mediaSrc(MWK.set('kartu')&&MWK.set('kartu').stempel),wa:'6285161033689',
 alamat:(MWK.set('kontak')&&MWK.set('kontak').alamat)||'Jl. Garuda Raya No. 107A, Jurangmangu Timur, Kec. Pondok Aren, Kota Tangerang Selatan',kontak:MWK.tok('WA 0851-6103-3689  |  mwcnu.pdaren@gmail.com'),web:'mwcnupondokaren.or.id'};
 var LW='/assets/img/img-592fc43a.png';
 var RT=window.MWC_RT;
@@ -1177,6 +1180,9 @@ function info(){var t=new Date(),L=lvl(),rt=v('k-rt'),p=profGet()||{};return{nia
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function txt(c,t,x,y,font,col,ls,al){c.font=font;c.fillStyle=col;c.textAlign=al||'left';if('letterSpacing' in c)c.letterSpacing=(ls||0)+'px';c.fillText(t,x,y);if('letterSpacing' in c)c.letterSpacing='0px'}
 function fitF(c,t,maxW,fam,wt,max,min){var s=max;while(s>min){c.font=wt+' '+s+'px '+fam;if(c.measureText(t).width<=maxW)break;s--}return wt+' '+s+'px '+fam}
+/* Perkecil font sampai batas minimum; bila masih terlalu panjang, potong
+   dengan elipsis agar teks panjang tidak meluber keluar kartu. */
+function fitC(c,t,maxW,fam,wt,max,min){t=String(t==null?'':t);var f=fitF(c,t,maxW,fam,wt,max,min);c.font=f;if(c.measureText(t).width<=maxW)return t;var s=t;while(s.length&&c.measureText(s+'\u2026').width>maxW)s=s.slice(0,-1);return s+'\u2026'}
 function wrap(c,t,maxW,maxL,font){c.font=font;var w=String(t).split(/\s+/).filter(Boolean),L=[],cur='';w.forEach(function(x){var tr=cur?cur+' '+x:x;if(c.measureText(tr).width>maxW&&cur){L.push(cur);cur=x}else cur=tr});if(cur)L.push(cur);if(L.length>maxL){L=L.slice(0,maxL);var l=L[maxL-1];while(l.length&&c.measureText(l+'\u2026').width>maxW)l=l.slice(0,-1);L[maxL-1]=l+'\u2026'}return L}
 function glow(c,x,y,r,col){var g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
 function dots(c,col,gap){c.fillStyle=col;for(var y=18;y<H;y+=gap)for(var x=18;x<W;x+=gap){c.beginPath();c.arc(x,y,1.5,0,6.2832);c.fill()}}
@@ -1185,55 +1191,65 @@ function logo(c,img,x,y,h){if(!img)return 0;var w=h*img.width/img.height;c.drawI
 function lbl(c,t,x,y,col){txt(c,t,x,y,'700 13px '+BF,col||'#8FE9C6',2)}
 function photo(c,d,x,y,w,h){c.save();rr(c,x,y,w,h,20);c.clip();var p=S.photo;if(p){var z=+$('k-zoom').value,px=+$('k-px').value,py=+$('k-py').value,sc=Math.max(w/p.width,h/p.height)*z,dw=p.width*sc,dh=p.height*sc;c.drawImage(p,x-(dw-w)*px,y-(dh-h)*py,dw,dh)}else{c.fillStyle='#1C4A38';c.fillRect(x,y,w,h);c.fillStyle='#2E6B52';c.beginPath();c.arc(x+w/2,y+h*.38,w*.2,0,6.2832);c.fill();c.beginPath();c.ellipse(x+w/2,y+h*.95,w*.42,h*.3,0,0,6.2832);c.fill();txt(c,'FOTO 3\u00d74',x+w/2,y+h-18,'700 14px '+BF,'rgba(255,255,255,.55)',2,'center')}c.restore()}
 function front(c,d){
-var g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0F3B2C');g.addColorStop(1,'#08201A');c.fillStyle=g;c.fillRect(0,0,W,H);
-glow(c,140,40,460,'rgba(43,217,160,.30)');glow(c,W-70,H-20,420,'rgba(228,118,27,.30)');dots(c,'rgba(255,255,255,.07)',26);
-c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=2;[170,250,330].forEach(function(r){c.beginPath();c.arc(W-30,160,r,0,6.2832);c.stroke()});
+/* Panel identitas hanya sampai y=530; sisanya panel krem untuk tanda tangan,
+   stempel, dan masa berlaku agar bagian bawah kartu tidak bertumpuk. */
+var g=c.createLinearGradient(0,0,W,530);g.addColorStop(0,'#0F3B2C');g.addColorStop(1,'#0A2A20');c.fillStyle=g;c.fillRect(0,0,W,530);
+glow(c,140,40,440,'rgba(43,217,160,.30)');glow(c,W-70,470,380,'rgba(228,118,27,.27)');dots(c,'rgba(255,255,255,.07)',26);
+c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=2;[170,250,330].forEach(function(r){c.beginPath();c.arc(W-30,150,r,0,6.2832);c.stroke()});
 bar(c,0,10);
-var lw=logo(c,S.imgs.lw,40,26,76),tx=40+lw+22;
-txt(c,'KARTU ANGGOTA',tx,52,'700 22px '+HF,'#FFC94A',3);
-txt(c,'MWCNU PONDOK AREN',tx,92,'700 38px '+HF,'#FFFFFF',.5);
-txt(c,'Majelis Wakil Cabang Nahdlatul Ulama \u00b7 Kec. Pondok Aren',tx,118,'500 15px '+BF,'rgba(255,255,255,.72)');
-var hl=c.createLinearGradient(40,0,W-40,0);hl.addColorStop(0,'rgba(255,201,74,.9)');hl.addColorStop(1,'rgba(255,201,74,0)');c.fillStyle=hl;c.fillRect(40,138,W-80,2);
-var px=44,py=166,pw=230,ph=307;c.save();c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=24;c.shadowOffsetY=10;var bg=c.createLinearGradient(px,py,px+pw,py+ph);bg.addColorStop(0,'#FFC94A');bg.addColorStop(1,'#2BD9A0');c.fillStyle=bg;rr(c,px-6,py-6,pw+12,ph+12,26);c.fill();c.restore();photo(c,d,px,py,pw,ph);
-c.fillStyle='#FFC94A';rr(c,px,492,pw,42,21);c.fill();txt(c,(d.wadah||'WADAH KHIDMAH').toUpperCase(),px+pw/2,520,'700 17px '+BF,'#06241A',1.5,'center');
-var x0=318,mw=W-44-x0;
-lbl(c,'NOMOR INDUK ANGGOTA',x0,176);var niaTxt=d.nia||'BELUM DITERBITKAN';txt(c,niaTxt,x0,214,fitF(c,niaTxt,mw,HF,'700',34,20),d.nia?'#FFFFFF':'rgba(255,255,255,.45)',1);
-lbl(c,'NAMA LENGKAP',x0,254);txt(c,d.nama||'Nama lengkap',x0,296,fitF(c,d.nama||'Nama lengkap',mw,HF,'700',36,20),d.nama?'#FFFFFF':'rgba(255,255,255,.4)');
-lbl(c,'TEMPAT, TANGGAL LAHIR',x0,334);var ttl=(d.tmp||d.tgl)?[d.tmp,d.tgl].filter(Boolean).join(', '):'Tempat, tanggal lahir';txt(c,ttl,x0,364,fitF(c,ttl,mw,BF,'600',22,15),d.tmp&&d.tgl?'#FFFFFF':'rgba(255,255,255,.4)');
-lbl(c,'ALAMAT',x0,398);var al=wrap(c,d.alamat||'Alamat lengkap',mw,2,'500 20px '+BF);al.forEach(function(l,i){txt(c,l,x0,426+i*26,'500 20px '+BF,d.alamat?'#FFFFFF':'rgba(255,255,255,.4)')});
-lbl(c,'WILAYAH',x0,486);txt(c,d.wilayah||'-',x0,514,fitF(c,d.wilayah||'-',290,BF,'600',21,14),'#FFFFFF');
-lbl(c,'PEKERJAAN',x0+310,486);txt(c,d.kerja||'-',x0+310,514,fitF(c,d.kerja||'-',mw-310,BF,'600',21,14),'#FFFFFF');
-CFG.pejabat.forEach(function(p,i){var xc=i?800:470;txt(c,p.j,xc,544,'500 14px '+BF,'rgba(255,255,255,.75)',0,'center');var sg=S.imgs.ttd[i];if(sg){var k=Math.min(170/sg.width,48/sg.height),sw=sg.width*k,sh=sg.height*k;c.drawImage(sg,xc-sw/2,594-sh,sw,sh)}c.fillStyle='rgba(255,255,255,.45)';c.fillRect(xc-130,596,260,1.5);txt(c,p.n,xc,618,fitF(c,p.n,290,HF,'700',17,11),'#FFFFFF',0,'center')});
-if(d.status!=='verified'){c.save();c.translate(W/2,H/2);c.rotate(-Math.PI/9);c.textAlign='center';c.font='800 64px '+HF;c.fillStyle='rgba(255,201,74,.20)';c.fillText('BELUM TERVERIFIKASI',0,0);c.font='700 22px '+BF;c.fillStyle='rgba(255,201,74,.30)';c.fillText('Kartu belum sah sebagai bukti keanggotaan',0,40);c.restore()}
-txt(c,'Tradisi, Harmoni, Masa Depan',44,580,'italic 600 15px '+HF,'#FFC94A');
-txt(c,'Terbit '+d.terbit+'  \u00b7  Berlaku selamanya',44,606,'500 12px '+BF,'rgba(255,255,255,.72)');
-bar(c,H-8,8)}
+var lw=logo(c,S.imgs.lw,40,28,66),tx=40+lw+20;
+txt(c,'KARTU ANGGOTA',tx,52,'700 21px '+HF,'#FFC94A',3);
+txt(c,'MWCNU PONDOK AREN',tx,90,'700 38px '+HF,'#FFFFFF',.5);
+txt(c,'Majelis Wakil Cabang Nahdlatul Ulama \u00b7 Kec. Pondok Aren',tx,115,'500 15px '+BF,'rgba(255,255,255,.72)');
+var hl=c.createLinearGradient(40,0,W-40,0);hl.addColorStop(0,'rgba(255,201,74,.9)');hl.addColorStop(1,'rgba(255,201,74,0)');c.fillStyle=hl;c.fillRect(40,132,W-80,2);
+var px=40,py=150,pw=210,ph=280;c.save();c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=22;c.shadowOffsetY=9;var bg=c.createLinearGradient(px,py,px+pw,py+ph);bg.addColorStop(0,'#FFC94A');bg.addColorStop(1,'#2BD9A0');c.fillStyle=bg;rr(c,px-6,py-6,pw+12,ph+12,26);c.fill();c.restore();photo(c,d,px,py,pw,ph);
+c.fillStyle='#FFC94A';rr(c,px,py+ph+14,pw,38,19);c.fill();txt(c,(d.wadah||'WADAH KHIDMAH').toUpperCase(),px+pw/2,py+ph+39,'700 16px '+BF,'#06241A',1.5,'center');
+var x0=282,mw=W-44-x0;
+lbl(c,'NOMOR INDUK ANGGOTA',x0,164);var niaTxt=d.nia||'BELUM DITERBITKAN';txt(c,fitC(c,niaTxt,mw,HF,'700',34,20),x0,200,fitF(c,niaTxt,mw,HF,'700',34,20),d.nia?'#FFFFFF':'rgba(255,255,255,.45)',1);
+lbl(c,'NAMA LENGKAP',x0,240);var nm=d.nama||'Nama lengkap';txt(c,fitC(c,nm,mw,HF,'700',38,22),x0,278,fitF(c,nm,mw,HF,'700',38,22),d.nama?'#FFFFFF':'rgba(255,255,255,.4)');
+lbl(c,'TEMPAT, TANGGAL LAHIR',x0,316);var ttl=(d.tmp||d.tgl)?[d.tmp,d.tgl].filter(Boolean).join(', '):'Tempat, tanggal lahir';txt(c,fitC(c,ttl,mw,BF,'600',23,16),x0,346,fitF(c,ttl,mw,BF,'600',23,16),d.tmp&&d.tgl?'#FFFFFF':'rgba(255,255,255,.4)');
+lbl(c,'ALAMAT',x0,382);var al=wrap(c,d.alamat||'Alamat lengkap',mw,2,'500 22px '+BF);al.forEach(function(l,i){txt(c,l,x0,412+i*26,'500 22px '+BF,d.alamat?'#FFFFFF':'rgba(255,255,255,.4)')});
+lbl(c,'WILAYAH',x0,474);var wl=d.wilayah||'-';txt(c,fitC(c,wl,340,BF,'600',23,15),x0,504,fitF(c,wl,340,BF,'600',23,15),'#FFFFFF');
+lbl(c,'PEKERJAAN',x0+376,474);var kj=d.kerja||'-';txt(c,fitC(c,kj,mw-376,BF,'600',23,15),x0+376,504,fitF(c,kj,mw-376,BF,'600',23,15),'#FFFFFF');
+if(d.status!=='verified'){c.save();c.translate(W/2,330);c.rotate(-Math.PI/9);c.textAlign='center';c.font='800 64px '+HF;c.fillStyle='rgba(255,201,74,.20)';c.fillText('BELUM TERVERIFIKASI',0,0);c.font='700 22px '+BF;c.fillStyle='rgba(255,201,74,.30)';c.fillText('Kartu belum sah sebagai bukti keanggotaan',0,40);c.restore()}
+c.fillStyle='#FBF8F0';c.fillRect(0,530,W,H-530);
+c.fillStyle='#E4761B';c.fillRect(0,530,W,3);
+txt(c,'Tradisi, Harmoni, Masa Depan',44,570,'italic 600 16px '+HF,'#0E6B45');
+txt(c,'Terbit '+d.terbit+'  \u00b7  Berlaku selamanya',44,596,'500 14px '+BF,'#5B6F65');
+txt(c,'mwcnupondokaren.or.id',44,620,'700 14px '+BF,'#1E4D3A',.4);
+CFG.pejabat.forEach(function(p,i){var xc=i?812:472;txt(c,String(p.j||'').toUpperCase(),xc,552,'700 11px '+BF,'#7A8A80',1.4,'center');var sg=S.imgs.ttd[i];if(sg){var k=Math.min(150/sg.width,32/sg.height),sw=sg.width*k,sh=sg.height*k;c.drawImage(sg,xc-sw/2,588-sh,sw,sh)}c.fillStyle='#C9D4CC';c.fillRect(xc-84,590,168,1.5);txt(c,fitC(c,p.n,215,HF,'700',18,12),xc,617,fitF(c,p.n,215,HF,'700',18,12),'#17352A',0,'center')});
+/* Stempel hanya dibubuhkan pada kartu terverifikasi agar tidak menyamarkan status. */
+if(d.status==='verified'&&S.imgs.stempel){var sp=S.imgs.stempel,k=Math.min(94/sp.width,94/sp.height);if(k>0){var sw=sp.width*k,sh=sp.height*k;c.save();c.globalAlpha=.95;c.translate(636,566);c.rotate(-.16);c.drawImage(sp,-sw/2,-sh/2,sw,sh);c.restore()}}
+bar(c,H-6,6)}
 function qr(c,text,x,y,size){var q=qrcode(0,'M');q.addData(text);q.make();var n=q.getModuleCount(),k=Math.floor(size/n),ox=x+Math.floor((size-k*n)/2),oy=y+Math.floor((size-k*n)/2);c.fillStyle='#0A2118';for(var r=0;r<n;r++)for(var s=0;s<n;s++)if(q.isDark(r,s))c.fillRect(ox+s*k,oy+r*k,k,k)}
 function back(c,d){
 c.fillStyle='#FAF9F5';c.fillRect(0,0,W,H);dots(c,'rgba(30,77,58,.08)',26);
-var g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0F3B2C');g.addColorStop(1,'#1E4D3A');c.fillStyle=g;c.fillRect(0,0,W,104);glow(c,W-60,20,300,'rgba(43,217,160,.25)');bar(c,100,5);
-var lw=logo(c,S.imgs.lw,40,14,74),tx=40+lw+22;
-txt(c,'KARTU ANGGOTA',tx,44,'700 20px '+HF,'#FFC94A',3);txt(c,'MWCNU PONDOK AREN',tx,84,'700 34px '+HF,'#FFFFFF',.5);
-c.save();c.shadowColor='rgba(8,32,26,.28)';c.shadowBlur=22;c.shadowOffsetY=8;c.fillStyle='#FFFFFF';rr(c,44,134,316,316,26);c.fill();c.restore();c.strokeStyle='#E3E7E1';c.lineWidth=2;rr(c,44,134,316,316,26);c.stroke();
+var g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0F3B2C');g.addColorStop(1,'#1E4D3A');c.fillStyle=g;c.fillRect(0,0,W,88);glow(c,W-60,10,280,'rgba(43,217,160,.25)');bar(c,84,5);
+var lw=logo(c,S.imgs.lw,40,14,60),tx=40+lw+18;
+txt(c,'KARTU ANGGOTA',tx,40,'700 19px '+HF,'#FFC94A',3);txt(c,'MWCNU PONDOK AREN',tx,76,'700 33px '+HF,'#FFFFFF',.5);
+c.save();c.shadowColor='rgba(8,32,26,.22)';c.shadowBlur=20;c.shadowOffsetY=7;c.fillStyle='#FFFFFF';rr(c,40,112,264,264,22);c.fill();c.restore();c.strokeStyle='#E3E7E1';c.lineWidth=2;rr(c,40,112,264,264,22);c.stroke();
 if(d.status!=='verified'){c.save();c.translate(W/2,H/2);c.rotate(-Math.PI/9);c.textAlign='center';c.font='800 58px '+HF;c.fillStyle='rgba(15,59,44,.16)';c.fillText('BELUM TERVERIFIKASI',0,0);c.restore()}
-if(d.nia){qr(c,CFG.domain+'/v/'+d.nia,66,156,272);txt(c,'PINDAI UNTUK VERIFIKASI & ABSENSI',202,484,'700 14px '+BF,'#1E4D3A',1,'center');txt(c,d.nia,202,512,fitF(c,d.nia,316,HF,'700',22,14),'#17352A',.5,'center')}
-else{txt(c,'QR DITERBITKAN',202,300,'700 20px '+HF,'#8A6400',1,'center');txt(c,'SETELAH VERIFIKASI',202,330,'700 20px '+HF,'#8A6400',1,'center');txt(c,'Nomor induk belum diterbitkan pengurus.',202,484,'600 14px '+BF,'#8A6400',0,'center')}
-txt(c,CFG.web,202,538,'500 14px '+BF,'#5B6F65',0,'center');
-var x0=410,mw=W-44-x0,ink='#17352A',mut='#4A5F55';
-lbl(c,'FUNGSI KARTU',x0,152,'#1E4D3A');
-['Verifikasi keanggotaan','Absensi kegiatan dan pengajian','Akses layanan jam\u2019iyyah'].forEach(function(t,i){var y=190+i*38;c.fillStyle='#E4761B';c.beginPath();c.arc(x0+11,y-7,11,0,6.2832);c.fill();c.strokeStyle='#FFFFFF';c.lineWidth=3;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(x0+5.5,y-7);c.lineTo(x0+9.5,y-3);c.lineTo(x0+17,y-12);c.stroke();txt(c,t,x0+34,y,'700 20px '+BF,ink)});
-c.fillStyle='rgba(30,77,58,.18)';c.fillRect(x0,312,mw,1.5);
-lbl(c,'KETENTUAN',x0,344,'#1E4D3A');var y=372;
-['Kartu ini milik MWCNU Pondok Aren dan hanya berlaku bagi pemegang yang tercantum.','Berlaku setelah diverifikasi pengurus.','Jika menemukan kartu ini, mohon hubungi sekretariat.'].forEach(function(t){var L=wrap(c,t,mw-20,3,'500 16px '+BF);c.fillStyle='#E4761B';c.beginPath();c.arc(x0+5,y-5,3.5,0,6.2832);c.fill();L.forEach(function(l){txt(c,l,x0+20,y,'500 16px '+BF,mut);y+=22});y+=6});
-c.fillStyle='rgba(30,77,58,.18)';c.fillRect(x0,484,mw,1.5);
-lbl(c,'SEKRETARIAT',x0,514,'#1E4D3A');wrap(c,CFG.alamat,mw,2,'500 15px '+BF).forEach(function(l,i){txt(c,l,x0,540+i*21,'500 15px '+BF,mut)});
-txt(c,CFG.kontak,x0,596,'600 15px '+BF,ink);bar(c,H-8,8)}
-function ink(im){if(!im)return null;var cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;var x=cv.getContext('2d');x.drawImage(im,0,0);try{var d=x.getImageData(0,0,cv.width,cv.height),p=d.data;for(var i=0;i<p.length;i+=4){var l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])/255;p[i+3]=Math.round(p[i+3]*(1-l));p[i]=p[i+1]=p[i+2]=255}x.putImageData(d,0,0)}catch(e){}return cv}
+if(d.nia){qr(c,CFG.domain+'/v/'+d.nia,60,132,224);txt(c,'PINDAI UNTUK VERIFIKASI',172,412,'700 14px '+BF,'#1E4D3A',1,'center');txt(c,d.nia,172,444,fitF(c,d.nia,250,HF,'700',22,14),'#17352A',.5,'center');txt(c,CFG.web,172,470,'500 14px '+BF,'#5B6F65',0,'center')}
+else{txt(c,'QR DITERBITKAN',172,226,'700 19px '+HF,'#8A6400',1,'center');txt(c,'SETELAH VERIFIKASI',172,256,'700 19px '+HF,'#8A6400',1,'center');var nb='Nomor induk belum diterbitkan pengurus.';txt(c,fitC(c,nb,250,BF,'600',14,11),172,412,fitF(c,nb,250,BF,'600',14,11),'#8A6400',0,'center')}
+var x0=340,mw=W-44-x0,ink='#17352A',mut='#4A5F55';
+lbl(c,'FUNGSI KARTU',x0,136,'#1E4D3A');
+['Verifikasi keanggotaan','Absensi kegiatan','Layanan jam\u2019iyyah'].forEach(function(t,i){var y=182+i*44;c.fillStyle='#E4761B';c.beginPath();c.arc(x0+11,y-7,11,0,6.2832);c.fill();c.strokeStyle='#FFFFFF';c.lineWidth=3;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(x0+5.5,y-7);c.lineTo(x0+9.5,y-3);c.lineTo(x0+17,y-12);c.stroke();txt(c,t,x0+34,y,'700 21px '+BF,ink)});
+c.fillStyle='rgba(30,77,58,.18)';c.fillRect(x0,300,mw,1.5);
+lbl(c,'SEKRETARIAT',x0,336,'#1E4D3A');wrap(c,CFG.alamat,mw,2,'500 18px '+BF).forEach(function(l,i){txt(c,l,x0,368+i*25,'500 18px '+BF,mut)});
+txt(c,CFG.kontak,x0,438,'600 18px '+BF,ink);
+txt(c,CFG.web,x0,468,'500 18px '+BF,'#1E4D3A');
+c.fillStyle='rgba(30,77,58,.06)';rr(c,40,498,W-80,104,18);c.fill();
+txt(c,'Kartu ini milik MWCNU Pondok Aren dan hanya berlaku bagi pemegang yang tercantum.',64,538,'700 18px '+BF,ink);
+txt(c,'Berlaku setelah diverifikasi pengurus \u00b7 hubungi sekretariat bila menemukan kartu ini.',64,568,'500 17px '+BF,mut);
+bar(c,H-6,6)}
+/* Ubah gambar tinta gelap di atas latar terang menjadi siluet berwarna `tone`
+   (bawaan putih) agar terbaca di panel gelap maupun panel krem. */
+function ink(im,tone){if(!im)return null;var cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;var x=cv.getContext('2d');x.drawImage(im,0,0);var t=tone||[255,255,255];try{var d=x.getImageData(0,0,cv.width,cv.height),p=d.data;for(var i=0;i<p.length;i+=4){var l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])/255;p[i+3]=Math.round(p[i+3]*(1-l));p[i]=t[0];p[i+1]=t[1];p[i+2]=t[2]}x.putImageData(d,0,0)}catch(e){}return cv}
 function li(src){return new Promise(function(r){if(!src)return r(null);var i=new Image();if(/^https?:/i.test(src))i.crossOrigin='anonymous';i.onload=function(){r(i)};i.onerror=function(){r(null)};i.src=src})}
 async function ensure(){if(S.imgs)return;try{if(document.fonts&&document.fonts.load)await Promise.all([document.fonts.load('700 30px "Plus Jakarta Sans"'),document.fonts.load('500 20px "Inter"'),document.fonts.load('700 20px "Inter"'),document.fonts.load('italic 600 17px "Plus Jakarta Sans"')])}catch(e){}
 /* Guard: CMS kartu.pejabat bisa berisi kurang dari 2 pejabat — jangan sampai
    CFG.pejabat[1] melempar TypeError dan kartu tampil kosong. */
-var p0=CFG.pejabat[0]||{},p1=CFG.pejabat[1]||p0;S.imgs={lw:await li(LW),ttd:[ink(await li(p0.ttd)),ink(await li(p1.ttd))]}}
+var p0=CFG.pejabat[0]||{},p1=CFG.pejabat[1]||p0;S.imgs={lw:await li(LW),ttd:[ink(await li(p0.ttd),[23,53,42]),ink(await li(p1.ttd),[23,53,42])],stempel:await li(CFG.stempel)}}
 var tm=null;
 async function draw(){await ensure();var d=info();front($('k-front').getContext('2d'),d);back($('k-back').getContext('2d'),d);var st=$('kProfState');if(st&&d.nia)st.textContent='Nomor induk '+d.nia+' · '+(d.status==='verified'?'terverifikasi':d.status==='rejected'?'ditolak':'menunggu verifikasi');$('k-nia-p').textContent=d.nia?('Nomor induk Anda: '+d.nia+(d.status==='verified'?' (terverifikasi)':' (menunggu verifikasi)')):'Nomor induk belum diterbitkan. Simpan data, lalu tunggu verifikasi pengurus ranting/sekretariat.';var lk=$('k-lock');if(lk)lk.hidden=d.status==='verified';}
 function sched(){clearTimeout(tm);tm=setTimeout(draw,140)}
