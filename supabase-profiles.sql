@@ -89,8 +89,9 @@ grant insert (id, email, nama, hp, wadah, tingkat, ranting, alamat, tempat_lahir
               tanggal_lahir, jk, pekerjaan) on public.profiles to authenticated;
 grant update (nama, hp, wadah, tingkat, ranting, alamat, tempat_lahir,
               tanggal_lahir, jk, pekerjaan) on public.profiles to authenticated;
--- Kolom `status` sengaja TIDAK di-grant ke user biasa: status hanya diubah
--- pengurus (staff update members) atau server (issue_nia / guard_profile).
+-- Staff tetap hanya dapat mengubah status pada baris yang diizinkan oleh RLS
+-- dan guard_profile(); jangan memberi UPDATE seluruh tabel ke authenticated.
+grant update (status) on public.profiles to authenticated;
 
 -- (Tidak ada policy DELETE — profil tidak boleh dihapus user.)
 
