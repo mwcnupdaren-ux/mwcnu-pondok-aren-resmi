@@ -4,6 +4,21 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wvfcifqolohfipvepxss.s
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_ZFDHQDhZfHmKeH7elEOv7g_UV83GXR7';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function youtubeId(value){
+  const s=String(value||'').trim();
+  const m=s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);
+  const id=m?m[1]:s;
+  return /^[\w-]{11}$/.test(id)?id:'';
+}
+function articleVideos(value){
+  const seen=new Set();
+  return String(value||'').split(/\r?\n/).map(youtubeId).filter(id=>id&&!seen.has(id)&&seen.add(id));
+}
+function youtubeCards(value){
+  const videos=articleVideos(value);
+  if(!videos.length)return '';
+  return `<h3>Tonton di TVNU Pondok Aren</h3><div class="avid-list">${videos.map(id=>`<a class="avid" target="_blank" rel="noopener" aria-label="Tonton video di YouTube" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}"><span class="avid-thumb"><img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg" alt=""><span class="play sm" aria-hidden="true"></span></span><span class="avid-copy"><b>Tonton video di YouTube</b><small>TVNU Pondok Aren</small></span></a>`).join('')}</div>`;
+}
 function rich(text){
   let t = esc(text||'');
   t = t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
@@ -67,7 +82,7 @@ module.exports = async (req,res) => {
   const arBody = `<article id="arBody" class="ar"${serverFirstRender.slug ? ' data-server-rendered="true"' : ''}>
   <div class="article-head"><div class="crumb"><a href="#berita">&larr; Kabar dan Berita</a></div><div class="kick">${esc(d.kategori||'Berita')}</div><h1 class="at">${esc(d.judul||title)}</h1><div class="article-byline"><span>${esc(authorName)}</span><i aria-hidden="true">·</i><span>${esc(date)}</span></div></div>
   ${img?`<figure class="af"><img class="ah" src="${esc(img)}" alt="${esc(d.judul||title)}">${d.caption?`<figcaption>${esc(d.caption)}</figcaption>`:''}</figure>`:''}
-  <div class="article-content"><div class="abody">${rich(body)}</div></div>
+  <div class="article-content"><div class="abody">${rich(body)}</div>${youtubeCards(d.video)}</div>
   <div class="ashare" aria-label="Bagikan artikel"><b class="ashare-title">Bagikan Artikel</b><a class="share-btn share-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${title} ${canonical}`)}"><span>WhatsApp</span></a></div>
 </article>`;
   const articleSection = `<section id="baca" class="vw"><div class="wrap"><div class="ar-grid">${arBody}<aside class="ar-side nside" id="arSide" aria-label="Berita yang mungkin Anda suka"></aside></div></div></section>`;

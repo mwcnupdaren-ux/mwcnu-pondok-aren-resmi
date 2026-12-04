@@ -49,7 +49,7 @@ var COLS = {
   T('meta_judul','Judul SEO',{h:'Idealnya 50–60 karakter. Kosongkan untuk memakai judul artikel.'}), T('meta_desc','Deskripsi SEO',{t:'area',h:'Disarankan 120–160 karakter. Kosongkan untuk memakai ringkasan artikel.'}),
   T('font_artikel','Tipografi artikel',{t:'select',o:['Ikuti pengaturan','Sans','Serif']}), T('dropcap_art','Huruf awal besar',{t:'bool'}),
   T('info','Info kegiatan',{t:'area',h:'Opsional. Satu baris satu info, contoh: Tempat: Aula MWC'}),
-  T('foto_tambahan','Foto tambahan',{t:'images',f:'berita'}), T('video','Video terkait',{t:'area',h:'Tempel tautan atau ID YouTube video yang sudah ada di daftar Video TVNU, satu per baris.'})] },
+  T('foto_tambahan','Foto tambahan',{t:'images',f:'berita'}), T('video','Video terkait',{t:'area',h:'Tempel tautan atau ID video YouTube, satu per baris. Thumbnail diambil otomatis dari sumber YouTube.'})] },
  agenda: { l: 'Agenda', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.lokasi || ''); }, F: [
   T('tanggal','Tanggal',{t:'date',req:1}), T('judul','Nama kegiatan',{req:1}), T('kategori','Kategori',{h:'Contoh: Lailatul Ijtima\', Rapat, Turba'}), T('lokasi','Lokasi')] },
  video: { l: 'Video TVNU', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.youtube || ''); }, F: [
@@ -84,7 +84,19 @@ var COLS = {
   T('isi','Isi halaman',{t:'rich',req:1,h:'Format: "## Judul bagian", "- butir daftar", **tebal**, paragraf dipisah baris kosong.'})] }
 };
 var SETS = {
- kas: { l: 'Laporan Kas', F: [T('tampil','Tampilkan laporan Kas di situs publik',{t:'bool',def:false,h:'Aktifkan setelah isi laporan diperiksa dan siap dipublikasikan.'}), T('periode','Periode laporan',{h:'Contoh format: Januari–Maret 2026.'}), T('pemasukan','Total pemasukan (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('pengeluaran','Total pengeluaran (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('saldo','Saldo akhir (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('keterangan','Keterangan laporan',{t:'area',h:'Sumber, catatan singkat, atau penjelasan tambahan untuk warga.'})] },
+ kas: { l: 'Laporan Kas', F: [
+  T('tampil','Tampilkan laporan Kas di situs publik',{t:'bool',def:false,h:'Aktifkan setelah seluruh angka dan dokumen dicocokkan dengan laporan sumber.'}),
+  T('periode','Periode laporan',{h:'Contoh: Januari–Maret 2026. Isi sesuai periode pada laporan sumber.'}),
+  T('pembaruan','Tanggal pembaruan',{t:'date',h:'Tanggal laporan ini diperbarui atau disiapkan.'}),
+  T('saldo_awal','Saldo awal (Rp)',{t:'num',h:'Masukkan sesuai laporan sumber. Boleh negatif bila memang tercatat sebagai saldo minus.'}),
+  T('pemasukan','Total pemasukan (Rp)',{t:'num',h:'Masukkan angka sumber yang telah diperiksa; situs tidak menghitung total ini otomatis.'}),
+  T('pengeluaran','Total pengeluaran (Rp)',{t:'num',h:'Masukkan angka sumber yang telah diperiksa; situs tidak menghitung total ini otomatis.'}),
+  T('saldo','Saldo akhir (Rp)',{t:'num',h:'Masukkan sesuai laporan sumber; saldo dapat bernilai negatif.'}),
+  T('arus_kas','Arus kas per bulan',{t:'repeat',sub:[T('bulan','Nama bulan',{req:1}),T('masuk','Pemasukan (Rp)',{t:'num',req:1}),T('keluar','Pengeluaran (Rp)',{t:'num',req:1})],h:'Satu baris per bulan. Isi kedua angka sesuai sumber; tulis 0 hanya jika laporan memang mencatat nihil.'}),
+  T('transaksi','Ringkasan transaksi',{t:'repeat',sub:[T('tanggal','Tanggal',{t:'date'}),T('uraian','Uraian',{req:1}),T('jenis','Jenis',{t:'select',o:[{v:'masuk',l:'Pemasukan'},{v:'keluar',l:'Pengeluaran'}],req:1}),T('jumlah','Jumlah (Rp)',{t:'num',req:1})],h:'Transaksi terbaru tampil lebih dahulu; isi uraian, jenis, dan jumlah tepat sesuai laporan.'}),
+  T('dokumen','Tautan dokumen laporan',{t:'url',h:'Opsional. Masukkan URL HTTPS ke dokumen resmi yang memang boleh diakses publik.'}),
+  T('keterangan','Keterangan laporan',{t:'area',h:'Catatan atau penjelasan yang tercantum pada laporan sumber. Jangan masukkan data pribadi.'})
+ ] },
  kontak: { l: 'Kontak & Alamat', F: [T('alamat','Alamat sekretariat',{t:'area'}), T('wa','Nomor WhatsApp (format 62…)',{h:'Contoh: 6285161033689. Dipakai pada semua tautan WhatsApp situs.'}), T('wa_tampil','Nomor WhatsApp (tampilan)',{h:'Contoh: 0851-6103-3689'}), T('email','Email')] },
  medsos: { l: 'Media Sosial', F: [T('facebook','Facebook',{t:'url'}), T('instagram','Instagram',{t:'url'}), T('tiktok','TikTok',{t:'url'}), T('youtube','YouTube',{t:'url'})] },
  sambutan: { l: 'Sambutan Ketua', F: [T('salam1','Salam pembuka 1'), T('salam2','Salam pembuka 2'), T('kutipan','Kutipan utama',{t:'area'}), T('isi','Isi sambutan',{t:'rich',h:'Kata/kalimat yang diapit **dua bintang** akan ditandai (stabilo).'}), T('penutup','Salam penutup',{t:'area'}), T('nama','Nama pada foto'), T('jabatan','Jabatan pada foto'), T('foto','Foto ketua',{t:'image',f:'sambutan'})] },
@@ -738,6 +750,10 @@ function validate(rootEl, F, data) {
     if (f.req && empty) m = 'Wajib diisi.';
     else if (f.k === 'youtube' && v && !/^[\w-]{11}$/.test(v)) m = 'Tautan/ID YouTube tidak dikenali.';
     else if (f.t === 'url' && v && !/^https?:\/\//.test(v)) m = 'Harus diawali http:// atau https://';
+    else if (f.k === 'dokumen' && v && !/^https:\/\//i.test(v)) m = 'Dokumen publik harus memakai HTTPS.';
+    else if (f.t === 'num' && !empty && !Number.isFinite(Number(v))) m = 'Masukkan angka yang valid.';
+    else if (f.t === 'num' && !empty && !Number.isInteger(Number(v))) m = 'Masukkan nominal rupiah dalam bilangan bulat.';
+    else if (f.t === 'num' && !empty && ['pemasukan','pengeluaran','masuk','keluar','jumlah'].indexOf(f.k) >= 0 && Number(v) < 0) m = 'Nilai pemasukan, pengeluaran, dan transaksi tidak boleh negatif.';
     else if (f.k === 'wa' && v && !/^62\d{8,13}$/.test(v)) m = 'Format 62 diikuti angka, tanpa spasi atau tanda hubung.';
 
     else if (f.t === 'repeat') { $$('.rrow', w).forEach(function (row, i) { if (!validate(row, f.sub, v[i])) m = m || 'Lengkapi isian yang ditandai.'; }); }
@@ -1131,6 +1147,7 @@ function viewSet(key) {
   if (key === 'taksonomi') data = Object.assign({}, data, { subkategori: Array.isArray(data.subkategori) ? data.subkategori : KATEGORI.map(function (k) { return { kategori: k, daftar: SUBCAT_DEFAULT[k].join('\n') }; }) });
   var intro = key === 'iklan' ? '<div class="note">Setiap halaman memiliki satu slot Utama. Pilih Gambar untuk mengunggah banner, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
     : key === 'taksonomi' ? '<div class="note">Kategori dan subkategori artikel sepenuhnya dapat Anda atur sendiri. Tambahkan baris untuk kategori baru, isi subkategori satu per baris, dan hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel. Minimal satu kategori harus tersedia.</div>'
+    : key === 'kas' ? '<div class="note">Isi setiap angka persis sesuai laporan sumber. Website tidak menjumlahkan ulang atau membuat angka laporan. Periksa kembali periode, nominal, transaksi, dan tautan dokumen sebelum mengaktifkan publikasi. Hanya cantumkan rincian transaksi yang memang layak dibuka kepada publik.</div>'
     : '';
   shell(c.l, 'set/' + key, intro + '<form class="form panel" id="form" novalidate>' + formHTML(c.F, data) + '<div class="foot"><button class="btn g" id="save" type="submit">Simpan</button></div></form>');
   var form = $('#form'); form.__F = c.F; bindForm(form);

@@ -37,27 +37,41 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
   if(d) document.documentElement.style.setProperty('--hcover-des', 'url("' + d + '")');
   if(m) document.documentElement.style.setProperty('--hcover-mob', 'url("' + m + '")');
 })();
-/* Laporan Kas hanya ditampilkan ke publik setelah toggle CMS diaktifkan.
-   FASE 12A: bila angka laporan belum tersedia, tampilkan pesan yang jelas
-   dan jangan tampilkan baris angka kosong. */
+/* Laporan kas publik. Semua nominal berasal langsung dari CMS dan tidak
+   dihitung ulang di browser. */
 (function(){
   var section=document.getElementById('kas-home'),data=MW.set('kas')||{};
   if(!section)return;
   function setText(id,value){var el=document.getElementById(id);if(el)el.textContent=value||''}
-  function money(v){
+  function amount(v,allowNegative){
     if(v===''||v===null||v===undefined)return '';
     var n=Number(v);
-    if(!Number.isFinite(n)||n<0)return '';
+    if(!Number.isFinite(n)||(!allowNegative&&n<0))return '';
     return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
   }
+  function dateLabel(v){
+    var s=String(v||'').trim(),m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if(!m)return s;
+    var d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+    return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'long',year:'numeric'}).format(d);
+  }
+  function validRows(rows,kind){
+    return (Array.isArray(rows)?rows:[]).filter(function(row){
+      if(!row)return false;
+      if(kind==='month')return String(row.bulan||'').trim()&&amount(row.masuk,false)!==''&&amount(row.keluar,false)!==''&&(Number(row.masuk)>0||Number(row.keluar)>0);
+      var type=String(row.jenis||'').toLowerCase();
+      return String(row.uraian||'').trim()&&amount(row.jumlah,false)!==''&&(type==='masuk'||type==='pemasukan'||type==='in'||type==='keluar'||type==='pengeluaran'||type==='out');
+    });
+  }
   var enabled=data.tampil===true;
-  section.hidden=false;
+  section.hidden=!enabled;
+  if(!enabled)return;
   setText('kas-periode',enabled?data.periode:'');
   var updatedRow=document.getElementById('kas-updated');
   if(updatedRow){
-    var upd=enabled&&data.pembaruan?String(data.pembaruan).trim():'';
+    var upd=dateLabel(data.pembaruan);
     if(upd){
-      updatedRow.textContent='Pembaruan terakhir: '+upd;
+      updatedRow.textContent='Diperbarui '+upd;
       updatedRow.hidden=false;
     }else{
       updatedRow.hidden=true;
@@ -65,25 +79,25 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
   }
 
   var shown=0;
-  if(enabled){
-    [['saldo_awal','saldo-awal'],['pemasukan','pemasukan'],['pengeluaran','pengeluaran'],['saldo','saldo']].forEach(function(pair){
-      var amount=money(data[pair[0]]),row=document.getElementById('kas-'+pair[1]+'-row');
-      if(amount&&row){row.hidden=false;setText('kas-'+pair[1],amount);shown++}
-    });
-  }
+  [['saldo_awal','saldo-awal',true],['pemasukan','pemasukan',false],['pengeluaran','pengeluaran',false],['saldo','saldo',true]].forEach(function(pair){
+    var formatted=amount(data[pair[0]],pair[2]),row=document.getElementById('kas-'+pair[1]+'-row');
+    if(formatted!==''&&row){row.hidden=false;setText('kas-'+pair[1],formatted);shown++}
+  });
 
-  /* Diagram arus kas bulanan & ringkasan transaksi (hanya render jika data terstruktur resmi tersedia) */
+  var hasDetail=false;
+  /* Diagram arus kas bulanan: label disanitasi karena dirender ke dalam markup. */
   var chartBox=document.getElementById('kas-flow-chart'),chartBody=document.getElementById('kas-chart-body');
   if(chartBox&&chartBody){
-    var months=enabled&&Array.isArray(data.arus_kas)?data.arus_kas.filter(function(m){return m&&m.bulan&&(Number(m.masuk)||Number(m.keluar))}):[];
+    var months=validRows(data.arus_kas,'month');
     if(months.length){
       var maxVal=Math.max.apply(Math,months.map(function(m){return Math.max(Number(m.masuk)||0,Number(m.keluar)||0)}));
       chartBody.innerHTML=months.map(function(m){
         var inH=maxVal>0?Math.round(((Number(m.masuk)||0)/maxVal)*100):0;
         var outH=maxVal>0?Math.round(((Number(m.keluar)||0)/maxVal)*100):0;
-        return '<div class="kas-chart-col"><div class="kas-chart-bars"><span class="kas-bar in" style="height:'+inH+'%" title="Masuk: '+money(m.masuk)+'"></span><span class="kas-bar out" style="height:'+outH+'%" title="Keluar: '+money(m.keluar)+'"></span></div><small class="kas-chart-label">'+esc(m.bulan)+'</small></div>';
+        return '<div class="kas-chart-col" role="group" aria-label="'+esc(m.bulan)+'"><div class="kas-chart-bars"><span class="kas-bar in'+(inH?'':' is-zero')+'" role="img" aria-label="Pemasukan '+amount(m.masuk,false)+'" style="height:'+inH+'%" title="Pemasukan: '+amount(m.masuk,false)+'"></span><span class="kas-bar out'+(outH?'':' is-zero')+'" role="img" aria-label="Pengeluaran '+amount(m.keluar,false)+'" style="height:'+outH+'%" title="Pengeluaran: '+amount(m.keluar,false)+'"></span></div><small class="kas-chart-label">'+esc(m.bulan)+'</small></div>';
       }).join('');
       chartBox.hidden=false;
+      hasDetail=true;
     }else{
       chartBox.hidden=true;
     }
@@ -91,27 +105,18 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
 
   var transBox=document.getElementById('kas-transactions'),transList=document.getElementById('kas-trans-list');
   if(transBox&&transList){
-    var txs=enabled&&Array.isArray(data.transaksi)?data.transaksi.filter(function(t){return t&&t.uraian&&t.jumlah}):[];
+    var txs=validRows(data.transaksi,'transaction').slice().sort(function(a,b){return String(b.tanggal||'').localeCompare(String(a.tanggal||''));});
     if(txs.length){
-      transList.innerHTML=txs.slice(0,5).map(function(t){
-        var isOut=t.jenis==='keluar'||t.jenis==='pengeluaran';
-        return '<div class="kas-trans-item"><div class="kas-trans-info"><b>'+esc(t.uraian)+'</b><small>'+esc(t.tanggal||'')+'</small></div><span class="kas-trans-amount '+(isOut?'out':'in')+'">'+(isOut?'-':'+')+' '+money(t.jumlah)+'</span></div>';
+      transList.innerHTML=txs.slice(0,8).map(function(t){
+        var type=String(t.jenis||'').toLowerCase(),isOut=type==='keluar'||type==='pengeluaran'||type==='out';
+        var date=dateLabel(t.tanggal);
+        return '<div class="kas-trans-item"><div class="kas-trans-info"><b>'+esc(t.uraian)+'</b><small>'+esc(date)+'</small></div><span class="kas-trans-amount '+(isOut?'out':'in')+'">'+(isOut?'−':'+')+' '+amount(t.jumlah,false)+'</span></div>';
       }).join('');
       transBox.hidden=false;
+      hasDetail=true;
     }else{
       transBox.hidden=true;
     }
-  }
-
-  var empty=document.getElementById('kas-empty'),dashboard=document.getElementById('kas-dashboard');
-  if(!shown){
-    if(empty)empty.hidden=false;
-    if(dashboard)dashboard.hidden=true;
-    section.classList.add('kas-pending');
-  }else{
-    if(empty)empty.hidden=true;
-    if(dashboard)dashboard.hidden=false;
-    section.classList.remove('kas-pending');
   }
 
   var note=document.getElementById('kas-keterangan');
@@ -125,15 +130,23 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
   }
 
   var docRow=document.getElementById('kas-doc-row'),docLink=document.getElementById('kas-doc-link');
+  var hasDocument=false;
   if(docRow&&docLink){
     var docUrl=enabled&&data.dokumen?String(data.dokumen).trim():'';
-    if(docUrl){
-      docLink.href=safeURL(docUrl);
+    var safeDoc=docUrl&&/^https:\/\/[^\s]+$/i.test(docUrl)?safeURL(docUrl):'';
+    if(safeDoc&&safeDoc!=='#'){
+      docLink.href=safeDoc;
       docRow.hidden=false;
+      hasDocument=true;
     }else{
       docRow.hidden=true;
     }
   }
+  var empty=document.getElementById('kas-empty'),dashboard=document.getElementById('kas-dashboard'),hasReport=shown>0||hasDetail;
+  if(empty)empty.hidden=hasReport||hasDocument;
+  if(dashboard)dashboard.hidden=!hasReport;
+  if(!hasReport&&!hasDocument)section.classList.add('kas-pending');
+  else section.classList.remove('kas-pending');
 })();
 var ICONS={"ambulans": "<path d=\"M10 10H6\"/><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.28a1 1 0 0 0-.684-.948l-1.923-.641a1 1 0 0 1-.578-.502l-1.539-3.076A1 1 0 0 0 16.382 8H14\"/><path d=\"M8 8v4\"/><path d=\"M9 18h6\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>", "zakat": "<path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 13 6 6\"/>", "majelis": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>", "konsultasi": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>", "beasiswa": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "kesehatan": "<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>", "info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>", "kalender": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/>", "buku": "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>", "hati": "<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>", "telepon": "<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z\"/>", "lokasi": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>"};
 
@@ -567,14 +580,20 @@ var SITE_TITLE=document.title;
 var SITE_META={};['description','og:title','og:description','og:image','og:url','twitter:title','twitter:description','twitter:image'].forEach(function(k){var e=document.querySelector(k.indexOf('og:')===0?'meta[property="'+k+'"]':'meta[name="'+k+'"]');if(e)SITE_META[k]=e.getAttribute('content')||''});
 var SITE_CANONICAL=document.querySelector('link[rel="canonical"]');var SITE_CANONICAL_URL=SITE_CANONICAL?SITE_CANONICAL.href:'';
 function restoreSiteMeta(){document.title=SITE_TITLE;Object.keys(SITE_META).forEach(function(k){var e=document.querySelector(k.indexOf('og:')===0?'meta[property="'+k+'"]':'meta[name="'+k+'"]');if(e)e.setAttribute('content',SITE_META[k])});var canonical=document.querySelector('link[rel="canonical"]');if(canonical&&SITE_CANONICAL_URL)canonical.href=SITE_CANONICAL_URL}
-function renderRouteNews(currentIndex,opts){var section=document.getElementById('route-news'),grid=document.getElementById('route-news-grid');if(!section||!grid||!N||!N.length)return;opts=opts||{};var exclude=opts.exclude||[],cat=opts.category||'';function ok(i){return i!==currentIndex&&exclude.indexOf(i)<0}
-/* Hook "Berita pilihan" mengikuti berita TERBARU. Kandidat diambil dari
-   seluruh daftar yang sudah diurutkan menurut tanggal ISO, bukan dari tiga
-   entri pertama urutan CMS. Kategori aktif tetap diutamakan. */
-var pool=N.filter(function(n,i){return ok(i)}).slice().sort(newsNewestFirst),picks=[];
-if(cat&&cat!=='Semua'){pool.forEach(function(n){if(n[0]===cat&&picks.length<3)picks.push(n)})}
-pool.forEach(function(n){if(picks.indexOf(n)<0&&picks.length<3)picks.push(n)});
-picks=picks.slice(0,3);if(!picks.length){put(grid,'');if(opts.exclude)section.hidden=true;return}put(grid,picks.map(function(n){var i=N.indexOf(n),thumb=n[4]==null?'<span class="route-news-placeholder" aria-hidden="true"></span>':nImg(PH[n[4]],n[1],'');return '<a class="route-news-card" href="'+newsHref(n)+'">'+thumb+'<span class="route-news-copy"><small>'+esc(n[0])+' &middot; '+esc(n[2])+'</small><b>'+esc(n[1])+'</b></span></a>'}).join(''))}
+function renderRouteNews(currentIndex,opts){
+  var section=document.getElementById('route-news'),grid=document.getElementById('route-news-grid');
+  if(!section||!grid||!N||!N.length)return;
+  opts=opts||{};
+  var excluded=(opts.exclude||[]).slice();
+  if(currentIndex>=0&&articleRelatedIdx.length)excluded=excluded.concat(articleRelatedIdx);
+  var picks=rankNewsRecommendations(currentIndex,{category:opts.category,exclude:excluded}).slice(0,6);
+  if(!picks.length){put(grid,'');section.hidden=true;return}
+  section.hidden=false;
+  put(grid,picks.map(function(n){
+    var thumb=n[4]==null?'<span class="route-news-placeholder" aria-hidden="true"></span>':nImg(PH[n[4]],n[1],'');
+    return '<a class="route-news-card" href="'+newsHref(n)+'">'+thumb+'<span class="route-news-copy"><small>'+esc(n[0])+' &middot; '+esc(n[2])+'</small><b>'+esc(n[1])+'</b></span></a>';
+  }).join(''));
+}
 function renderPrimaryAd(page){[].forEach.call(document.querySelectorAll('[data-mwc-ad-slot]'),function(e){e.remove()});if(!page)return;var cfg=MW.set('iklan')||{},rows=cfg.slots||[],ad=rows.filter(function(x){return x&&x.page===page&&x.active})[0];if(!ad)return;var routeId=page==='banom'?(document.getElementById('banom-profile')&&!document.getElementById('banom-profile').hidden?'banom-profile':'banom-page'):page==='ranting'?(document.getElementById('ranting-detail')&&!document.getElementById('ranting-detail').hidden?'ranting-detail':'ranting'):page;var host=page==='baca'?document.getElementById('arBody'):document.querySelector('#'+routeId+' .wrap');if(!host)return;var box=document.createElement('aside');box.className='mwc-ad-slot';box.setAttribute('data-mwc-ad-slot','');box.setAttribute('aria-label','Iklan utama');var label=document.createElement('span');label.className='mwc-ad-label';label.textContent='Iklan';box.appendChild(label);
 if(ad.mode==='Google AdSense'){var client=String(cfg.client||''),unit=String(ad.ad_slot||'');if(!/^ca-pub-\d{16}$/.test(client)||!/^\d{4,20}$/.test(unit))return;var ins=document.createElement('ins');ins.className='adsbygoogle';ins.style.display='block';ins.setAttribute('data-ad-client',client);ins.setAttribute('data-ad-slot',unit);ins.setAttribute('data-ad-format','auto');ins.setAttribute('data-full-width-responsive','true');box.appendChild(ins);var push=function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}};if(window.__MWC_ADSENSE_READY){push()}else{var loader=document.getElementById('mwc-adsense-loader');if(loader){loader.addEventListener('load',function(){window.__MWC_ADSENSE_READY=true;push()},{once:true})}else{loader=document.createElement('script');loader.id='mwc-adsense-loader';loader.async=true;loader.crossOrigin='anonymous';loader.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(client);loader.onload=function(){window.__MWC_ADSENSE_READY=true;push()};loader.onerror=function(){box.classList.add('mwc-ad-error')};document.head.appendChild(loader)}}
 }else{var src=MW.safeImage(ad.image);if(!src)return;var img=document.createElement('img');img.src=src;img.alt=String(ad.alt||'Iklan');img.loading='lazy';img.decoding='async';var href=String(ad.href||'').trim();if(href){var a=document.createElement('a');a.href=safeURL(href);a.rel='sponsored noopener';a.target='_blank';a.appendChild(img);box.appendChild(a)}else box.appendChild(img)}
@@ -624,11 +643,13 @@ if(cp){var t=cp.getAttribute('data-copy')||'',done=function(){cp.textContent='Na
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,done);else done()}});
 function act(el,f){el.tabIndex=0;el.setAttribute('role','button');el.onclick=f;el.onkeydown=function(e){if(e.key=='Enter'||e.key==' '){e.preventDefault();f()}}}
 function goArticle(n){location.href=new URL(newsHref(n),location.href).href}
-function buildNews(){return MW.md('berita',function(x){return[x.kategori||'Berita',x.judul,MW.tgl(x.tanggal),x.ringkasan||'',phSafe(x.foto),'',{lead:x.lead||'',cap:x.caption||'',sub:x.subkategori||'',tag:x.tag||'',author:x.penulis||'',authorId:x.penulis_id||'',raw:x.tanggal||'',featured:!!x.featured,slug:x.slug||'',metaT:x.meta_judul||'',metaD:x.meta_desc||'',fontA:x.font_artikel||'',drop:!!x.dropcap_art,p:MW.paras(x.isi),body:x.isi||'',lamp:(Array.isArray(x.lampiran)?x.lampiran:[]).filter(function(l){return l&&l.url}).map(function(l){return {u:String(l.url||''),n:String(l.nama||''),s:Number(l.ukuran)||0}}),info:MW.kv(x.info),ph:(x.foto_tambahan||[]).map(phSafe).filter(function(i){return i!=null}),vid:MW.lines(x.video).map(function(l){var id=MW.yt(l);if(!/^[\w-]{11}$/.test(id))return -1;for(var i=0;i<(typeof V!=='undefined'?V.length:0);i++)if(V[i][0]==id)return i;return -1}).filter(function(i){return i>=0})}]},[["Berita","Halal Bi Halal Keluarga Besar NU Pondok Aren Angkat Tema Membumikan Dakwah dan Menguatkan Ranting","26 April 2026","Silaturahmi keluarga besar NU Kecamatan Pondok Aren di Omah Singgah NU Alfath.",4,"",{lead:"Keluarga Besar Nahdlatul Ulama Kecamatan Pondok Aren menggelar Halal Bi Halal bertema Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi.",cap:"Halal Bi Halal Keluarga Besar NU Kecamatan Pondok Aren di Omah Singgah NU Alfath. (Dokumentasi MWCNU Pondok Aren)",p:["Keluarga Besar Nahdlatul Ulama Kecamatan Pondok Aren menggelar Halal Bi Halal di Omah Singgah NU Alfath pada 8 Dzulqa'dah 1447 H atau bertepatan dengan 26 April 2026 M. Kegiatan ini mengusung tema Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi.","Spanduk kegiatan memuat identitas pengurus ranting NU dari sebelas kelurahan di Pondok Aren.","Rangkaian kegiatan didokumentasikan oleh Media Center NU Pondok Aren dan tayang di kanal TVNU Pondok Aren, termasuk laporan ketua panitia mengenai target pembentukan anak ranting NU se-Pondok Aren."],info:[["Tanggal","8 Dzulqa'dah 1447 H / 26 April 2026 M"],["Tempat","Omah Singgah NU Alfath"],["Tema","Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi"]],ph:[4,5,6,7],vid:[2]}],
+function articleVideos(value){var seen={};return MW.lines(value).map(function(line){var id=MW.yt(line);if(!/^[\w-]{11}$/.test(id)||seen[id])return null;seen[id]=true;var listed=null;for(var i=0;i<V.length;i++)if(V[i][0]===id){listed=V[i];break}return{id:id,title:listed&&listed[1]||'Tonton video di YouTube',date:listed&&listed[2]||''}}).filter(Boolean)}
+function articleVideoCards(videos){if(!videos||!videos.length)return '';return '<h3>Tonton di TVNU Pondok Aren</h3><div class="avid-list">'+videos.map(function(v){var title=v.title||'Tonton video di YouTube';return '<a class="avid" target="_blank" rel="noopener" aria-label="Tonton '+esc(title)+' di YouTube" href="https://www.youtube.com/watch?v='+encodeURIComponent(v.id)+'"><span class="avid-thumb"><img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/hqdefault.jpg" alt=""><span class="play sm" aria-hidden="true"></span></span><span class="avid-copy"><b>'+esc(title)+'</b>'+(v.date?'<small>'+esc(v.date)+', TVNU Pondok Aren</small>':'<small>TVNU Pondok Aren</small>')+'</span></a>'}).join('')+'</div>'}
+function buildNews(){return MW.md('berita',function(x){return[x.kategori||'Berita',x.judul,MW.tgl(x.tanggal),x.ringkasan||'',phSafe(x.foto),'',{lead:x.lead||'',cap:x.caption||'',sub:x.subkategori||'',tag:x.tag||'',author:x.penulis||'',authorId:x.penulis_id||'',raw:x.tanggal||'',featured:!!x.featured,slug:x.slug||'',metaT:x.meta_judul||'',metaD:x.meta_desc||'',fontA:x.font_artikel||'',drop:!!x.dropcap_art,p:MW.paras(x.isi),body:x.isi||'',lamp:(Array.isArray(x.lampiran)?x.lampiran:[]).filter(function(l){return l&&l.url}).map(function(l){return {u:String(l.url||''),n:String(l.nama||''),s:Number(l.ukuran)||0}}),info:MW.kv(x.info),ph:(x.foto_tambahan||[]).map(phSafe).filter(function(i){return i!=null}),vid:articleVideos(x.video)}]},[["Berita","Halal Bi Halal Keluarga Besar NU Pondok Aren Angkat Tema Membumikan Dakwah dan Menguatkan Ranting","26 April 2026","Silaturahmi keluarga besar NU Kecamatan Pondok Aren di Omah Singgah NU Alfath.",4,"",{lead:"Keluarga Besar Nahdlatul Ulama Kecamatan Pondok Aren menggelar Halal Bi Halal bertema Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi.",cap:"Halal Bi Halal Keluarga Besar NU Kecamatan Pondok Aren di Omah Singgah NU Alfath. (Dokumentasi MWCNU Pondok Aren)",p:["Keluarga Besar Nahdlatul Ulama Kecamatan Pondok Aren menggelar Halal Bi Halal di Omah Singgah NU Alfath pada 8 Dzulqa'dah 1447 H atau bertepatan dengan 26 April 2026 M. Kegiatan ini mengusung tema Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi.","Spanduk kegiatan memuat identitas pengurus ranting NU dari sebelas kelurahan di Pondok Aren.","Rangkaian kegiatan didokumentasikan oleh Media Center NU Pondok Aren dan tayang di kanal TVNU Pondok Aren, termasuk laporan ketua panitia mengenai target pembentukan anak ranting NU se-Pondok Aren."],info:[["Tanggal","8 Dzulqa'dah 1447 H / 26 April 2026 M"],["Tempat","Omah Singgah NU Alfath"],["Tema","Membumikan Dakwah, Menguatkan Ranting dan Menjaga Tradisi"]],ph:[4,5,6,7],vid:[2]}],
 ["Berita","MWCNU Pondok Aren Gelar Lailatul Ijtima' dan Tawaqufan di Pondok Kacang Barat","7 Februari 2026","Pengajian malam bersama pengurus MWCNU dan ranting di Majelis Taklim Annur.",1,"",{lead:"Pengajian malam bersama pengurus MWCNU Pondok Aren dan ranting digelar di Majelis Taklim Annur, Pondok Kacang Barat.",cap:"Lailatul Ijtima' dan Tawaqufan di Majelis Taklim Annur, Pondok Kacang Barat. (Dokumentasi MWCNU Pondok Aren)",p:["Majelis Wakil Cabang Nahdlatul Ulama (MWCNU) Pondok Aren bersama Pengurus Ranting NU (PRNU) Pondok Kacang Barat menggelar Lailatul Ijtima' dan Tawaqufan pada 7 Februari 2026 di Majelis Taklim Annur, Jl. Wisma Tajur RT 02 RW 010 No. 20, Kelurahan Pondok Kacang Barat.","Kegiatan berlangsung pukul 19.45 sampai 23.00 WIB dengan rangkaian acara pembukaan, yasin dan tahlil, pengajian Aswaja, doa penutup, dan ramah tamah.","Dokumentasi kegiatan tersedia di galeri foto laman ini."],info:[["Tanggal","7 Februari 2026"],["Waktu","19.45 sampai 23.00 WIB"],["Tempat","Majelis Taklim Annur, Jl. Wisma Tajur RT 02 RW 010 No. 20, Kel. Pondok Kacang Barat"]],list:["Pembukaan","Yasin dan tahlil","Pengajian Aswaja","Doa penutup","Ramah tamah"],ph:[0,1,2,3]}],
 ["Laporan","Launching QRIS, MWCNU Pondok Aren Melangkah Maju dari Koin NU","7 Juli 2025","Peluncuran QRIS sebagai langkah lanjutan program Koin NU.",null,"",{lead:"Peluncuran QRIS menjadi langkah maju dari program Koin NU di Pondok Aren.",p:["Majelis Wakil Cabang Nahdlatul Ulama (MWCNU) Pondok Aren meluncurkan QRIS sebagai langkah maju dari program Koin NU.","Dokumentasi peluncuran tayang di kanal TVNU Pondok Aren pada 7 Juli 2025."],vid:[4]}],
 ["Laporan","Turba MWCNU Pondok Aren di PRNU Jurangmangu Timur","5 September 2024","Kunjungan pengurus MWCNU ke ranting dalam kegiatan Turba.",null,"",{lead:"Pengurus MWCNU Pondok Aren mengunjungi ranting dalam kegiatan Turba.",p:["Majelis Wakil Cabang Nahdlatul Ulama (MWCNU) Pondok Aren melaksanakan Turba di Pengurus Ranting NU (PRNU) Jurangmangu Timur.","Dokumentasi kegiatan tayang di kanal TVNU Pondok Aren pada 5 September 2024."],vid:[5]}]],MW.byDate);}
-var N=buildNews();
+var N=buildNews(),articleRelatedIdx=[];
 /* FASE 10H: profil penulis dibaca dari tabel author_profiles (satu akun satu profil).
    Artikel menautkan lewat data.penulis_id. Hanya profil published=true yang
    dikirim publik (difilter juga oleh RLS di server). Foto memakai URL langsung
@@ -685,6 +706,32 @@ function newsDateKey(n){
   return '';
 }
 function newsNewestFirst(a,b){var d=newsDateKey(b).localeCompare(newsDateKey(a));if(d)return d;var fa=(a[6]&&a[6].featured)?1:0,fb=(b[6]&&b[6].featured)?1:0;return fb-fa}
+function newsTokens(n){
+  var value=String((n&&n[1])||'')+' '+String((n&&n[3])||'')+' '+String((n&&n[6]&&n[6].tag)||'');
+  try{value=value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'')}catch(e){}
+  var skip={berita:1,kabar:1,kegiatan:1,laporan:1,pondok:1,aren:1,mwcnu:1,nahdlatul:1,ulama:1,yang:1,dari:1,untuk:1,dengan:1,pada:1,dalam:1,dan:1,atau:1,ini:1,itu:1};
+  var out={};value.toLowerCase().split(/[^a-z0-9]+/).forEach(function(w){if(w.length>=4&&!skip[w])out[w]=1});return out;
+}
+function newsTagSet(n){var out={};String((n&&n[6]&&n[6].tag)||'').toLowerCase().split(/[,;|\n]+/).forEach(function(t){t=t.replace(/\s+/g,' ').trim();if(t)out[t]=1});return out}
+function newsRecommendationScore(candidate,reference,category){
+  var score=0,cm=String(candidate&&candidate[6]&&candidate[6].sub||'').trim().toLowerCase(),rm=String(reference&&reference[6]&&reference[6].sub||'').trim().toLowerCase();
+  var cc=String(candidate&&candidate[0]||'').trim().toLowerCase(),rc=String(reference&&reference[0]||'').trim().toLowerCase();
+  if(rm&&cm===rm)score+=8;
+  if(rc&&cc===rc)score+=4;
+  if(category&&category!=='Semua'&&cc===String(category).trim().toLowerCase())score+=6;
+  var ct=newsTagSet(candidate),rt=newsTagSet(reference),overlap=0;
+  Object.keys(rt).forEach(function(tag){if(ct[tag])overlap++});score+=Math.min(9,overlap*3);
+  var kw=newsTokens(candidate),rw=newsTokens(reference),words=0;
+  Object.keys(rw).forEach(function(word){if(kw[word])words++});score+=Math.min(3.5,words*.7);
+  return score;
+}
+function rankNewsRecommendations(currentIndex,opts){
+  opts=opts||{};var ref=currentIndex>=0?N[currentIndex]:null,excluded=opts.exclude||[],category=opts.category||'';
+  return N.map(function(item,index){return{item:item,index:index,score:newsRecommendationScore(item,ref,category)}})
+    .filter(function(row){return row.index!==currentIndex&&excluded.indexOf(row.index)<0})
+    .sort(function(a,b){return b.score-a.score||newsNewestFirst(a.item,b.item)})
+    .map(function(row){return row.item});
+}
 /* FASE 17D: render ulang saat data remote menggantikan cache.
    Membangun ulang N dari data M.D terkini, lalu memperbarui grid/sidebar/
    homepage dan menjalankan route() tanpa memuat ulang halaman. */
@@ -843,14 +890,13 @@ if(_ap){
 /* Foto tambahan: lewati path lokal yang bisa dipastikan sudah tidak ada
    (aset dihapus tetapi data CMS lama masih menyimpannya) agar tidak ada 404. */
 if(x.ph&&x.ph.filter(function(k){return PH[k]}).length)h+='<h3>Foto kegiatan</h3><div class="aph">'+x.ph.filter(function(k){return PH[k]}).map(function(k){return nImg(PH[k],'Foto kegiatan','')}).join('')+'</div>';
-if(x.vid&&x.vid.filter(function(k){return V[k]&&/^[\w-]{11}$/.test(V[k][0])}).length)h+='<h3>Tonton di TVNU Pondok Aren</h3>'+x.vid.filter(function(k){return V[k]&&/^[\w-]{11}$/.test(V[k][0])}).map(function(k){return '<a class="avid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+encodeURIComponent(V[k][0])+'"><span class="play sm"></span><span><b>'+esc(V[k][1])+'</b><small>'+esc(V[k][2])+', TVNU Pondok Aren</small></span></a>'}).join('');
+h+=articleVideoCards(x.vid);
 h+='</div><div class="ashare" aria-label="Bagikan artikel"><b class="ashare-title">Bagikan Artikel</b><a class="share-btn share-wa" target="_blank" rel="noopener" aria-label="Bagikan lewat WhatsApp" href="https://wa.me/?text='+encodeURIComponent(n[1]+' '+location.href)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>WhatsApp</span></a><a class="share-btn share-fb" target="_blank" rel="noopener" aria-label="Bagikan lewat Facebook" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(location.href)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg><span>Facebook</span></a><a class="share-btn share-x" target="_blank" rel="noopener" aria-label="Bagikan lewat X (Twitter)" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(n[1])+'&url='+encodeURIComponent(location.href)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg><span>X</span></a><a class="share-btn share-tg" target="_blank" rel="noopener" aria-label="Bagikan lewat Telegram" href="https://t.me/share/url?url='+encodeURIComponent(location.href)+'&text='+encodeURIComponent(n[1])+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .37z"/></svg><span>Telegram</span></a><button class="share-btn share-copy" id="cpl" type="button" aria-label="Salin tautan artikel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></svg><span>Salin tautan</span></button></div>';
 h+='</div>';
 put(document.getElementById('arBody'),h);
 [].forEach.call(document.querySelectorAll('#baca [data-lampiran]'),function(b){b.onclick=function(){var l=_lamp[+b.getAttribute('data-lampiran')];if(l)openLampiran(l.u,l.n||'Lampiran PDF')}});
-var side=document.getElementById('arSide'),related=N.filter(function(item,index){return index!==idx&&item[0]===n[0]});
-N.forEach(function(item,index){if(index!==idx&&related.indexOf(item)<0&&related.length<5)related.push(item)});
-related=related.slice(0,5);
+var side=document.getElementById('arSide'),related=rankNewsRecommendations(idx).slice(0,5);
+articleRelatedIdx=related.map(function(item){return N.indexOf(item)}).filter(function(index){return index>=0});
 /* FASE 11D/14: tampilkan rekomendasi berita dengan sidebar teroptimasi. */
 var arGrid=document.querySelector('#baca .ar-grid');
 if(side){

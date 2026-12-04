@@ -9,7 +9,7 @@
   M.lines = function (s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
   M.paras = function (s) { return String(s || '').split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
   M.kv = function (s) { return M.lines(s).map(function (l) { var i = l.indexOf(':'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }); };
-  M.yt = function (s) { s = String(s || '').trim(); var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : s; };
+  M.yt = function (s) { s = String(s || '').trim(); var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/); return m ? m[1] : s; };
   M.mark = function (s) { return M.esc(s).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>'); };
   /* Tabel markdown: | judul | judul | + | --- | ---: | + baris data.
      Perataan kolom memakai ---:, :---:, atau :---. Sel mendukung **tebal**,
@@ -225,7 +225,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=92' : '/js/app.js?v=92');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=93' : '/js/app.js?v=93');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }

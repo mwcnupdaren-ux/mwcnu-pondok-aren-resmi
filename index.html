@@ -36,7 +36,7 @@
      masih dimuat. app.js menimpa variabel ini dengan cover terbaru dari CMS. -->
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkj0e742sr6.webp" media="(min-width:901px)" fetchpriority="high">
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkizgtfve0b.webp" media="(max-width:900px)" fetchpriority="high">
-<link rel="stylesheet" href="/css/style.css?v=89">
+<link rel="stylesheet" href="/css/style.css?v=90">
 <script>
 /* Latar hero dipasang sebelum paint pertama. Cache CMS dipakai bila ada;
    jika belum ada, gambar cadangan di atas yang tampil. Data CMS tetap
@@ -155,11 +155,11 @@
 <div class="agenda-home-content" id="homeAgenda" aria-live="polite"></div>
 </div></section>
 <section id="kas-home" class="ho" aria-labelledby="kas-title" hidden><div class="wrap"><div class="kas-panel">
-<div class="kas-heading"><h2 id="kas-title">Laporan Kas MWCNU</h2><p id="kas-periode" class="kas-period"></p><p id="kas-updated" class="kas-updated" hidden></p></div>
-<div id="kas-empty" class="kas-empty" hidden><div class="kas-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div class="kas-empty-copy"><b>Laporan keuangan belum dipublikasikan.</b><p>Informasi laporan kas akan ditampilkan setelah proses verifikasi dan publikasi oleh pengurus yang berwenang.</p></div></div>
+<div class="kas-heading"><span class="sec-kicker">Transparansi Keuangan</span><h2 id="kas-title">Laporan Kas MWCNU</h2><p id="kas-periode" class="kas-period"></p><p class="kas-intro">Ringkasan pemasukan, pengeluaran, dan saldo dari laporan yang dipublikasikan pengurus.</p><p id="kas-updated" class="kas-updated" hidden></p></div>
+<div id="kas-empty" class="kas-empty" hidden><div class="kas-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div class="kas-empty-copy"><b>Ringkasan angka belum tersedia.</b><p>Dokumen laporan dapat dilihat bila pengurus menyertakannya.</p></div></div>
 <div id="kas-dashboard" class="kas-dashboard" hidden>
 <dl class="kas-totals"><div id="kas-saldo-awal-row" hidden><dt>Saldo awal</dt><dd id="kas-saldo-awal"></dd></div><div id="kas-pemasukan-row" hidden><dt>Total pemasukan</dt><dd id="kas-pemasukan"></dd></div><div id="kas-pengeluaran-row" hidden><dt>Total pengeluaran</dt><dd id="kas-pengeluaran"></dd></div><div id="kas-saldo-row" class="kas-saldo" hidden><dt>Saldo akhir</dt><dd id="kas-saldo"></dd></div></dl>
-<div id="kas-flow-chart" class="kas-flow-chart" hidden><h3 class="kas-subhead">Diagram Arus Kas Bulanan</h3><div id="kas-chart-body" class="kas-chart-body"></div></div>
+<div id="kas-flow-chart" class="kas-flow-chart" hidden><div class="kas-chart-head"><h3 class="kas-subhead">Arus kas bulanan</h3><div class="kas-chart-legend" aria-label="Keterangan grafik"><span><i class="in" aria-hidden="true"></i>Pemasukan</span><span><i class="out" aria-hidden="true"></i>Pengeluaran</span></div></div><div id="kas-chart-body" class="kas-chart-body"></div></div>
 <div id="kas-transactions" class="kas-transactions" hidden><h3 class="kas-subhead">Ringkasan Transaksi</h3><div id="kas-trans-list" class="kas-trans-list"></div></div>
 </div>
 <p id="kas-keterangan" class="kas-note" hidden></p>

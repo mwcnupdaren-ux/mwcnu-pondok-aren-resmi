@@ -605,8 +605,14 @@ img.ah{width:100%;aspect-ratio:16/8;object-fit:cover;border-radius:26px;display:
 .ai h3{margin:0 0 14px}.ai dl{display:grid;grid-template-columns:120px 1fr;gap:10px 16px;margin:0}.ai dt{font-weight:700;color:var(--acc)}.ai dd{margin:0;line-height:1.5}
 .alist{padding-left:22px;margin:0}.alist li{margin:6px 0;line-height:1.6}
 .aph{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.aph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px}
-.avid{display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surf);text-decoration:none;margin-bottom:10px}
-.avid .play{flex:none}.avid b{display:block;line-height:1.35}.avid small{color:var(--mut)}
+.avid{display:flex;gap:14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--surf);text-decoration:none;margin-bottom:10px;transition:border-color .18s,transform .18s}
+.avid:hover{border-color:var(--g);transform:translateY(-1px)}
+.avid-thumb{position:relative;display:block;flex:0 0 clamp(112px,24vw,192px);aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#dce9df,#edf2ee)}
+.avid-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.avid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:none;width:40px;height:40px;background:#df1717}
+.avid-thumb .play.sm::after{left:16px;top:11px}
+.avid-copy{min-width:0}.avid-copy b{display:block;line-height:1.4}.avid-copy small{display:block;color:var(--mut);margin-top:5px}
+@media(max-width:480px){.avid{gap:10px;padding:9px;border-radius:14px}.avid-thumb{flex-basis:112px}.avid-thumb .play{width:34px;height:34px}.avid-thumb .play.sm::after{left:14px;top:9px;border-left-width:11px;border-top-width:8px;border-bottom-width:8px}.avid-copy b{font-size:.94rem}}
 .ashare{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid var(--line);max-width:68ch}
 .ashare .x{float:none;margin:0;text-decoration:none}
 .anav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px;max-width:68ch}
@@ -10897,4 +10903,79 @@ header .rv,
   .lamp-modal-panel{width:100%;height:100%;border-radius:0}
   .lamp-modal-head{padding:10px 12px}
   .lamp-modal-new{display:none}
+}
+
+
+/* FASE 18A: thumbnail artikel dan rekomendasi mengikuti lebar layar. */
+@media(max-width:700px){
+  #baca .af img.ah{
+    width:100%!important;height:auto!important;aspect-ratio:auto!important;
+    max-height:70vh;max-height:min(70svh,620px);object-fit:contain!important;object-position:center;
+    background:linear-gradient(135deg,#e5f0e9,#f7f9f7);
+  }
+  #berita #newsGrid.narch .item .th{
+    width:100%!important;height:auto!important;min-height:0!important;
+    aspect-ratio:16/9!important;overflow:hidden!important;
+  }
+  #berita #newsGrid.narch .item .th img{
+    width:100%!important;height:100%!important;aspect-ratio:16/9!important;
+    object-fit:cover!important;object-position:center!important;
+  }
+  #baca .ar-side .nsth,#baca .ar-side .nsph{
+    width:92px!important;height:auto!important;min-height:0!important;
+    aspect-ratio:16/9!important;object-fit:cover!important;object-position:center!important;
+  }
+  #route-news .route-news-grid{grid-template-columns:1fr!important;gap:10px!important}
+  #route-news .route-news-card{
+    display:grid!important;grid-template-columns:clamp(96px,31vw,132px) minmax(0,1fr)!important;
+    align-items:center!important;min-height:0!important;border-radius:14px!important;
+  }
+  #route-news .route-news-card>img,#route-news .route-news-placeholder{
+    width:100%!important;height:auto!important;min-height:0!important;
+    aspect-ratio:16/9!important;object-fit:cover!important;object-position:center!important;
+    align-self:center!important;
+  }
+  #route-news .route-news-copy{min-width:0!important;padding:10px 12px!important;gap:5px!important}
+  #route-news .route-news-copy b{font-size:.86rem!important;line-height:1.35!important;overflow-wrap:anywhere}
+  #route-news.is-berita .route-news-card>img,#route-news.is-berita .route-news-placeholder{
+    height:auto!important;min-height:0!important;aspect-ratio:16/9!important;
+  }
+}
+@media(max-width:380px){
+  #route-news .route-news-card{grid-template-columns:96px minmax(0,1fr)!important}
+  #route-news .route-news-copy{padding:9px 10px!important}
+  #route-news .route-news-copy b{font-size:.82rem!important}
+}
+
+/* Laporan kas: ringkasan lebih mudah dipindai dan grafik tetap terbaca di ponsel. */
+#kas-home .kas-heading{align-self:start!important}
+#kas-home .kas-period{margin:10px 0 0!important;color:var(--g2)!important;font:700 .95rem var(--fh)!important}
+#kas-home .kas-intro{max-width:38ch!important;margin:10px 0 0!important;color:var(--mut)!important;font-size:.92rem!important;line-height:1.65!important}
+#kas-home .kas-updated{margin-top:12px!important;font-size:.78rem!important}
+#kas-home .kas-totals{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#kas-home .kas-totals>div{display:grid!important;gap:7px!important;align-content:start!important;min-width:0!important;padding:14px 16px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:var(--surf)!important}
+#kas-home .kas-totals dt{font-size:.78rem!important}
+#kas-home .kas-totals dd{font-size:clamp(.95rem,2vw,1.12rem)!important;text-align:left!important;overflow-wrap:anywhere!important}
+#kas-home .kas-totals .kas-saldo{grid-column:1/-1!important;margin:0!important;padding:16px 18px!important}
+#kas-home .kas-totals .kas-saldo dd{font-size:clamp(1.15rem,2.4vw,1.4rem)!important}
+#kas-home .kas-chart-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap!important}
+#kas-home .kas-chart-legend{display:flex!important;gap:12px!important;flex-wrap:wrap!important;color:var(--mut)!important;font-size:.72rem!important}
+#kas-home .kas-chart-legend span{display:inline-flex!important;align-items:center!important;gap:6px!important}
+#kas-home .kas-chart-legend i{width:8px!important;height:8px!important;border-radius:50%!important}
+#kas-home .kas-chart-legend i.in{background:var(--g2)!important}
+#kas-home .kas-chart-legend i.out{background:#c85a54!important}
+#kas-home .kas-chart-body{justify-content:flex-start!important;gap:10px!important;overflow-x:auto!important;overscroll-behavior-inline:contain!important;padding:10px 2px 2px!important}
+#kas-home .kas-chart-col{flex:0 0 42px!important;min-width:42px!important}
+#kas-home .kas-bar.is-zero{height:0!important;min-height:0!important}
+#kas-home .kas-chart-label{max-width:72px!important;white-space:nowrap!important}
+#kas-home .kas-trans-item,#kas-home .kas-trans-info{min-width:0!important}
+#kas-home .kas-trans-info b{overflow-wrap:anywhere!important}
+#kas-home .kas-doc-link:focus-visible{outline:3px solid var(--acc)!important;outline-offset:3px!important}
+@media(max-width:520px){
+  #kas-home .kas-panel,#kas-home.kas-pending .kas-panel{gap:18px!important;padding:20px!important;border-radius:18px!important}
+  #kas-home .kas-totals{grid-template-columns:minmax(0,1fr)!important}
+  #kas-home .kas-totals .kas-saldo{grid-column:auto!important}
+  #kas-home .kas-chart-body{height:112px!important}
+  #kas-home .kas-trans-item{align-items:flex-start!important;gap:8px!important}
+  #kas-home .kas-trans-amount{font-size:.78rem!important}
 }
