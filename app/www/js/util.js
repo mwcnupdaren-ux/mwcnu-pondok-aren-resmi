@@ -19,6 +19,13 @@
     return fn ? fn(name, cls) : '';
   }
 
+  /* Ikon 3D untuk ubin besar; kembali ke ikon garis bila belum tersedia. */
+  function ic3d(name, cls) {
+    var fn = global.MWCICON3D;
+    var out = fn ? fn(name, cls) : '';
+    return out || ic(name, cls);
+  }
+
   /* --------------------------------------------------------------- tanggal */
   function dateOf(v) {
     if (!v) return null;
@@ -356,7 +363,7 @@
   }
 
   global.U = {
-    esc: esc, attr: attr, ic: ic,
+    esc: esc, attr: attr, ic: ic, ic3d: ic3d,
     dateOf: dateOf, isoOf: isoOf, fmtDate: fmtDate, fmtShort: fmtShort, dayMonth: dayMonth,
     rel: rel, isPast: isPast, isToday: isToday, dayName: dayName,
     num: num, rupiah: rupiah, shortMoney: shortMoney,

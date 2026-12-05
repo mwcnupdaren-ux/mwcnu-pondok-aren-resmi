@@ -4,7 +4,7 @@
 
   function tile(icon, label, tone, path, extra) {
     return '<button type="button" class="tile tone-' + (tone || 'org') + '" data-go="' + U.attr(path) + '">' +
-      '<span class="box">' + U.ic(icon) + '</span><span>' + U.esc(label) + '</span>' +
+      '<span class="box">' + U.ic3d(icon) + '</span><span>' + U.esc(label) + '</span>' +
       (extra || '') + '</button>';
   }
 
