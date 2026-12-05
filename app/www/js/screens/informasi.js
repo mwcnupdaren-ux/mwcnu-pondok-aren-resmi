@@ -272,12 +272,38 @@
   }
 
   /* --------------------------------------------------------------- artikel */
+  function readingTime(n) {
+    var text = [n.lead, n.ringkasan, n.isi].filter(Boolean).join(' ')
+      .replace(/<[^>]+>/g, ' ').replace(/[#*|>\-]+/g, ' ');
+    var words = text.trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 200));
+  }
+
+  function relatedRow(x, i) {
+    return '<button type="button" class="art-rel" data-go="/berita/' + encodeURIComponent(x.slug || '') + '">' +
+      '<span class="art-rel-num">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+      '<span class="grow"><span class="kicker">' + U.esc(x.kategori || 'Berita') + '</span>' +
+      '<b>' + U.esc(x.judul || '') + '</b>' +
+      '<small>' + U.esc(U.fmtShort(x.tanggal)) + '</small></span>' +
+      U.ic('chevron', 'chev') + '</button>';
+  }
+
   function article(params) {
     var n = ST.findNews(params.slug);
     if (!n) {
       return R.bar({ back: true, title: 'Berita' }) + '<div class="scroll">' +
         U.empty('news', 'Berita tidak ditemukan', 'Tautan mungkin sudah berubah.', '<button class="btn" data-go="/berita">Lihat semua berita</button>') + '</div>';
     }
+    var mins = readingTime(n);
+    var src = U.img(n.foto);
+    var hero = '<figure class="art-hero' + (src ? '' : ' art-hero-empty') + '"' +
+      (src ? ' data-act="cover" data-src="' + U.attr(src) + '"' : '') + '>' +
+      (src ? '<img src="' + U.attr(src) + '" alt="" onerror="this.style.display=\'none\'">'
+        : '<img class="art-hero-logo" src="assets/logo.png" alt="">') +
+      '<span class="art-cat">' + U.esc(n.kategori || 'Berita') + '</span>' +
+      '<span class="art-hero-read">' + U.ic('clock') + mins + ' menit baca</span>' +
+    '</figure>';
+
     var info = '';
     if (Array.isArray(n.info) && n.info.length) {
       info = '<div class="art-info">' + n.info.map(function (row) {
@@ -291,22 +317,41 @@
         return '<img src="' + U.attr(U.img(f)) + '" alt="" loading="lazy" onerror="this.remove()">';
       }).join('') + '</div>';
     }
+    var tags = String(n.tag || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var tagHTML = tags.length ? '<div class="art-tags">' + tags.map(function (t) {
+      return '<span class="art-tag">#' + U.esc(t) + '</span>';
+    }).join('') + '</div>' : '';
+    var bodySrc = String(n.isi || n.ringkasan || '');
+    var dropcap = /^[A-Z][a-z]/.test(bodySrc.trim()) ? ' dropcap' : '';
     var related = ST.news().filter(function (x) { return x.slug !== n.slug; }).slice(0, 3);
 
-    var html = '<div class="scroll" id="scroll"><article class="article">' +
-      (n.foto ? '<figure class="art-cover"><img src="' + U.attr(U.img(n.foto)) + '" alt="" onerror="this.parentNode.remove()">' +
-        (n.caption ? '<figcaption>' + U.esc(n.caption) + '</figcaption>' : '') + '</figure>' : '') +
-      '<span class="kicker">' + U.esc(n.kategori || 'Berita') + '</span>' +
-      '<h1>' + U.esc(n.judul || '') + '</h1>' +
-      '<div class="art-meta"><span>' + U.esc(U.fmtDate(n.tanggal)) + '</span><span>' + U.esc(n.penulis || 'Redaksi MWCNU') + '</span></div>' +
-      (n.lead ? '<p class="art-lead">' + U.esc(n.lead) + '</p>' : '') +
-      info +
-      '<div class="prose">' + U.rich(n.isi || n.ringkasan || '') + '</div>' +
-      extra +
-      '<div class="art-share"><b>Bagikan</b><button type="button" class="btn out" data-act="share">' + U.ic('share') + 'Bagikan artikel</button></div>' +
+    var html = '<div class="readbar" id="readbar" aria-hidden="true"><i></i></div>' +
+      '<div class="scroll" id="scroll"><article class="article">' + hero +
+        '<div class="art-body">' +
+          '<h1>' + U.esc(n.judul || '') + '</h1>' +
+          '<div class="art-byline">' +
+            '<span class="avatar">' + U.esc(U.initials(n.penulis || 'Redaksi MWCNU')) + '</span>' +
+            '<span class="grow"><b>' + U.esc(n.penulis || 'Redaksi MWCNU') + '</b>' +
+              '<small>' + U.esc(U.fmtDate(n.tanggal)) + ' · ' + mins + ' menit baca</small></span>' +
+            '<button type="button" class="sharebtn" data-act="share" aria-label="Bagikan artikel">' + U.ic('share') + '</button>' +
+          '</div>' +
+          (n.caption ? '<p class="art-caption">' + U.esc(n.caption) + '</p>' : '') +
+          (n.lead ? '<p class="art-lead">' + U.esc(n.lead) + '</p>' : '') +
+          info +
+          '<div class="prose' + dropcap + '">' + U.rich(bodySrc) + '</div>' +
+          extra + tagHTML +
+          '<div class="art-share"><b>Bagikan</b>' +
+            '<div class="art-share-btns">' +
+              '<button type="button" class="sharebtn wa" data-act="share-wa" aria-label="Bagikan ke WhatsApp">' + U.ic('chat') + '</button>' +
+              '<button type="button" class="sharebtn" data-act="copy" aria-label="Salin tautan">' + U.ic('clipboard') + '</button>' +
+              '<button type="button" class="sharebtn" data-act="share" aria-label="Bagikan">' + U.ic('share') + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</article>' +
-      (related.length ? UI.sec('Berita lain') + '<div class="list">' + related.map(function (x) { return UI.news(x); }).join('') + '</div>' : '') +
-      '<div style="height:20px"></div></div>';
+      (related.length ? UI.sec('Baca juga') + '<div class="art-related">' + related.map(relatedRow).join('') + '</div>' : '') +
+      '<div style="height:20px"></div></div>' +
+      '<button type="button" class="to-top" id="to-top" data-act="top" aria-label="Kembali ke atas">' + U.ic('chevron') + '</button>';
 
     return R.bar({
       back: true,
@@ -318,14 +363,50 @@
   function articleMount(el, params) {
     var n = ST.findNews(params.slug);
     if (!n) return;
+    var url = (window.MWC_APP.siteUrl || '') + '/berita/' + encodeURIComponent(n.slug || '');
+    var text = [n.ringkasan || n.lead || '', url].filter(Boolean).join('\n\n');
+
+    function copyLink() {
+      var done = function () { U.toast('Tautan artikel disalin.'); };
+      if (window.navigator.clipboard) {
+        window.navigator.clipboard.writeText(url).then(done, function () { U.toast('Gagal menyalin tautan.'); });
+      } else {
+        U.toast(url);
+      }
+    }
+
     el.addEventListener('click', function (e) {
-      if (!e.target.closest('[data-act="share"]')) return;
-      U.share({
-        title: n.judul,
-        text: n.ringkasan || n.lead || '',
-        url: (window.MWC_APP.siteUrl || '') + '/berita/' + encodeURIComponent(n.slug || '')
-      });
+      if (e.target.closest('[data-act="share"]')) {
+        U.share({ title: n.judul, text: n.ringkasan || n.lead || '', url: url });
+        return;
+      }
+      if (e.target.closest('[data-act="share-wa"]')) {
+        U.openExternal('https://wa.me/?text=' + encodeURIComponent((n.judul || '') + '\n\n' + text));
+        return;
+      }
+      if (e.target.closest('[data-act="copy"]')) { copyLink(); return; }
+      if (e.target.closest('[data-act="top"]')) {
+        var sc = el.querySelector('#scroll');
+        if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      var cover = e.target.closest('[data-act="cover"]');
+      if (cover) {
+        U.sheet('Foto berita', '<figure class="lightbox"><img src="' + U.attr(cover.getAttribute('data-src')) + '" alt=""></figure>');
+      }
     });
+
+    var sc = el.querySelector('#scroll');
+    var bar = el.querySelector('#readbar i');
+    var top = el.querySelector('#to-top');
+    function onScroll() {
+      var max = sc.scrollHeight - sc.clientHeight;
+      var pct = max > 0 ? Math.min(1, sc.scrollTop / max) : 0;
+      if (bar) bar.style.width = (pct * 100).toFixed(1) + '%';
+      if (top) top.classList.toggle('on', sc.scrollTop > 480);
+    }
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   }
 
   /* -------------------------------------------------------------- organisasi */

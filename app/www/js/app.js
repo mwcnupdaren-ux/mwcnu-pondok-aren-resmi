@@ -11,17 +11,57 @@
     return (global.Capacitor && global.Capacitor.Plugins) || {};
   }
 
-  function nativeChrome() {
+  var cover = document.getElementById('cover');
+  var coverTimer = null;
+
+  function coverVisible() {
+    return !!cover && !cover.hidden && !cover.classList.contains('out');
+  }
+
+  /* Sampul memakai latar hijau tua, jadi ikon status bar harus terang. */
+  function setChrome(onCover) {
     var P = plugins();
     try {
       if (P.StatusBar) {
         P.StatusBar.setOverlaysWebView({ overlay: false });
-        P.StatusBar.setBackgroundColor({ color: '#F4F8F5' });
-        P.StatusBar.setStyle({ style: 'LIGHT' });
+        P.StatusBar.setBackgroundColor({ color: onCover ? '#0C3B2B' : '#F4F8F5' });
+        P.StatusBar.setStyle({ style: onCover ? 'LIGHT' : 'DARK' });
       }
     } catch (e) {}
-    try { if (P.SplashScreen) P.SplashScreen.hide(); } catch (e) {}
   }
+
+  function closeCover() {
+    if (!coverVisible()) return;
+    cover.classList.add('out');
+    document.body.classList.remove('cover-open');
+    setChrome(false);
+    clearTimeout(coverTimer);
+    coverTimer = setTimeout(function () { if (cover) cover.hidden = true; }, 560);
+  }
+
+  function showCover() {
+    if (!cover) return;
+    clearTimeout(coverTimer);
+    cover.hidden = false;
+    cover.classList.remove('out');
+    document.body.classList.add('cover-open');
+    setChrome(true);
+  }
+
+  if (cover) {
+    cover.addEventListener('click', function (e) {
+      if (e.target.closest('#cover-enter, #cover-skip')) closeCover();
+    });
+  }
+  global.MWC_COVER = { show: showCover, close: closeCover };
+
+  function nativeChrome() {
+    setChrome(coverVisible());
+    try { if (plugins().SplashScreen) plugins().SplashScreen.hide(); } catch (e) {}
+  }
+
+  /* Sampul sudah terlihat dari HTML; sembunyikan splash native segera. */
+  nativeChrome();
 
   function boot() {
     if (started) return;
@@ -64,7 +104,11 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') U.closeSheet();
+    if (e.key !== 'Escape') return;
+    var qr = document.querySelector('.qr-view:not([hidden])');
+    if (qr) { qr.hidden = true; return; }
+    if (coverVisible()) { closeCover(); return; }
+    U.closeSheet();
   });
 
   /* ---------------------------------------------------------------- jaringan */

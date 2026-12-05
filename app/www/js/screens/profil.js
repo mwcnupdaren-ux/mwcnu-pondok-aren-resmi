@@ -79,6 +79,10 @@
       '<div class="list">' +
         UI.row({ icon: 'key', title: 'Keamanan Akun', sub: 'Kata sandi dan email', tone: 'sys', path: '/keamanan' }) +
         UI.row({ icon: 'shieldlock', title: 'Privasi Data', sub: 'Perbaikan atau penghapusan data', tone: 'sys', path: '/privasi' }) +
+        '<button type="button" class="row" data-act="cover">' +
+          '<span class="box tone-org">' + U.ic('star') + '</span>' +
+          '<span class="grow"><b>Sampul Aplikasi</b><small>Tampilkan kembali halaman sampul</small></span>' +
+          U.ic('chevron', 'chev') + '</button>' +
       '</div>' +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Profil Saya', eyebrow: 'Data keanggotaan' }) + html;
@@ -143,6 +147,10 @@
       });
     }
     el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="cover"]')) {
+        if (window.MWC_COVER) window.MWC_COVER.show();
+        return;
+      }
       if (!e.target.closest('[data-act="fix"]')) return;
       U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin meminta perbaikan data keanggotaan di MWCNU Pondok Aren.\n\n' +
         'Nama: ' + (p.nama || '-') + '\nEmail: ' + ST.email() + '\nNomor induk: ' + (p.nia || '(belum terbit)') +

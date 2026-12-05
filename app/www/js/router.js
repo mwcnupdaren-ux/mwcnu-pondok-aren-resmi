@@ -178,6 +178,8 @@
     var App = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.App;
     if (!App) return;
     App.addListener('backButton', function () {
+      var qr = document.querySelector('.qr-view:not([hidden])');
+      if (qr) { qr.hidden = true; return; }
       var sheet = document.getElementById('sheet');
       if (sheet && !sheet.hidden) { U.closeSheet(); return; }
       var path = parse(global.location.hash);

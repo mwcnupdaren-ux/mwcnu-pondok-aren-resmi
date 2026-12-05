@@ -11,7 +11,23 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body class="cover-open">
+
+<div class="cover" id="cover">
+  <div class="cover-media" aria-hidden="true"></div>
+  <div class="cover-shade" aria-hidden="true"></div>
+  <button type="button" class="cover-skip" id="cover-skip">Lewati</button>
+  <div class="cover-panel">
+    <span class="cover-badge">Aplikasi Resmi Jam’iyyah</span>
+    <h1>MWCNU <em>Pondok Aren</em></h1>
+    <p class="cover-tagline">Merawat Tradisi. Melayani Warga.</p>
+    <p class="cover-lead">Kabar, agenda, layanan warga, dan kartu anggota digital dalam satu genggaman.</p>
+    <button type="button" class="cover-enter" id="cover-enter">
+      <span>Masuk Aplikasi</span><span class="cover-arrow" aria-hidden="true">&rarr;</span>
+    </button>
+    <p class="cover-note">Kartu anggota digital · Kabar · Layanan warga</p>
+  </div>
+</div>
 
 <div class="app" id="app" aria-live="polite">
   <div class="boot">

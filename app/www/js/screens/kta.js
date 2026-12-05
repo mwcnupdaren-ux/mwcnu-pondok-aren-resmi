@@ -27,7 +27,8 @@
           '<span class="place">' + U.esc(place || 'Jama’ah MWCNU Pondok Aren') + '</span>' +
         '</div>' +
         (pending ? '<div class="kta-qr locked">' + U.ic('lock') + '</div>'
-          : '<div class="kta-qr"><canvas id="kta-qr" width="240" height="240" aria-label="QR verifikasi kartu"></canvas></div>') +
+          : '<div class="kta-qr" data-act="qr" role="button" tabindex="0" aria-label="Perbesar QR verifikasi">' +
+            '<canvas id="kta-qr" width="240" height="240" aria-label="QR verifikasi kartu"></canvas></div>') +
       '</div>' +
       '<div class="kta-foot"><span>Masa khidmat 2025–2030</span><span>mwcnupondokaren.or.id</span></div>' +
     '</div>';
@@ -53,8 +54,7 @@
       '</div></div>';
   }
 
-  function drawQR(nia) {
-    var cv = document.getElementById('kta-qr');
+  function drawQRTo(cv, nia) {
     if (!cv || !nia) return;
     var url = (window.MWC_APP.siteUrl || '') + '/v/' + encodeURIComponent(nia);
     try {
@@ -70,6 +70,29 @@
         for (var s = 0; s < n; s++) if (q.isDark(r, s)) c.fillRect(ox + s * k, oy + r * k, k, k);
       }
     } catch (e) {}
+  }
+
+  function drawQR(nia) {
+    drawQRTo(document.getElementById('kta-qr'), nia);
+  }
+
+  function drawBigQR(nia) {
+    drawQRTo(document.getElementById('kta-qr-big'), nia);
+  }
+
+  function qrOverlay(p) {
+    return '<div class="qr-view" id="qr-view" hidden>' +
+      '<div class="qr-panel">' +
+        '<button type="button" class="qr-close" data-act="qr-close" aria-label="Tutup QR">' + U.ic('x') + '</button>' +
+        '<img class="qr-logo" src="assets/logo.png" alt="">' +
+        '<span class="qr-eyebrow">Kartu Anggota MWCNU</span>' +
+        '<h2>' + U.esc(p.nama || 'Anggota') + '</h2>' +
+        '<span class="qr-nia mono">' + U.esc(p.nia || '') + '</span>' +
+        '<div class="qr-big"><canvas id="kta-qr-big" width="720" height="720" aria-label="QR verifikasi kartu ukuran besar"></canvas></div>' +
+        '<p class="qr-hint">Tunjukkan QR ini kepada petugas untuk memindai keabsahan kartu.</p>' +
+        '<button type="button" class="btn block" data-act="qr-close">Tutup</button>' +
+      '</div>' +
+    '</div>';
   }
 
   function steps(state) {
@@ -154,6 +177,7 @@
           '<button type="button" class="btn out" data-act="png">' + U.ic('gallery') + 'Gambar</button>' +
           '<button type="button" class="btn out" data-act="share">' + U.ic('share') + 'Bagikan</button>' +
         '</div>' +
+        '<button type="button" class="btn block qr-promo" data-act="qr">' + U.ic('qr') + 'Tampilkan QR besar untuk dipindai</button>' +
       '</div>' +
       steps('verified') +
       '<div class="pad" style="margin-top:12px"><button type="button" class="btn out block" data-go="/verifikasi/' + encodeURIComponent(p.nia || '') + '">' +
@@ -166,7 +190,7 @@
       '</div>' +
       '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="out">' + U.ic('lock') + 'Keluar</button></div>' +
       '<div style="height:20px"></div></div>';
-    return R.bar({ title: 'Kartu Anggota', eyebrow: 'Keanggotaan digital MWCNU' }) + html;
+    return R.bar({ title: 'Kartu Anggota', eyebrow: 'Keanggotaan digital MWCNU' }) + html + qrOverlay(p);
   }
 
   function render() {
@@ -203,12 +227,35 @@
     return function () { btn.disabled = false; btn.innerHTML = old; };
   }
 
+  function openQr(el) {
+    var p = ST.profile;
+    var view = el.querySelector('#qr-view');
+    if (!view || !p || !p.nia) return;
+    view.hidden = false;
+    drawBigQR(p.nia);
+  }
+
+  function closeQr(el) {
+    var view = el.querySelector('#qr-view');
+    if (view) view.hidden = true;
+  }
+
   function mount(el) {
     var p = ST.profile;
     var state = ST.ktaState();
     if (state === 'verified' && p) drawQR(p.nia);
 
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!e.target.closest('[data-act="qr"]')) return;
+      e.preventDefault();
+      openQr(el);
+    });
+
     el.addEventListener('click', async function (e) {
+      if (e.target.closest('[data-act="qr"]')) { openQr(el); return; }
+      if (e.target.closest('[data-act="qr-close"]')) { closeQr(el); return; }
+
       var sd = e.target.closest('[data-side]');
       if (sd) { swapSide(el, sd.getAttribute('data-side')); return; }
 
