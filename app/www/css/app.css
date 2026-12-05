@@ -335,11 +335,11 @@ body.cover-open { overflow: hidden; }
 }
 .tile:active { transform: scale(.97); }
 
-/* Palet ikon mengikuti hijau NU; merah hanya untuk keadaan darurat. */
+/* Palet ikon mengikuti hijau NU; merah tetap dipakai di halaman darurat. */
 .tone-org { --c: #0B3D2A; --t: #E6F0E9; --t2: #D6E8DC; }
 .tone-kabar { --c: #12814F; --t: #E3F3E9; --t2: #CFEBD9; }
 .tone-lay { --c: #1F6B48; --t: #E8F2EB; --t2: #D8EADF; }
-.tone-dar { --c: #A83E36; --t: #FBECEA; --t2: #F4DAD6; }
+.tone-dar { --c: #2F6B3F; --t: #EDF3E7; --t2: #DEEBD4; }
 .tone-kta { --c: #0F6150; --t: #E2F0EC; --t2: #CDE6DF; }
 .tone-sys { --c: #3F5C4E; --t: #ECF2EE; --t2: #DCE8E0; }
 
