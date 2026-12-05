@@ -23,6 +23,10 @@ const ALLOWED_ORIGINS = new Set([
   'https://mwcnupondokaren.or.id',
   'https://www.mwcnupondokaren.or.id',
   'https://mwcnu-pondok-aren-resmi.vercel.app',
+  // WebView aplikasi Android/iOS (Capacitor). Tanpa ini halaman
+  // verifikasi di dalam APK akan diblokir CORS.
+  'https://localhost',
+  'capacitor://localhost',
   // Hanya origin produksi; samakan dengan DEFAULT_ORIGINS di
   // _shared/config.ts. Function ini memakai daftar tetap dan TIDAK membaca
   // CONSULTATION_ALLOWED_ORIGINS; origin tambahan tidak berlaku di sini.

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C3B2B">
+<meta name="description" content="Pratinjau desain aplikasi MWCNU Pondok Aren — lima layar, ikon duotone, belum tersambung data.">
+<title>Aplikasi MWCNU Pondok Aren — Pratinjau</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="../../assets/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="css/mockup.css">
+</head>
+<body>
+
+<div class="stage">
+  <div class="device" id="device">
+
+    <div class="statusbar" aria-hidden="true">
+      <span>9:41</span>
+      <span class="sb-right">
+        <span class="bar"><i></i><i></i><i></i><i></i></span>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+          <path d="M1 4.2a9.5 9.5 0 0 1 13 0M3.4 6.7a6 6 0 0 1 8.2 0M5.8 9a2.6 2.6 0 0 1 3.4 0"/>
+        </svg>
+        <span class="batt"><i></i></span>
+      </span>
+    </div>
+
+    <main class="app" id="app" aria-live="polite"></main>
+    <nav class="tabbar" id="tabbar" aria-label="Navigasi utama"></nav>
+
+  </div>
+</div>
+
+<aside class="demo" id="demo" aria-label="Kontrol pratinjau">
+  <div class="lbl">Kontrol pratinjau</div>
+  <div class="grp">
+    <b>Status KTA</b>
+    <div class="opts">
+      <button type="button" data-kta="verified" aria-pressed="true">Terverifikasi</button>
+      <button type="button" data-kta="pending" aria-pressed="false">Menunggu</button>
+      <button type="button" data-kta="guest" aria-pressed="false">Belum masuk</button>
+    </div>
+  </div>
+  <div class="grp">
+    <b>Peran pengguna</b>
+    <div class="opts">
+      <button type="button" data-role="pengurus" aria-pressed="true">Pengurus</button>
+      <button type="button" data-role="jamaah" aria-pressed="false">Jamaah</button>
+    </div>
+  </div>
+  <p class="hint">Tab “Kelola” hanya muncul untuk pengurus. Kartu KTA bisa dibalik lewat tombol Depan/Belakang.</p>
+</aside>
+
+<script src="js/icons.js"></script>
+<script src="js/mockup.js"></script>
+</body>
+</html>

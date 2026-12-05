@@ -16,6 +16,10 @@ const DEFAULT_ORIGINS = [
   'https://mwcnupondokaren.or.id',
   'https://www.mwcnupondokaren.or.id',
   'https://mwcnu-pondok-aren-resmi.vercel.app',
+  // WebView aplikasi Android (Capacitor). Origin ini hanya ada di perangkat
+  // anggota, bukan situs publik, sehingga aman dimasukkan ke allowlist.
+  'https://localhost',
+  'capacitor://localhost',
   // Hanya origin produksi yang tercantum di sini. Origin localhost/127.0.0.1
   // tidak diizinkan secara default di produksi dan tidak memakai '*'.
   // Origin TAMBAHAN dapat dimasukkan lewat CONSULTATION_ALLOWED_ORIGINS, tetapi

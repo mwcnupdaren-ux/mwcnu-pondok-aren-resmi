@@ -2,6 +2,7 @@
 # skema database, data seed, catatan audit, dan skrip QA internal.
 supabase/
 supabase-profiles.sql
+app/
 docs/
 *.md
 _qa-*

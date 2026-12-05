@@ -1,0 +1,272 @@
+/* Layar profil anggota, keamanan akun, dan privasi data. */
+(function () {
+  'use strict';
+
+  var TINGKAT = { MWCNU: 'MWCNU Kecamatan Pondok Aren', PRNU: 'PRNU / Ranting (Kelurahan)' };
+  var WADAH = ['MWCNU', "Jama'ah", 'GP Ansor', 'Fatayat NU', 'IPNU', 'IPPNU'];
+
+  function statusChip(p) {
+    if (!p) return '<span class="chip warn">Belum lengkap</span>';
+    if (p.status === 'verified') return '<span class="chip">Terverifikasi</span>';
+    if (p.status === 'rejected') return '<span class="chip bad">Ditolak</span>';
+    return '<span class="chip warn">Menunggu verifikasi</span>';
+  }
+
+  function guest() {
+    return R.bar({ back: true, title: 'Profil Saya' }) + '<div class="scroll">' +
+      '<div class="guest"><div class="box">' + U.ic('idcard') + '</div>' +
+      '<h3>Masuk untuk melihat profil</h3><p>Data keanggotaan hanya dapat dibuka oleh pemilik akun.</p>' +
+      '<div class="acts"><button type="button" class="btn block" data-go="/masuk">' + U.ic('login') + 'Masuk</button>' +
+      '<button type="button" class="btn out block" data-go="/daftar">Buat akun</button></div></div></div>';
+  }
+
+  function field(o) {
+    return '<label class="fld"><span>' + U.esc(o.label) + (o.req ? ' *' : '') + '</span>' +
+      '<input name="' + o.name + '" type="' + (o.type || 'text') + '" value="' + U.attr(o.value || '') + '"' +
+      (o.req ? ' required' : '') + (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') +
+      (o.ac ? ' autocomplete="' + o.ac + '"' : '') + (o.ph ? ' placeholder="' + U.attr(o.ph) + '"' : '') + '></label>';
+  }
+
+  function render() {
+    if (!ST.isLoggedIn()) return guest();
+    var p = ST.profile || {};
+    var editable = !p.nia && (p.status || 'pending') === 'pending';
+    var opts = ST.items('ranting').map(function (r) { return r.kelurahan; }).filter(Boolean);
+    var rt = opts.map(function (k) {
+      return '<option value="' + U.attr(k) + '"' + (p.ranting === k ? ' selected' : '') + '>PRNU ' + U.esc(k) + '</option>';
+    }).join('');
+
+    var form = editable
+      ? '<form class="form pad-x" id="pr-form" novalidate>' +
+          field({ name: 'nama', label: 'Nama lengkap', value: p.nama, req: true, ac: 'name' }) +
+          '<div class="two">' +
+            field({ name: 'tempat_lahir', label: 'Tempat lahir', value: p.tempat_lahir }) +
+            field({ name: 'tanggal_lahir', label: 'Tanggal lahir', value: String(p.tanggal_lahir || '').slice(0, 10), type: 'date', req: true }) +
+          '</div>' +
+          '<label class="fld"><span>Jenis kelamin</span><select name="jk">' +
+            '<option value="">Pilih</option>' +
+            '<option' + (p.jk === 'Laki-laki' ? ' selected' : '') + '>Laki-laki</option>' +
+            '<option' + (p.jk === 'Perempuan' ? ' selected' : '') + '>Perempuan</option>' +
+          '</select></label>' +
+          field({ name: 'hp', label: 'Nomor HP / WhatsApp', value: p.hp, type: 'tel', inputmode: 'tel', req: true, ac: 'tel', ph: '08xxxxxxxxxx' }) +
+          '<label class="fld"><span>Alamat</span><textarea name="alamat" rows="2" maxlength="160" placeholder="Jalan, RT/RW, kelurahan">' + U.esc(p.alamat || '') + '</textarea></label>' +
+          '<label class="fld"><span>Asal pengurus / anggota</span><select name="tingkat" id="pr-tingkat">' +
+            '<option value="">Pilih</option>' +
+            Object.keys(TINGKAT).map(function (k) {
+              return '<option value="' + k + '"' + (p.tingkat === k ? ' selected' : '') + '>' + TINGKAT[k] + '</option>';
+            }).join('') +
+          '</select></label>' +
+          '<label class="fld" id="pr-rt-w"' + (p.tingkat === 'PRNU' ? '' : ' hidden') + '><span>Kelurahan / ranting</span>' +
+            '<select name="ranting"><option value="">Pilih kelurahan</option>' + rt + '</select></label>' +
+          '<label class="fld"><span>Wadah khidmah</span><select name="wadah"><option value="">Pilih</option>' +
+            WADAH.map(function (w) { return '<option' + (p.wadah === w ? ' selected' : '') + '>' + U.esc(w) + '</option>'; }).join('') +
+          '</select></label>' +
+          field({ name: 'pekerjaan', label: 'Pekerjaan', value: p.pekerjaan }) +
+          '<p class="form-msg" id="pr-msg" role="status"></p>' +
+          '<button type="submit" class="btn block">' + U.ic('check') + 'Simpan data</button>' +
+          '<p class="fine">Nama, nomor HP, dan tanggal lahir wajib diisi. Data terkunci setelah nomor induk terbit.</p>' +
+        '</form>'
+      : readOnly(p);
+
+    var html = '<div class="scroll" id="scroll">' +
+      '<div class="prof-head">' + UI.avatar(p.nama || ST.displayName(), 'lg') +
+        '<div class="grow"><b>' + U.esc(p.nama || ST.displayName() || 'Anggota') + '</b>' +
+        '<small>' + U.esc(ST.email()) + '</small>' + statusChip(p) + '</div></div>' +
+      (p.nia ? '<div class="nia-box"><small>Nomor Induk Anggota</small><b class="mono">' + U.esc(p.nia) + '</b></div>' : '') +
+      form +
+      (editable ? '' : '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button></div>') +
+      UI.sec('Akun') +
+      '<div class="list">' +
+        UI.row({ icon: 'key', title: 'Keamanan Akun', sub: 'Kata sandi dan email', tone: 'sys', path: '/keamanan' }) +
+        UI.row({ icon: 'shieldlock', title: 'Privasi Data', sub: 'Perbaikan atau penghapusan data', tone: 'sys', path: '/privasi' }) +
+      '</div>' +
+      '<div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: 'Profil Saya', eyebrow: 'Data keanggotaan' }) + html;
+  }
+
+  function readOnly(p) {
+    var rows = [
+      ['Nama', p.nama], ['Email', ST.email()], ['Nomor HP', p.hp],
+      ['Jenis kelamin', p.jk],
+      ['Tempat, tanggal lahir', [p.tempat_lahir, p.tanggal_lahir ? U.fmtDate(p.tanggal_lahir) : ''].filter(Boolean).join(', ')],
+      ['Alamat', p.alamat],
+      ['Asal wilayah', p.tingkat === 'PRNU' ? 'PRNU ' + (p.ranting || '') : (p.tingkat === 'MWCNU' ? 'MWCNU Kecamatan Pondok Aren' : '')],
+      ['Wadah khidmah', p.wadah], ['Pekerjaan', p.pekerjaan]
+    ].filter(function (r) { return r[1]; });
+    return '<div class="pad-x"><dl class="dl">' + rows.map(function (r) {
+      return '<div><dt>' + U.esc(r[0]) + '</dt><dd>' + U.esc(r[1]) + '</dd></div>';
+    }).join('') + '</dl>' +
+      '<p class="fine">Data keanggotaan telah terkunci karena kartu sudah diverifikasi atau nomor induk sudah terbit. ' +
+      'Untuk perubahan identitas, hubungi pengurus ranting atau sekretariat.</p></div>';
+  }
+
+  function mount(el) {
+    var p = ST.profile || {};
+    var editable = !p.nia && (p.status || 'pending') === 'pending';
+    var f = el.querySelector('#pr-form');
+    if (f) {
+      var tingkat = f.querySelector('[name=tingkat]');
+      if (tingkat) {
+        tingkat.addEventListener('change', function () {
+          var w = f.querySelector('#pr-rt-w');
+          if (w) w.hidden = tingkat.value !== 'PRNU';
+        });
+      }
+      f.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var g = function (n) { return (f.querySelector('[name=' + n + ']').value || '').trim(); };
+        var m = f.querySelector('#pr-msg');
+        function bad(t) { m.textContent = t; m.className = 'form-msg bad'; }
+        if (!g('nama')) return bad('Nama lengkap wajib diisi.');
+        if (!g('tanggal_lahir')) return bad('Tanggal lahir wajib diisi.');
+        if (!/^08\d{8,11}$/.test(g('hp').replace(/\D/g, ''))) return bad('Nomor HP/WhatsApp tampak tidak valid (contoh: 0812xxxxxxx).');
+        if (g('tingkat') === 'PRNU' && !g('ranting')) return bad('Pilih kelurahan / ranting Anda.');
+        var body = {
+          nama: g('nama'), hp: g('hp'), jk: g('jk'),
+          tempat_lahir: g('tempat_lahir'), tanggal_lahir: g('tanggal_lahir'),
+          alamat: g('alamat'), tingkat: g('tingkat'), ranting: g('tingkat') === 'PRNU' ? g('ranting') : '',
+          wadah: g('wadah'), pekerjaan: g('pekerjaan')
+        };
+        m.textContent = 'Menyimpan…';
+        m.className = 'form-msg';
+        var btn = f.querySelector('[type=submit]');
+        btn.disabled = true;
+        try {
+          await MWC.api.saveProfile(body);
+          await ST.refreshUser();
+          U.toast('Data tersimpan.');
+          R.rerender();
+        } catch (err) {
+          bad(MWC.api.authError(err && err.message || err));
+          btn.disabled = false;
+        }
+      });
+    }
+    el.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-act="fix"]')) return;
+      U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin meminta perbaikan data keanggotaan di MWCNU Pondok Aren.\n\n' +
+        'Nama: ' + (p.nama || '-') + '\nEmail: ' + ST.email() + '\nNomor induk: ' + (p.nia || '(belum terbit)') +
+        '\n\nData yang perlu diperbaiki:'));
+    });
+  }
+
+  /* --------------------------------------------------------------- keamanan */
+  function keamanan() {
+    var email = ST.email();
+    var html = '<div class="scroll" id="scroll">' +
+      '<div class="list">' +
+        '<div class="row static"><span class="box tone-sys">' + U.ic('mail') + '</span>' +
+          '<span class="grow"><b>Email akun</b><small>' + U.esc(email || '—') + '</small></span>' +
+          '<span class="chip" id="em-stat">Memeriksa…</span></div>' +
+      '</div>' +
+      '<div id="em-unconfirmed" hidden><div class="note"><b>Email belum dikonfirmasi.</b> Buka tautan konfirmasi di email Anda, atau kirim ulang. ' +
+        '<button type="button" class="link inline" data-act="resend">Kirim ulang</button></div></div>' +
+      UI.sec('Ganti kata sandi') +
+      '<form class="form pad-x" id="pw-form" novalidate>' +
+        '<label class="fld"><span>Kata sandi baru</span><input name="pw1" type="password" autocomplete="new-password" required placeholder="Minimal 6 karakter"></label>' +
+        '<label class="fld"><span>Ulangi kata sandi baru</span><input name="pw2" type="password" autocomplete="new-password" required placeholder="Ulangi kata sandi"></label>' +
+        '<p class="form-msg" id="pw-msg" role="status"></p>' +
+        '<button type="submit" class="btn block">' + U.ic('key') + 'Perbarui kata sandi</button>' +
+      '</form>' +
+      '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="reset">' + U.ic('mail') + 'Kirim tautan reset ke email</button></div>' +
+      UI.note('Gunakan kata sandi yang tidak dipakai di layanan lain. Aplikasi tidak pernah menampilkan atau menyimpan kata sandi Anda.') +
+      '<div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: 'Keamanan Akun', eyebrow: 'Email dan kata sandi' }) + html;
+  }
+
+  function keamananMount(el) {
+    var stat = el.querySelector('#em-stat');
+    var unconf = el.querySelector('#em-unconfirmed');
+    MWC.api.getUser().then(function (u) {
+      if (!u) { stat.textContent = '—'; stat.className = 'chip warn'; return; }
+      var ok = !!u.email_confirmed_at;
+      stat.textContent = ok ? 'Terkonfirmasi' : 'Belum';
+      stat.className = 'chip' + (ok ? '' : ' warn');
+      if (!ok) unconf.hidden = false;
+    });
+
+    var f = el.querySelector('#pw-form');
+    f.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var a = f.querySelector('[name=pw1]').value || '';
+      var b = f.querySelector('[name=pw2]').value || '';
+      var m = el.querySelector('#pw-msg');
+      if (a.length < 6) { m.textContent = 'Kata sandi minimal 6 karakter.'; m.className = 'form-msg bad'; return; }
+      if (a !== b) { m.textContent = 'Kedua kata sandi belum sama.'; m.className = 'form-msg bad'; return; }
+      m.textContent = 'Memperbarui…';
+      m.className = 'form-msg';
+      var btn = f.querySelector('[type=submit]');
+      btn.disabled = true;
+      try {
+        await MWC.api.updatePassword(a);
+        m.textContent = 'Kata sandi berhasil diperbarui.';
+        f.reset();
+      } catch (err) {
+        m.textContent = MWC.api.authError(err && err.message || err);
+        m.className = 'form-msg bad';
+      } finally { btn.disabled = false; }
+    });
+
+    el.addEventListener('click', async function (e) {
+      if (e.target.closest('[data-act="resend"]')) {
+        var btn = e.target.closest('[data-act="resend"]');
+        btn.disabled = true;
+        try { await MWC.api.resend(ST.email()); U.toast('Email konfirmasi dikirim ulang.'); }
+        catch (err) { U.toast(MWC.api.authError(err && err.message || err)); }
+        btn.disabled = false;
+        return;
+      }
+      if (e.target.closest('[data-act="reset"]')) {
+        try { await MWC.api.recover(ST.email()); U.toast('Tautan reset dikirim ke email Anda.'); }
+        catch (err) { U.toast('Gagal mengirim tautan reset.'); }
+      }
+    });
+  }
+
+  /* ----------------------------------------------------------------- privasi */
+  function privasi() {
+    var p = ST.profile || {};
+    var html = '<div class="scroll" id="scroll">' +
+      '<div class="prose pad-x">' +
+        '<h3>Data yang kami simpan</h3>' +
+        '<p>Nama, email, nomor HP, jenis kelamin, tempat dan tanggal lahir, alamat, asal wilayah, wadah khidmah, pekerjaan, ' +
+        'status verifikasi, dan nomor induk anggota. Data dipakai untuk keanggotaan, verifikasi kartu, dan layanan jam’iyyah.</p>' +
+        '<h3>Siapa yang dapat melihat</h3>' +
+        '<p>Anda sendiri dan pengurus yang berwenang di wilayah Anda. Halaman verifikasi publik hanya menampilkan inisial nama dan wilayah.</p>' +
+        '<h3>Kendali Anda</h3>' +
+        '<p>Anda dapat meminta perbaikan atau penghapusan data melalui sekretariat. Penghapusan akun diproses setelah verifikasi identitas.</p>' +
+      '</div>' +
+      '<div class="pad" style="display:flex;flex-direction:column;gap:8px;margin-top:14px">' +
+        '<button type="button" class="btn block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button>' +
+        '<button type="button" class="btn out block" data-act="del">' + U.ic('shieldlock') + 'Minta penghapusan data</button>' +
+      '</div>' +
+      '<div class="pad" style="margin-top:12px">' + UI.note('Permintaan diteruskan ke WhatsApp sekretariat dengan ringkasan akun Anda. ' +
+        'Aplikasi tidak menghapus data secara langsung tanpa verifikasi identitas.') + '</div>' +
+      '<div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: 'Privasi Data', eyebrow: 'Kendali atas data Anda' }) + html;
+  }
+
+  function privasiMount(el) {
+    var p = ST.profile || {};
+    function text(aksi) {
+      return 'Assalamualaikum, saya ingin ' + aksi + ' data akun saya di MWCNU Pondok Aren.\n\n' +
+        'Nama: ' + (p.nama || '-') + '\nEmail: ' + ST.email() + '\nNomor induk: ' + (p.nia || '(belum terbit)') +
+        '\n\nMohon petunjuk langkah selanjutnya. Terima kasih.';
+    }
+    el.addEventListener('click', async function (e) {
+      if (e.target.closest('[data-act="fix"]')) U.openExternal(U.waSekretariat(text('meminta perbaikan')));
+      if (e.target.closest('[data-act="del"]')) {
+        var ok = await U.confirm({
+          title: 'Minta penghapusan data?',
+          text: 'Permintaan akan diteruskan ke sekretariat. Penghapusan diproses setelah verifikasi identitas.',
+          ok: 'Lanjutkan ke WhatsApp', danger: true
+        });
+        if (ok) U.openExternal(U.waSekretariat(text('meminta penghapusan')));
+      }
+    });
+  }
+
+  R.route('/profil', { title: 'Profil Saya', tabs: false, render: render, mount: mount });
+  R.route('/keamanan', { title: 'Keamanan Akun', tabs: false, render: keamanan, mount: keamananMount });
+  R.route('/privasi', { title: 'Privasi Data', tabs: false, render: privasi, mount: privasiMount });
+})();

@@ -1,0 +1,509 @@
+/* Layar Informasi: kabar, agenda, galeri, video, dan profil organisasi. */
+(function () {
+  'use strict';
+
+  var view = { seg: 'kabar', chip: 'Semua', q: '' };
+
+  function slugify(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  function ytId(v) {
+    var s = String(v || '').trim();
+    var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
+    return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : '');
+  }
+
+  function videoCard(v) {
+    var id = ytId(v.youtube);
+    var thumb = id ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : '';
+    return '<button type="button" class="media-card" data-act="video" data-id="' + U.attr(id) + '">' +
+      '<span class="cover">' + (thumb ? '<img src="' + U.attr(thumb) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+        '<span class="play">' + U.ic('play') + '</span></span>' +
+      '<span class="body"><span class="kicker">Video</span><b>' + U.esc(v.judul || '') + '</b>' +
+      '<small>' + U.esc(U.fmtShort(v.tanggal)) + '</small></span></button>';
+  }
+
+  function galeriCard(g) {
+    return '<button type="button" class="gal-card" data-act="foto" data-src="' + U.attr(U.img(g.foto)) + '" data-cap="' + U.attr(g.judul || '') + '">' +
+      '<span class="cover">' + (g.foto ? '<img src="' + U.attr(U.img(g.foto)) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
+      '<span class="cap"><b>' + U.esc(g.judul || '') + '</b><small>' + U.esc(g.kegiatan || 'Galeri') + '</small></span></button>';
+  }
+
+  function feedItems() {
+    var q = view.q.toLowerCase().trim();
+    var out = [];
+    function match(o) {
+      if (!q) return true;
+      return ((o.judul || '') + ' ' + (o.ringkasan || '') + ' ' + (o.kategori || '') + ' ' + (o.lokasi || '')).toLowerCase().indexOf(q) > -1;
+    }
+    if (view.chip === 'Semua' || view.chip === 'Berita') {
+      ST.news().forEach(function (n) { if (match(n)) out.push({ t: 'berita', d: n, at: U.dateOf(n.tanggal) }); });
+    }
+    if (view.chip === 'Semua' || view.chip === 'Agenda') {
+      ST.agenda().forEach(function (a) { if (match(a)) out.push({ t: 'agenda', d: a, at: U.dateOf(a.tanggal) }); });
+    }
+    if (view.chip === 'Semua' || view.chip === 'Galeri') {
+      ST.gallery().forEach(function (g) { if (match(g)) out.push({ t: 'galeri', d: g, at: null }); });
+    }
+    if (view.chip === 'Semua' || view.chip === 'Video') {
+      ST.videos().forEach(function (v) { if (match(v)) out.push({ t: 'video', d: v, at: U.dateOf(v.tanggal) }); });
+    }
+    out.sort(function (a, b) { return (b.at ? b.at.getTime() : 0) - (a.at ? a.at.getTime() : 0); });
+    return out;
+  }
+
+  function feedHTML() {
+    var items = feedItems();
+    if (!items.length) return U.empty('search', 'Tidak ditemukan', 'Coba kata kunci lain atau pilih kategori berbeda.');
+
+    var featured = null;
+    if (view.chip === 'Semua' && !view.q && items[0] && items[0].t === 'berita') {
+      featured = items.shift().d;
+    }
+
+    var cards = items.map(function (it) {
+      if (it.t === 'berita') return UI.news(it.d);
+      if (it.t === 'agenda') return UI.agenda(it.d);
+      if (it.t === 'galeri') return galeriCard(it.d);
+      return videoCard(it.d);
+    }).join('');
+
+    return (featured ? UI.featured(featured) + '<div class="sec-head"><h2>Kabar lainnya</h2></div>' : '') +
+      (cards ? '<div class="list">' + cards + '</div>' : '') +
+      '<div style="height:16px"></div>';
+  }
+
+  function kabarBody() {
+    var chips = ['Semua', 'Berita', 'Agenda', 'Galeri', 'Video'];
+    return '<label class="search">' + U.ic('search') +
+        '<input id="info-q" type="search" placeholder="Cari berita, agenda, kegiatan" aria-label="Cari informasi" value="' + U.attr(view.q) + '"></label>' +
+      '<div class="chipbar">' + chips.map(function (c) {
+        return UI.chip(c, view.chip === c, 'data-chip="' + c + '"');
+      }).join('') + '</div>' +
+      '<div id="feed">' + feedHTML() + '</div>';
+  }
+
+  function organisasiBody() {
+    var items = [
+      ['speech', 'Sambutan Ketua', '/sambutan'],
+      ['book', 'Sejarah', '/halaman/sejarah'],
+      ['compass', 'Visi & Misi', '/halaman/visi'],
+      ['users', 'Susunan Pengurus', '/pengurus'],
+      ['sitemap', 'Struktur Organisasi', '/pengurus'],
+      ['sprout', 'Program Khidmat', '/program'],
+      ['network', 'Badan Otonom', '/banom'],
+      ['pin', 'Direktori Ranting', '/ranting']
+    ];
+    var count = ST.items('ranting').length || 11;
+    var banom = ST.items('banom').length || 0;
+    return '<div class="grid3">' + items.map(function (it) {
+        return UI.tile(it[0], it[1], 'org', it[2]);
+      }).join('') + '</div>' +
+      UI.note('<b>' + count + ' PRNU</b> di Kecamatan Pondok Aren, ' + banom + ' badan otonom, dan program khidmat tiap bidang. ' +
+        'Semua isi mengikuti data CMS — tidak perlu memperbarui aplikasi.') +
+      '<div class="list">' +
+        UI.row({ icon: 'users', title: 'Susunan pengurus 2025–2030', sub: 'Rois Syuriyah, Tanfidziyah, dan lembaga', tone: 'org', path: '/pengurus' }) +
+        UI.row({ icon: 'network', title: 'GP Ansor · Fatayat · IPNU · IPPNU', sub: 'Profil dan kegiatan badan otonom', tone: 'org', path: '/banom' }) +
+        UI.row({ icon: 'pin', title: 'Direktori ranting', sub: 'Kontak pengurus di 11 kelurahan', tone: 'org', path: '/ranting' }) +
+      '</div><div style="height:16px"></div>';
+  }
+
+  function render() {
+    var seg = '<div class="seg" role="tablist" aria-label="Jenis informasi">' +
+      '<button type="button" role="tab" data-seg="kabar" aria-selected="' + (view.seg === 'kabar') + '">Kabar</button>' +
+      '<button type="button" role="tab" data-seg="organisasi" aria-selected="' + (view.seg === 'organisasi') + '">Organisasi</button></div>';
+
+    return R.bar({
+      title: 'Informasi',
+      eyebrow: 'Kabar & profil organisasi',
+      actions: '<button type="button" class="iconbtn" data-go="/berita" aria-label="Cari berita">' + U.ic('search') + '</button>'
+    }) + '<div class="scroll" id="scroll">' + seg + '<div id="info-body">' +
+      (view.seg === 'kabar' ? kabarBody() : organisasiBody()) + '</div></div>';
+  }
+
+  function paint(el) {
+    var body = el.querySelector('#info-body');
+    if (body) body.innerHTML = view.seg === 'kabar' ? kabarBody() : organisasiBody();
+  }
+
+  function mount(el) {
+    var scroll = el.querySelector('#scroll');
+    scroll.addEventListener('click', function (e) {
+      var seg = e.target.closest('[data-seg]');
+      if (seg) {
+        view.seg = seg.getAttribute('data-seg');
+        el.querySelectorAll('[data-seg]').forEach(function (b) {
+          b.setAttribute('aria-selected', String(b.getAttribute('data-seg') === view.seg));
+        });
+        paint(el);
+        return;
+      }
+      var chip = e.target.closest('[data-chip]');
+      if (chip) {
+        view.chip = chip.getAttribute('data-chip');
+        el.querySelectorAll('[data-chip]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-chip') === view.chip));
+        });
+        var feed = el.querySelector('#feed');
+        if (feed) feed.innerHTML = feedHTML();
+        return;
+      }
+      var foto = e.target.closest('[data-act="foto"]');
+      if (foto) {
+        U.sheet('Galeri', '<figure class="lightbox"><img src="' + U.attr(foto.getAttribute('data-src')) + '" alt="">' +
+          '<figcaption>' + U.esc(foto.getAttribute('data-cap')) + '</figcaption></figure>');
+        return;
+      }
+      var video = e.target.closest('[data-act="video"]');
+      if (video) {
+        var id = video.getAttribute('data-id');
+        if (id) U.openExternal('https://www.youtube.com/watch?v=' + id);
+      }
+    });
+    scroll.addEventListener('input', U.debounce(function (e) {
+      if (e.target.id !== 'info-q') return;
+      view.q = e.target.value;
+      var feed = el.querySelector('#feed');
+      if (feed) feed.innerHTML = feedHTML();
+    }, 180));
+  }
+
+  /* ------------------------------------------------------------------ daftar */
+  function listScreen(opts) {
+    return function () {
+      var body = '<div class="scroll" id="scroll">' + opts.body() + '<div style="height:16px"></div></div>';
+      return R.bar({ back: true, title: opts.title, eyebrow: opts.eyebrow || '', actions: opts.actions || '' }) + body;
+    };
+  }
+
+  function newsList() {
+    var q = '';
+    var cats = ['Semua'];
+    ST.news().forEach(function (n) { if (n.kategori && cats.indexOf(n.kategori) < 0) cats.push(n.kategori); });
+    var cat = 'Semua';
+    function list() {
+      var arr = ST.news().filter(function (n) {
+        if (cat !== 'Semua' && n.kategori !== cat) return false;
+        if (!q) return true;
+        return ((n.judul || '') + ' ' + (n.ringkasan || '') + ' ' + (n.isi || '')).toLowerCase().indexOf(q.toLowerCase()) > -1;
+      });
+      return arr.length ? '<div class="list">' + arr.map(function (n) { return UI.news(n); }).join('') + '</div>'
+        : U.empty('news', 'Belum ada berita', 'Coba kategori atau kata kunci lain.');
+    }
+    function render() {
+      return R.bar({ back: true, title: 'Berita', eyebrow: 'Kabar MWCNU Pondok Aren' }) +
+        '<div class="scroll" id="scroll">' +
+          '<label class="search">' + U.ic('search') + '<input id="news-q" type="search" placeholder="Cari berita" aria-label="Cari berita"></label>' +
+          '<div class="chipbar">' + cats.map(function (c) { return UI.chip(c, cat === c, 'data-cat="' + U.attr(c) + '"'); }).join('') + '</div>' +
+          '<div id="news-list">' + list() + '</div><div style="height:16px"></div></div>';
+    }
+    function mount(el) {
+      var scroll = el.querySelector('#scroll');
+      scroll.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-cat]');
+        if (!b) return;
+        cat = b.getAttribute('data-cat');
+        el.querySelectorAll('[data-cat]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-cat') === cat)); });
+        el.querySelector('#news-list').innerHTML = list();
+      });
+      scroll.addEventListener('input', U.debounce(function (e) {
+        if (e.target.id !== 'news-q') return;
+        q = e.target.value;
+        el.querySelector('#news-list').innerHTML = list();
+      }, 180));
+    }
+    R.route('/berita', { title: 'Berita', tabs: false, render: render, mount: mount });
+  }
+
+  function agendaList() {
+    function render() {
+      var arr = ST.agenda();
+      var up = arr.filter(function (a) { return !U.isPast(a.tanggal); });
+      var past = arr.filter(function (a) { return U.isPast(a.tanggal); });
+      return R.bar({ back: true, title: 'Agenda', eyebrow: 'Kegiatan jam’iyyah' }) +
+        '<div class="scroll" id="scroll">' +
+          UI.sec('Mendatang') +
+          (up.length ? '<div class="list">' + up.map(function (a) { return UI.agenda(a); }).join('') + '</div>' : UI.note('Belum ada agenda mendatang.')) +
+          (past.length ? UI.sec('Sudah berlangsung') + '<div class="list">' + past.map(function (a) { return UI.agenda(a); }).join('') + '</div>' : '') +
+          '<div style="height:16px"></div></div>';
+    }
+    R.route('/agenda', { title: 'Agenda', tabs: false, render: render });
+  }
+
+  function galleryScreen() {
+    function render() {
+      var g = ST.gallery();
+      return R.bar({ back: true, title: 'Galeri', eyebrow: 'Dokumentasi kegiatan' }) +
+        '<div class="scroll" id="scroll">' +
+        (g.length ? '<div class="gal-grid">' + g.map(galeriCard).join('') + '</div>'
+          : U.empty('gallery', 'Belum ada foto', 'Dokumentasi kegiatan akan tampil di sini.')) +
+        '<div style="height:16px"></div></div>';
+    }
+    function mount(el) {
+      el.addEventListener('click', function (e) {
+        var f = e.target.closest('[data-act="foto"]');
+        if (!f) return;
+        U.sheet('Galeri', '<figure class="lightbox"><img src="' + U.attr(f.getAttribute('data-src')) + '" alt="">' +
+          '<figcaption>' + U.esc(f.getAttribute('data-cap')) + '</figcaption></figure>');
+      });
+    }
+    R.route('/galeri', { title: 'Galeri', tabs: false, render: render, mount: mount });
+  }
+
+  function videoScreen() {
+    function render() {
+      var v = ST.videos();
+      return R.bar({ back: true, title: 'Video', eyebrow: 'TVNU Pondok Aren' }) +
+        '<div class="scroll" id="scroll">' +
+        (v.length ? '<div class="list">' + v.map(videoCard).join('') + '</div>'
+          : U.empty('play', 'Belum ada video', 'Kanal video akan tampil di sini.')) +
+        '<div style="height:16px"></div></div>';
+    }
+    function mount(el) {
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act="video"]');
+        if (!b) return;
+        var id = b.getAttribute('data-id');
+        if (id) U.openExternal('https://www.youtube.com/watch?v=' + id);
+      });
+    }
+    R.route('/video', { title: 'Video', tabs: false, render: render, mount: mount });
+  }
+
+  /* --------------------------------------------------------------- artikel */
+  function article(params) {
+    var n = ST.findNews(params.slug);
+    if (!n) {
+      return R.bar({ back: true, title: 'Berita' }) + '<div class="scroll">' +
+        U.empty('news', 'Berita tidak ditemukan', 'Tautan mungkin sudah berubah.', '<button class="btn" data-go="/berita">Lihat semua berita</button>') + '</div>';
+    }
+    var info = '';
+    if (Array.isArray(n.info) && n.info.length) {
+      info = '<div class="art-info">' + n.info.map(function (row) {
+        var a = Array.isArray(row) ? row : [row.label, row.value];
+        return '<div><span>' + U.esc(a[0] || '') + '</span><b>' + U.esc(a[1] || '') + '</b></div>';
+      }).join('') + '</div>';
+    }
+    var extra = '';
+    if (Array.isArray(n.foto_tambahan) && n.foto_tambahan.length) {
+      extra = '<div class="art-photos">' + n.foto_tambahan.map(function (f) {
+        return '<img src="' + U.attr(U.img(f)) + '" alt="" loading="lazy" onerror="this.remove()">';
+      }).join('') + '</div>';
+    }
+    var related = ST.news().filter(function (x) { return x.slug !== n.slug; }).slice(0, 3);
+
+    var html = '<div class="scroll" id="scroll"><article class="article">' +
+      (n.foto ? '<figure class="art-cover"><img src="' + U.attr(U.img(n.foto)) + '" alt="" onerror="this.parentNode.remove()">' +
+        (n.caption ? '<figcaption>' + U.esc(n.caption) + '</figcaption>' : '') + '</figure>' : '') +
+      '<span class="kicker">' + U.esc(n.kategori || 'Berita') + '</span>' +
+      '<h1>' + U.esc(n.judul || '') + '</h1>' +
+      '<div class="art-meta"><span>' + U.esc(U.fmtDate(n.tanggal)) + '</span><span>' + U.esc(n.penulis || 'Redaksi MWCNU') + '</span></div>' +
+      (n.lead ? '<p class="art-lead">' + U.esc(n.lead) + '</p>' : '') +
+      info +
+      '<div class="prose">' + U.rich(n.isi || n.ringkasan || '') + '</div>' +
+      extra +
+      '<div class="art-share"><b>Bagikan</b><button type="button" class="btn out" data-act="share">' + U.ic('share') + 'Bagikan artikel</button></div>' +
+      '</article>' +
+      (related.length ? UI.sec('Berita lain') + '<div class="list">' + related.map(function (x) { return UI.news(x); }).join('') + '</div>' : '') +
+      '<div style="height:20px"></div></div>';
+
+    return R.bar({
+      back: true,
+      title: 'Berita',
+      actions: '<button type="button" class="iconbtn" data-act="share" aria-label="Bagikan">' + U.ic('share') + '</button>'
+    }) + html;
+  }
+
+  function articleMount(el, params) {
+    var n = ST.findNews(params.slug);
+    if (!n) return;
+    el.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-act="share"]')) return;
+      U.share({
+        title: n.judul,
+        text: n.ringkasan || n.lead || '',
+        url: (window.MWC_APP.siteUrl || '') + '/berita/' + encodeURIComponent(n.slug || '')
+      });
+    });
+  }
+
+  /* -------------------------------------------------------------- organisasi */
+  function pengurusScreen() {
+    function render() {
+      var rows = ST.items('pengurus');
+      if (!rows.length) {
+        return R.bar({ back: true, title: 'Susunan Pengurus' }) + '<div class="scroll">' +
+          U.empty('users', 'Data pengurus belum tersedia') + '</div>';
+      }
+      var groups = [], map = {};
+      rows.forEach(function (p) {
+        var g = p.bagian || 'Pengurus';
+        if (!map[g]) { map[g] = []; groups.push(g); }
+        map[g].push(p);
+      });
+      var body = groups.map(function (g) {
+        return '<div class="sec-head"><h2>' + U.esc(g) + '</h2><span class="count">' + map[g].length + '</span></div>' +
+          '<div class="list">' + map[g].map(function (p) {
+            return '<div class="person">' + UI.avatar(p.nama) +
+              '<span class="grow"><b>' + U.esc(p.nama || '') + '</b><small>' + U.esc(p.jabatan || g) + '</small></span></div>';
+          }).join('') + '</div>';
+      }).join('');
+      return R.bar({ back: true, title: 'Susunan Pengurus', eyebrow: 'Masa khidmat 2025–2030' }) +
+        '<div class="scroll" id="scroll">' + body + '<div style="height:16px"></div></div>';
+    }
+    R.route('/pengurus', { title: 'Susunan Pengurus', tabs: false, render: render });
+  }
+
+  function banomList() {
+    function render() {
+      var b = ST.items('banom');
+      return R.bar({ back: true, title: 'Badan Otonom', eyebrow: 'Banom NU Pondok Aren' }) +
+        '<div class="scroll" id="scroll">' +
+        (b.length ? '<div class="list">' + b.map(function (x, i) {
+          return '<button type="button" class="banom" data-go="/banom/' + encodeURIComponent(slugify(x.nama_lengkap || x.nama)) + '">' +
+            (x.logo ? '<img class="logo" src="' + U.attr(U.img(x.logo)) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="logo ph">' + U.ic('network') + '</span>') +
+            '<span class="grow"><b>' + U.esc(x.nama_lengkap || x.nama || '') + '</b>' +
+            '<small>' + U.esc([x.bidang, x.ketua ? 'Ketua: ' + x.ketua : ''].filter(Boolean).join(' · ')) + '</small></span>' +
+            U.ic('chevron', 'chev') + '</button>';
+        }).join('') + '</div>' : U.empty('network', 'Belum ada data badan otonom')) +
+        '<div style="height:16px"></div></div>';
+    }
+    R.route('/banom', { title: 'Badan Otonom', tabs: false, render: render });
+  }
+
+  function banomDetail(params) {
+    var b = ST.items('banom').filter(function (x) { return slugify(x.nama_lengkap || x.nama) === params.slug; })[0];
+    if (!b) {
+      return R.bar({ back: true, title: 'Badan Otonom' }) + '<div class="scroll">' +
+        U.empty('network', 'Profil tidak ditemukan', '', '<button class="btn" data-go="/banom">Lihat semua banom</button>') + '</div>';
+    }
+    var html = '<div class="scroll" id="scroll"><div class="org-hero">' +
+      (b.logo ? '<img src="' + U.attr(U.img(b.logo)) + '" alt="" onerror="this.remove()">' : U.ic('network')) +
+      '<div><span class="kicker">' + U.esc(b.bidang || 'Badan Otonom') + '</span><h1>' + U.esc(b.nama_lengkap || b.nama || '') + '</h1>' +
+      (b.ketua ? '<p>Ketua: ' + U.esc(b.ketua) + '</p>' : '') + '</div></div>' +
+      (b.deskripsi ? '<div class="prose pad-x">' + U.rich(b.deskripsi) + '</div>' : '') +
+      (b.kegiatan ? '<div class="sec-head"><h2>Kegiatan</h2></div><div class="prose pad-x">' + U.rich(b.kegiatan) + '</div>' : '') +
+      '<div class="pad" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">' +
+        (b.kontak ? '<button type="button" class="btn" data-act="wa">' + U.ic('chat') + 'Hubungi</button>' : '') +
+        (b.tautan ? '<button type="button" class="btn out" data-act="link">' + U.ic('share') + 'Media sosial</button>' : '') +
+      '</div><div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: b.nama || 'Badan Otonom' }) + html;
+  }
+
+  function banomMount(el, params) {
+    var b = ST.items('banom').filter(function (x) { return slugify(x.nama_lengkap || x.nama) === params.slug; })[0];
+    if (!b) return;
+    el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="wa"]') && b.kontak) {
+        U.openExternal(U.wa(b.kontak, 'Assalamualaikum, saya ingin bertanya tentang ' + (b.nama || '') + '.'));
+      }
+      if (e.target.closest('[data-act="link"]') && b.tautan) U.openExternal(b.tautan);
+    });
+  }
+
+  function rantingScreen() {
+    var q = '';
+    function list() {
+      var rows = ST.items('ranting').filter(function (r) {
+        if (!q) return true;
+        return (r.kelurahan || '').toLowerCase().indexOf(q.toLowerCase()) > -1;
+      });
+      if (!rows.length) return U.empty('pin', 'Kelurahan tidak ditemukan', 'Periksa ejaan atau hapus kata kunci.');
+      return '<div class="list">' + rows.map(function (r) {
+        return '<div class="row static"><span class="box tone-org">' + U.ic('pin') + '</span>' +
+          '<span class="grow"><b>PRNU ' + U.esc(r.kelurahan || '') + '</b><small>Ketua: ' + U.esc(r.ketua || '—') + '</small></span>' +
+          '<button type="button" class="btn sm out" data-act="wa" data-kel="' + U.attr(r.kelurahan || '') + '">Hubungi</button></div>';
+      }).join('') + '</div>';
+    }
+    function render() {
+      return R.bar({ back: true, title: 'Direktori Ranting', eyebrow: ST.items('ranting').length + ' PRNU se-Pondok Aren' }) +
+        '<div class="scroll" id="scroll">' +
+        '<label class="search">' + U.ic('search') + '<input id="rt-q" type="search" placeholder="Cari kelurahan" aria-label="Cari kelurahan"></label>' +
+        '<div id="rt-list">' + list() + '</div><div style="height:16px"></div></div>';
+    }
+    function mount(el) {
+      var scroll = el.querySelector('#scroll');
+      scroll.addEventListener('input', U.debounce(function (e) {
+        if (e.target.id !== 'rt-q') return;
+        q = e.target.value;
+        el.querySelector('#rt-list').innerHTML = list();
+      }, 160));
+      scroll.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act="wa"]');
+        if (!b) return;
+        U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin menghubungi PRNU ' + b.getAttribute('data-kel') + '.'));
+      });
+    }
+    R.route('/ranting', { title: 'Direktori Ranting', tabs: false, render: render, mount: mount });
+  }
+
+  function programScreen() {
+    function render() {
+      var p = ST.items('program');
+      return R.bar({ back: true, title: 'Program Khidmat', eyebrow: 'Bidang dan fokus kegiatan' }) +
+        '<div class="scroll" id="scroll">' +
+        (p.length ? '<div class="list">' + p.map(function (x, i) {
+          return '<div class="program"><span class="num">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+            '<h3>' + U.esc(x.judul || '') + '</h3>' +
+            '<div class="prose">' + U.rich(x.deskripsi || '') + '</div>' +
+            (x.kegiatan ? '<ul class="pk">' + String(x.kegiatan).split('\n').filter(Boolean).map(function (k) {
+              return '<li>' + U.esc(k.replace(/^[-*•]\s*/, '')) + '</li>';
+            }).join('') + '</ul>' : '') +
+            (x.tautan ? '<button type="button" class="btn out" data-act="prog" data-url="' + U.attr(x.tautan) + '">' + U.esc(x.tombol || 'Lihat detail') + '</button>' : '') +
+            '</div>';
+        }).join('') + '</div>' : U.empty('sprout', 'Program belum tersedia')) +
+        '<div style="height:16px"></div></div>';
+    }
+    function mount(el) {
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act="prog"]');
+        if (!b) return;
+        var u = b.getAttribute('data-url');
+        if (!u) return;
+        if (u.charAt(0) === '#') R.go('/beranda');
+        else U.openExternal(u);
+      });
+    }
+    R.route('/program', { title: 'Program Khidmat', tabs: false, render: render, mount: mount });
+  }
+
+  function sambutanScreen() {
+    var s = ST.setting('sambutan') || {};
+    var html = '<div class="scroll" id="scroll"><div class="sam-hero">' +
+      (s.foto ? '<img src="' + U.attr(U.img(s.foto)) + '" alt="" onerror="this.remove()">' : '') +
+      '<div><span class="kicker">Sambutan Ketua Tanfidziyah</span><h1>' + U.esc(s.nama || 'Ketua Tanfidziyah') + '</h1>' +
+      '<p>' + U.esc(s.jabatan || 'MWCNU Pondok Aren') + '</p></div></div>' +
+      (s.salam1 ? '<p class="salam">' + U.esc(s.salam1) + '</p>' : '') +
+      (s.salam2 ? '<p class="salam">' + U.esc(s.salam2) + '</p>' : '') +
+      '<div class="prose pad-x">' + U.rich(s.isi || '') + '</div>' +
+      (s.penutup ? '<p class="salam">' + U.esc(s.penutup) + '</p>' : '') +
+      '<div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: 'Sambutan Ketua', eyebrow: 'MWCNU Pondok Aren' }) + html;
+  }
+
+  function halamanScreen(params) {
+    var slug = params.slug;
+    var page = ST.items('halaman').filter(function (h) { return h.slug === slug; })[0];
+    if (!page) {
+      return R.bar({ back: true, title: 'Halaman' }) + '<div class="scroll">' +
+        U.empty('book', 'Halaman tidak ditemukan', '', '<button class="btn" data-go="/informasi">Kembali ke informasi</button>') + '</div>';
+    }
+    return R.bar({ back: true, title: page.judul || 'Halaman', eyebrow: 'Profil organisasi' }) +
+      '<div class="scroll" id="scroll"><div class="prose pad-x page-prose">' + U.rich(page.isi || '') + '</div><div style="height:20px"></div></div>';
+  }
+
+  newsList();
+  R.route('/berita/:slug', { title: 'Berita', tabs: false, render: article, mount: articleMount });
+  agendaList();
+  galleryScreen();
+  videoScreen();
+  pengurusScreen();
+  banomList();
+  R.route('/banom/:slug', { title: 'Badan Otonom', tabs: false, render: banomDetail, mount: banomMount });
+  rantingScreen();
+  programScreen();
+  R.route('/sambutan', { title: 'Sambutan Ketua', tabs: false, render: sambutanScreen });
+  R.route('/halaman/:slug', { title: 'Profil', tabs: false, render: halamanScreen });
+  R.route('/informasi', { tab: 'informasi', title: 'Informasi', render: render, mount: mount });
+})();
