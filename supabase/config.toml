@@ -65,6 +65,11 @@ enable_signup = false
 [functions.consultation-public]
 verify_jwt = false
 
+# Verifikasi NIA publik (dipanggil dari /v/<nia> dan aplikasi Android).
+# Proteksi: rate-limit per IP, validasi format, dan CORS allowlist.
+[functions.verify-nia]
+verify_jwt = false
+
 [functions.consultation-ticket-create]
 verify_jwt = false
 
