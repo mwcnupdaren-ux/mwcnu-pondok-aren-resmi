@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MWCNU Pondok Aren</string>
+    <string name="title_activity_main">MWCNU Pondok Aren</string>
+    <string name="package_name">id.or.mwcnupondokaren.app</string>
+    <string name="custom_url_scheme">id.or.mwcnupondokaren.app</string>
+</resources>
