@@ -5364,7 +5364,7 @@ main h2,.sh2 h2,.pg-head h1,#berita .pg-head h1{
 /* = ===============================================================
    31. FONT PRIMER Plus Jakarta Sans — SEKUNDER Inter
    + REFINE LAYOUT ROUTE /BERITA (modern elegan clean)
-   Primer (display): Plus Jakarta Sans — judul, hero, brand, tombol
+   Primer (display): Plus Jakarta Sans — judul, brand, tombol; Inter Tight — hero
    Sekunder: Inter — teks isi, meta, input, artikel
    = =============================================================== */
 :root:root{
@@ -5386,7 +5386,7 @@ main h2,.sh2 h2,#berita .pg-head h1,.kt2, #beranda-berita .kt2,
 #berita .ns-h,#berita .nsub b,#berita .nsnum,
 #beranda-berita .news h3,.nside .ns-h,.nsub b,#baca h1.at,
 #sambutan .sm-q,.fcta h2,.kcard b,.bncard b,.bncard .bnic,
-.lycard b,#layanan-home .lycard b,.ncatb,.h2t h1,.h2t h1 .gr{
+.lycard b,#layanan-home .lycard b,.ncatb{
   font-family:var(--fp)!important;
 }
 h1,h2,h3,.h2t h1,.h2t h1 .gr,#berita .pg-head h1,#baca h1.at{
