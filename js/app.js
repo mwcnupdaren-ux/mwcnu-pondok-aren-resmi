@@ -873,19 +873,8 @@ if(x.info&&x.info.length)h+='<div class="ai"><h3>Sekilas kegiatan</h3><dl>'+x.in
 var _lamp=(x.lamp||[]).filter(function(l){return pdfURL(l.u)});
 if(_lamp.length)h+=lampiranHTML(_lamp);
 if(x.list&&x.list.length)h+='<h3>Rangkaian acara</h3><ol class="alist">'+x.list.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol>';
-/* FASE 10G: kartu profil penulis di akhir artikel (hanya bila profil tersedia). */
-var _ap=penulisOf(x);
-if(_ap){
-  var _apItems=[];
-  if(_ap.bidang)_apItems.push(['Bidang',_ap.bidang]);
-  if(_ap.pendidikan)_apItems.push(['Pendidikan',_ap.pendidikan]);
-  h+='<aside class="ar-author" aria-label="Profil penulis">'+(_ap.foto?'<img class="ar-author-photo" loading="lazy" src="'+esc(safeURL(_ap.foto))+'" alt="Foto '+esc(_ap.nama)+'">':'<span class="ar-author-photo ar-author-ph" aria-hidden="true">'+esc(String(_ap.nama||'?').charAt(0).toUpperCase())+'</span>')+
-    '<div class="ar-author-body"><span class="ar-author-k">Penulis</span><b class="ar-author-n">'+esc(_ap.nama)+'</b>'+
-    (_ap.bio?'<p class="ar-author-bio">'+esc(_ap.bio)+'</p>':'')+
-    (_apItems.length?'<dl class="ar-author-dl">'+_apItems.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>'}).join('')+'</dl>':'')+
-    (_ap.pengalaman&&_ap.pengalaman.length?'<div class="ar-author-exp"><span class="ar-author-k">Pengalaman</span><ul>'+_ap.pengalaman.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul></div>':'')+
-    (_ap.kontak?'<p class="ar-author-kontak">'+esc(_ap.kontak)+'</p>':'')+'</div></aside>';
-}
+/* Byline singkat tetap tampil di dekat judul; profil panjang tidak dimasukkan
+   ke badan artikel agar tidak mengganggu isi berita. */
 /* Foto tambahan: lewati path lokal yang bisa dipastikan sudah tidak ada
    (aset dihapus tetapi data CMS lama masih menyimpannya) agar tidak ada 404. */
 if(x.ph&&x.ph.filter(function(k){return PH[k]}).length)h+='<h3>Foto kegiatan</h3><div class="aph">'+x.ph.filter(function(k){return PH[k]}).map(function(k){return nImg(PH[k],'Foto kegiatan','')}).join('')+'</div>';

@@ -40,7 +40,7 @@ var COLS = {
  berita: { l: 'Berita & Jurnal', g: 'Konten', e: 'jurnalis', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + [d.kategori, d.subkategori].filter(Boolean).join(' › '); }, F: [
   T('judul','Judul artikel',{req:1}), T('slug','Slug URL',{h:'Dibuat otomatis dari judul. Boleh diubah manual: huruf kecil, angka, dan tanda hubung. Slug yang sudah tersimpan tidak berubah saat judul diedit.'}), T('kategori','Kategori',{t:'select',o:KATEGORI,req:1,h:'Pilih satu kategori. Daftar kategori diatur di Pengaturan > Kategori & Subkategori.'}),
   T('subkategori','Subkategori',{t:'select',o:[],h:'Pilihan mengikuti kategori. Daftarnya diatur di Pengaturan > Kategori & Subkategori.'}),
-  T('tanggal','Tanggal terbit',{t:'date',req:1}), T('penulis','Penulis',{t:'select',o:['Redaksi MWCNU Pondok Aren'],h:'Pilih dari profil penulis (menu Penulis). Nama ini tampil di artikel bersama profil penulisnya.'}),
+  T('tanggal','Tanggal terbit',{t:'date',req:1}), T('penulis','Penulis',{t:'select',o:['Redaksi MWCNU Pondok Aren'],h:'Nama ini digunakan sebagai kredit singkat di dekat judul artikel.'}),
   T('foto','Thumbnail / foto utama',{t:'image',f:'berita'}), T('ringkasan','Ringkasan artikel',{t:'area',h:'Dipakai sebagai cuplikan dan deskripsi SEO bila deskripsi SEO dikosongkan.'}),
   T('isi','Isi artikel',{t:'editor',req:1}),
   T('lampiran','Lampiran PDF',{t:'files',max:5,h:'Unggah dokumen PDF (maks. 10 MB per berkas, maksimal 5 lampiran). Lampiran tampil di bawah artikel dan dapat dibaca langsung tanpa mengunduh. Cocok untuk laporan keuangan bendahara.'}),
@@ -49,7 +49,7 @@ var COLS = {
   T('meta_judul','Judul SEO',{h:'Idealnya 50–60 karakter. Kosongkan untuk memakai judul artikel.'}), T('meta_desc','Deskripsi SEO',{t:'area',h:'Disarankan 120–160 karakter. Kosongkan untuk memakai ringkasan artikel.'}),
   T('font_artikel','Tipografi artikel',{t:'select',o:['Ikuti pengaturan','Sans','Serif']}), T('dropcap_art','Huruf awal besar',{t:'bool'}),
   T('info','Info kegiatan',{t:'area',h:'Opsional. Satu baris satu info, contoh: Tempat: Aula MWC'}),
-  T('foto_tambahan','Foto tambahan',{t:'images',f:'berita'}), T('video','Video terkait',{t:'area',h:'Tempel tautan atau ID YouTube video yang sudah ada di daftar Video TVNU, satu per baris.'})] },
+  T('foto_tambahan','Foto dokumentasi kegiatan',{t:'images',f:'berita'}), T('video','Sumber video YouTube',{t:'area',h:'Tempel tautan atau ID YouTube video yang sudah ada di daftar Video TVNU, satu per baris.'})] },
  agenda: { l: 'Agenda', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.lokasi || ''); }, F: [
   T('tanggal','Tanggal',{t:'date',req:1}), T('judul','Nama kegiatan',{req:1}), T('kategori','Kategori',{h:'Contoh: Lailatul Ijtima\', Rapat, Turba'}), T('lokasi','Lokasi')] },
  video: { l: 'Video TVNU', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.youtube || ''); }, F: [
@@ -264,8 +264,12 @@ function imgItem(u) { u = safeMediaURL(u); return '<div class="it" data-u="' + e
 function rowHTML(f, r, i) { return '<div class="rrow" data-f="' + f.k + '"><div class="rh"><span>' + esc(f.l) + ' ' + (i + 1) + '</span>' + (f.fixed ? '' : '<button type="button" class="act d" data-act="rdel">Hapus</button>') + '</div>' + f.sub.map(function (s) { return fieldHTML(s, r[s.k]); }).join('') + '</div>'; }
 function formHTML(F, data) { return F.map(function (f) { return fieldHTML(f, data[f.k]); }).join(''); }
 function articleFormHTML(F, data) {
-  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi','lampiran'];
-  return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div><details class="article-settings"><summary><span>SEO & pengaturan lanjutan</span><small>Tag, metadata pencarian, dan media tambahan</small></summary><div class="article-settings-grid">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) < 0; }), data) + '</div></details>';
+  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi','lampiran','lead','caption','info'];
+  var media = ['foto_tambahan','video'];
+  return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div>' +
+    '<section class="article-media" aria-labelledby="article-media-title"><div class="article-media-head"><h3 id="article-media-title">Dokumentasi kegiatan organisasi</h3><p>Tambahkan foto kegiatan dan tautkan video sumber dari YouTube bila tersedia.</p></div><div class="article-media-grid">' +
+    formHTML(F.filter(function (f) { return media.indexOf(f.k) >= 0; }), data) + '</div></section>' +
+    '<p class="article-auto-note">Slug dibuat otomatis dari judul. Judul dan ringkasan dipakai sebagai metadata pencarian; pengaturan tambahan pada artikel lama tetap tersimpan.</p>';
 }
 /* Baris taksonomi dari Pengaturan > Kategori & Subkategori.
    null berarti pengaturan belum pernah disimpan (pakai daftar bawaan);
@@ -994,7 +998,7 @@ async function viewEdit(key, id) {
         if (!a._missing && !a.published) label += ' (menunggu persetujuan)';
         return { v: a.id, l: label };
       });
-      fp.h = list.length ? 'Pilih profil penulis. Nama, bidang, pendidikan, dan pengalaman penulis tampil di artikel.' : 'Belum ada profil penulis. Minta penulis mengisi menu Profil Saya.';
+      fp.h = list.length ? 'Pilih nama penulis untuk kredit singkat di dekat judul artikel.' : 'Belum ada profil penulis. Artikel akan memakai kredit redaksi.';
       return fp;
     }
     return f;

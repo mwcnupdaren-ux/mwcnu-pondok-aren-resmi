@@ -135,18 +135,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:900px){.att-columns{grid-template-columns:minmax(0,1fr)}.att-scan-panel{max-width:560px}.att-create-form{grid-template-columns:repeat(2,minmax(0,1fr))}.att-create-action{grid-column:1/-1}}
 @media(max-width:600px){.att-event-head{align-items:flex-start;flex-direction:column}.att-create-form{grid-template-columns:minmax(0,1fr)}.att-create-action{grid-column:auto}.att-roster-head{align-items:flex-start;flex-direction:column}.att-manual{grid-template-columns:minmax(0,1fr)}.att-camera-box{aspect-ratio:3/4}}
 
-/* Article composer: writing first, optional metadata collapsed. */
+/* Article composer: writing first, with organization media kept visible. */
 .article-form{max-width:1040px}
-.article-core,.article-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
-.article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-settings-grid .fld[data-k="meta_desc"],.article-settings-grid .fld[data-k="foto_tambahan"],.article-settings-grid .fld[data-k="video"]{grid-column:1/-1}
+.article-core,.article-media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+.article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-core .fld[data-k="lead"],.article-core .fld[data-k="caption"],.article-core .fld[data-k="info"]{grid-column:1/-1}
 .article-core .fld[data-k="isi"]{margin-top:2px}
-.article-settings{border:1px solid var(--line);border-radius:10px;background:#fbfcfb}
-.article-settings summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;cursor:pointer;list-style:none;font:700 .88rem var(--fz);color:var(--g1)}
-.article-settings summary::-webkit-details-marker{display:none}
-.article-settings summary::after{content:"+";font:500 1.15rem var(--fs);color:var(--g2)}
-.article-settings[open] summary::after{content:"−"}
-.article-settings summary small{margin-left:auto;color:var(--mut);font:400 .77rem var(--fs)}
-.article-settings-grid{padding:18px;border-top:1px solid var(--line)}
+.article-media{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:10px;background:#fbfcfb}
+.article-media-head{margin-bottom:16px}
+.article-media-head h3{margin:0 0 5px;color:var(--g1);font:700 .94rem var(--fz)}
+.article-media-head p,.article-auto-note{margin:0;color:var(--mut);font-size:.8rem;line-height:1.55}
+.article-auto-note{margin:14px 0 0}
+.article-media-grid .fld{min-width:0}
+.article-media-grid .fld[data-k="foto_tambahan"],.article-media-grid .fld[data-k="video"]{grid-column:1/-1}
 .article-editor-wrap{border:1px solid #dbe4de;border-radius:9px;overflow:hidden;background:#fff}
 .article-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--line);background:#f8faf8}
 .article-toolbar button{min-height:34px;padding:6px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#43544a;cursor:pointer;font:600 .77rem var(--fs)}
@@ -164,11 +164,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .seo-count{color:var(--mut);font-size:.76rem}
 .fld.err .article-editor-wrap{border-color:var(--red)}
 @media(max-width:600px){
-  .article-core,.article-settings-grid{grid-template-columns:minmax(0,1fr);gap:15px}
-  .article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-settings-grid .fld[data-k="meta_desc"],.article-settings-grid .fld[data-k="foto_tambahan"],.article-settings-grid .fld[data-k="video"]{grid-column:1}
-  .article-settings summary{align-items:flex-start;flex-wrap:wrap}
-  .article-settings summary small{width:100%;margin:0}
-  .article-settings-grid{padding:14px}
+  .article-core,.article-media-grid{grid-template-columns:minmax(0,1fr);gap:15px}
+  .article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-core .fld[data-k="lead"],.article-core .fld[data-k="caption"],.article-core .fld[data-k="info"],.article-media-grid .fld[data-k="foto_tambahan"],.article-media-grid .fld[data-k="video"]{grid-column:1}
+  .article-media{padding:14px}
   .article-editor{min-height:300px;padding:16px;font-size:.95rem}
 }
 
