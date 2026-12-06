@@ -351,15 +351,25 @@ var KCF=[[7,"Halal Bi Halal","Omah Singgah NU Alfath","26 Apr 2026"],[PH[0],"Lai
 /* Foto CMS yang menunjuk aset lokal terhapus (REMOVED_ASSETS) diganti foto
    cadangan pada posisi yang sama agar kartu tidak tampil kosong. */
 var KC=MW.md('kegiatan',function(x,i){var f=phSafe(x.foto);if(!f){var c=KCF[i];f=c?(typeof c[0]==='number'?(PH[c[0]]||''):c[0]):(PH[i%PH.length]||'')}return[f,x.judul,x.lokasi||'',x.tanggal||'']},KCF);
+/* Lengkapi maksimal lima kartu dari dokumentasi Galeri yang nyata dan berbeda. */
+if(KC.length<5){
+  var _kcPhotos=KC.map(function(k){return typeof k[0]==='number'?(PH[k[0]]||''):String(k[0]||'')});
+  var _kcTitles=KC.map(function(k){return String(k[1]||'').trim().toLowerCase()});
+  var _kcGallery=MW.md('galeri',function(x){return[phSafe(x.foto),x.judul||'','','']},[[PH[1],"Sambutan di Lailatul Ijtima'",'','']]);
+  _kcGallery.forEach(function(g){
+    var photo=typeof g[0]==='number'?(PH[g[0]]||''):String(g[0]||''),title=String(g[1]||'').trim().toLowerCase();
+    if(KC.length<5&&photo&&title&&_kcPhotos.indexOf(photo)<0&&_kcTitles.indexOf(title)<0){KC.push(g);_kcPhotos.push(photo);_kcTitles.push(title)}
+  });
+}
 fill('kc',KC.map(function(k){
   var bg = typeof k[0] === 'number' ? (PH[k[0]] || '') : (k[0] || '');
   return '<a class="kcard" href="#galeri">'
     + '<span class="kph" style="background-image:url(\''+esc(bg)+'\')"></span>'
     + '<span class="kbadge"><span class="kdot"></span>Kegiatan</span>'
     + '<div class="kb">'
-    + '<span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+esc(k[3])+'</span>'
+    + (k[3]?'<span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+esc(k[3])+'</span>':'')
     + '<b>'+esc(k[1])+'</b>'
-    + '<small class="kloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>'+esc(k[2])+'</small>'
+    + (k[2]?'<small class="kloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>'+esc(k[2])+'</small>':'')
     + '</div></a>';
 }).join(''));
 /* fill(cats) dihapus — seksi #jelajahi tidak lagi ada di beranda (T7) */
@@ -693,7 +703,9 @@ window.MWC_RERENDER=function(){
     PENULIS=buildAuthors();
     N=buildNews();
     N.forEach(function(n,idx){ensureSlug(n,idx);});
+    syncNewsCategories();
     var _newest=N.slice().sort(newsNewestFirst);
+    drawNewsHook();
     drawN(curCat,true);
     var _ns2=document.getElementById('nside');
     if(_ns2&&N&&N.length){
@@ -713,7 +725,7 @@ window.MWC_RERENDER=function(){
     route();
   }catch(e){if(window.console)console.error(e)}
 };
-var nt=document.getElementById('ntabs'),ng=document.getElementById('newsGrid'),cats=['Semua'],curN=[],curCat='Semua',newsPickIdx=[],newsExpanded=false;
+var nt=document.getElementById('ntabs'),ng=document.getElementById('newsGrid'),cats=['Semua'],curN=[],curCat='Semua',newsPickIdx=[],newsExpanded=false,newsHookTimer=null;
 /* Tab kategori mengikuti taksonomi CMS (termasuk kategori kustom), lalu
    menambahkan kategori yang masih dipakai artikel lama. Bila pengaturan
    taksonomi belum ada, empat kategori bawaan tetap ditampilkan. */
@@ -723,12 +735,46 @@ var nt=document.getElementById('ntabs'),ng=document.getElementById('newsGrid'),c
  base.forEach(function(c){if(cats.indexOf(c)<0)cats.push(c)});
  N.forEach(function(n){if(cats.indexOf(n[0])<0)cats.push(n[0])});
 })();
+function syncNewsCategories(){
+  N.forEach(function(n){var category=String(n[0]||'Berita');if(cats.indexOf(category)<0){cats.push(category);var b=document.createElement('button');b.textContent=category;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.onclick=function(){drawN(category)};nt.appendChild(b)}});
+}
 function nImg(src,alt,cls){return '<img'+(cls?' class="'+esc(cls)+'"':'')+' loading="lazy" src="'+esc(safeURL(src))+'" alt="'+esc(alt)+'">'}
 /* FASE 8H: carousel Berita Pilihan (mobile-only via CSS). Tanpa autoplay/timer. */
 function renderNewsPicks(){var box=document.getElementById("newsPicks");if(!box)return;newsPickIdx=[];box.hidden=true;box.style.display="none";box.textContent="";}
 function syncNewsList(){var g=document.getElementById('newsGrid'),b=document.getElementById('newsMore');if(!g||!b)return;if(newsExpanded)g.classList.add('is-expanded');else g.classList.remove('is-expanded');var deskLimit=isMobileNews()?7:9;b.hidden=curN.length<=deskLimit;b.textContent=newsExpanded?'Tampilkan Lebih Sedikit':'Lihat Semua Berita';b.setAttribute('aria-expanded',newsExpanded?'true':'false')}
 /* FASE 8H: perilaku rekomendasi khusus /berita hanya pada mobile; desktop tetap seperti semula. */
 function isMobileNews(){try{return window.matchMedia('(max-width:700px)').matches}catch(e){return innerWidth<=700}}
+function drawNewsHook(){
+  var box=document.getElementById('newsHook');if(!box)return;
+  if(newsHookTimer){clearInterval(newsHookTimer);newsHookTimer=null}
+  var slides=N.slice().sort(newsNewestFirst).slice(0,5),active=0;
+  if(!slides.length){box.innerHTML='<div class="news-hook-empty">Belum ada berita terbaru.</div>';return}
+  function paint(){
+    box.innerHTML='<div class="news-hook-track">'+slides.map(function(n,i){
+      var image=n[4]==null?'<span class="news-hook-placeholder" aria-hidden="true"></span>':'<img class="news-hook-image" src="'+esc(safeURL(PH[n[4]]))+'" alt="'+esc(n[1])+'">';
+      return '<article class="news-hook-slide" role="group" aria-roledescription="slide" aria-label="'+(i+1)+' dari '+slides.length+'"'+(i===active?'':' hidden')+'><a class="news-hook-link" href="'+newsHref(n)+'">'+image+'<span class="news-hook-shade"></span><span class="news-hook-copy"><small>'+esc(n[0])+' &middot; '+esc(n[2])+'</small><b>'+esc(n[1])+'</b></span></a></article>';
+    }).join('')+'</div><div class="news-hook-controls"><button type="button" class="news-hook-arrow" data-hook-step="-1" aria-label="Berita sebelumnya">&#8592;</button><div class="news-hook-dots" aria-label="Pilih berita">'+slides.map(function(_,i){return '<button type="button" data-hook-index="'+i+'" aria-label="Tampilkan berita '+(i+1)+'"'+(i===active?' aria-current="true"':'')+'></button>'}).join('')+'</div><button type="button" class="news-hook-arrow" data-hook-step="1" aria-label="Berita berikutnya">&#8594;</button></div>';
+  }
+  function move(to){
+    active=(to+slides.length)%slides.length;
+    [].forEach.call(box.querySelectorAll('.news-hook-slide'),function(slide,i){slide.hidden=i!==active});
+    [].forEach.call(box.querySelectorAll('[data-hook-index]'),function(dot,i){if(i===active)dot.setAttribute('aria-current','true');else dot.removeAttribute('aria-current')});
+  }
+  function start(){
+    if(newsHookTimer||slides.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches||box.matches(':hover')||box.contains(document.activeElement))return;
+    newsHookTimer=setInterval(function(){move(active+1)},6000);
+  }
+  box.onclick=function(e){var step=e.target.closest('[data-hook-step]'),dot=e.target.closest('[data-hook-index]');if(step)move(active+(+step.dataset.hookStep));else if(dot)move(+dot.dataset.hookIndex)};
+  box.onmouseenter=function(){if(newsHookTimer){clearInterval(newsHookTimer);newsHookTimer=null}};
+  box.onmouseleave=start;
+  box.onfocusin=function(){if(newsHookTimer){clearInterval(newsHookTimer);newsHookTimer=null}};
+  box.onfocusout=function(){setTimeout(start,0)};
+  paint();move(active);start();
+}
+function newsTileHTML(n){
+  var thumb=n[4]==null?'<span class="news-tile-placeholder" aria-hidden="true"></span>':'<img loading="lazy" src="'+esc(safeURL(PH[n[4]]))+'" alt="'+esc(n[1])+'">';
+  return '<a class="news-tile" href="'+newsHref(n)+'"><span class="news-tile-thumb">'+thumb+'</span><b>'+esc(n[1])+'</b></a>';
+}
 /* FASE 16D: rute detail yang tidak cocok menampilkan halaman "tidak ditemukan"
    di dalam #baca, bukan layar kosong dan bukan redirect diam-diam. */
 function renderArticleMissing(){
@@ -880,30 +926,33 @@ function drawN(c,keepExpanded){curCat=c;if(!keepExpanded)newsExpanded=false;ng.t
 [].forEach.call(nt.children,function(b){b.setAttribute('aria-selected',b.textContent==c)});
 var qv=document.getElementById('nq')?document.getElementById('nq').value.trim().toLowerCase():'';
 curN=N.filter(function(n){return (c=='Semua'||n[0]==c)&&(!qv||(n[1]+' '+n[3]+' '+((n[6]&&n[6].tag)||'')).toLowerCase().indexOf(qv)>-1)});
-/* Urutan daftar berita: SELALU yang terbaru di atas, memakai tanggal ISO.
-   Tanda 'featured' hanya memecah seri tanggal yang sama. */
-if(!qv)curN.sort(newsNewestFirst);
-/* Tidak ada lagi pengangkatan paksa artikel 'featured' ke urutan pertama:
-   dulu blok berikut memindahkan satu artikel featured ke depan sehingga
-   daftar tidak lagi mengikuti berita terbaru. */
+/* Arsip baru: berita dikelompokkan menurut kategori CMS tanpa memotong judul. */
+curN.sort(newsNewestFirst);
 ng.className='news narch'+(curN.length<3?' few':'');
-syncNewsList();
-var deskLimit=isMobileNews()?curN.length:Math.min(curN.length,newsExpanded?curN.length:9);
-curN.slice(0,deskLimit).forEach(function(n,i){
-var k=N.indexOf(n);
-var th=(n[4]==null?'<div class="th ph0"><span class="ph0l"></span></div>':'<div class="th"><img loading="lazy" src="'+esc(safeURL(PH[n[4]]))+'" alt="'+esc(n[1])+'"></div>');
-var meta='<div class="meta">'+(i==0?'<span class="chip top">Terbaru</span>':'')+'<span class="chip">'+esc(n[0])+'</span><small>'+((n[6]&&n[6].sub)?esc(n[6].sub)+' &middot; ':'')+esc(n[2])+' &middot; '+rtOf(n)+' menit baca</small></div>';
-var body='<div class="b">'+meta+'<h3>'+esc(n[1])+'</h3><span class="more">'+(i==0?'Baca laporan lengkap':'Baca selengkapnya')+'</span></div>';
-var a=document.createElement('article');a.className=i==0?'feat':'item';
-put(a,th+body);act(a,function(){goArticle(n)});
-ng.appendChild(a)});
+var more=document.getElementById('newsMore'),grouped=c==='Semua'&&!qv;
+if(!curN.length){ng.innerHTML='<div class="news-empty"><b>Berita tidak ditemukan</b><span>Coba kata kunci atau kategori lain.</span></div>';if(more)more.hidden=true;refreshBeritaRecs();return}
+if(grouped){
+  cats.slice(1).forEach(function(category){
+    var items=curN.filter(function(n){return n[0]===category});if(!items.length)return;
+    var shown=items.slice(0,4),section=document.createElement('section');section.className='news-section';
+    section.innerHTML='<div class="news-section-head"><div><small>Kategori</small><h2>'+esc(category)+'</h2></div><span>'+items.length+' berita</span></div><div class="news-tiles">'+shown.map(newsTileHTML).join('')+'</div>'+(items.length>shown.length?'<button type="button" class="news-section-more" data-news-category="'+esc(category)+'">Lihat semua '+esc(category)+' <span aria-hidden="true">&rarr;</span></button>':'');
+    ng.appendChild(section);
+  });
+  if(more)more.hidden=true;
+}else{
+  var limit=isMobileNews()?8:12,visible=curN.slice(0,newsExpanded?curN.length:limit),section=document.createElement('section');section.className='news-section news-filtered';
+  section.innerHTML='<div class="news-section-head"><div><small>'+ (qv?'Pencarian':'Kategori') +'</small><h2>'+esc(qv?'Hasil pencarian':c)+'</h2></div><span>'+curN.length+' berita</span></div><div class="news-tiles">'+visible.map(newsTileHTML).join('')+'</div>';
+  ng.appendChild(section);
+  if(more){more.hidden=curN.length<=limit;more.textContent=newsExpanded?'Tampilkan lebih sedikit':'Lihat semua berita';more.setAttribute('aria-expanded',newsExpanded?'true':'false')}
+}
+ng.onclick=function(e){var button=e.target.closest('[data-news-category]');if(!button)return;var category=button.dataset.newsCategory;var search=document.getElementById('nq');if(search)search.value='';drawN(category);var section=document.getElementById('berita');if(section)section.scrollIntoView({behavior:'smooth',block:'start'})};
 refreshBeritaRecs()}
 var elNq=document.getElementById('nq');if(elNq)elNq.oninput=function(){drawN(curCat)};
 cats.forEach(function(c){var b=document.createElement('button');b.textContent=c;b.setAttribute('role','tab');b.onclick=function(){drawN(c)};nt.appendChild(b)});
 var newsMoreBtn=document.getElementById('newsMore');
 if(newsMoreBtn)newsMoreBtn.onclick=function(){newsExpanded=!newsExpanded;drawN(curCat,true)};
 if(window.matchMedia){var newsMQ=window.matchMedia('(max-width:700px)'),newsMQFn=function(){var t=document.getElementById('route-news-title'),b=document.getElementById('berita');if(t)t.textContent=(b&&!b.hidden)?(isMobileNews()?'Berita Rekomendasi':'Berita pilihan'):'Berita pilihan';/* FASE 12D: render ulang saat melewati breakpoint 700px, pertahankan filter & status expand. */drawN(curCat,true)};if(newsMQ.addEventListener)newsMQ.addEventListener('change',newsMQFn);else if(newsMQ.addListener)newsMQ.addListener(newsMQFn)}
-renderNewsPicks();
+renderNewsPicks();drawNewsHook();
 drawN('Semua');route();
 function rtOf(n){var x=n[6]||{},ps=x.p||[];var w=(n[1]+' '+(x.lead||'')+' '+ps.join(' ')).split(/\s+/).length;return Math.max(1,Math.round(w/180))}
 var _ns=document.getElementById('nside');
