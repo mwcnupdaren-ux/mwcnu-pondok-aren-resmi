@@ -545,7 +545,16 @@ function articleEditorMarkdown(root) {
       if (tbl) return tableToMarkdown(tbl, inline);
     }
     if (tag === 'ul' || tag === 'ol') return [].map.call(node.children, function (li, i) { return (tag === 'ul' ? '- ' : (i + 1) + '. ') + inline(li).trim(); }).join('\n');
-    if (tag === 'blockquote') return inline(node).split('\n').map(function (line) { return '> ' + line; }).join('\n');
+    if (tag === 'blockquote') {
+      /* formatBlock dapat membungkus satu atau beberapa paragraf berbeda
+         menurut browser. Ambil tiap blok agar teksnya tidak menyatu saat
+         disimpan sebagai Markdown kutipan. */
+      var quoteParts = [].map.call(node.childNodes, function (child) {
+        return inline(child).replace(/\s+$/g, '').trim();
+      }).filter(Boolean);
+      var quoteText = quoteParts.length ? quoteParts.join('\n') : inline(node);
+      return quoteText.split('\n').map(function (line) { return '> ' + line; }).join('\n');
+    }
     var value = inline(node).trim();
     /* Perataan blok (tombol Kiri/Tengah/Kanan) disimpan sebagai penanda agar
        ikut tersimpan di sumber markdown dan dapat dirender ulang. */

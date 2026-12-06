@@ -12,6 +12,7 @@ function rich(text){
     const lines=b.split('\n');
     if(lines.every(l=>/^\s*[-*]\s+/.test(l))) return '<ul>'+lines.map(l=>'<li>'+l.replace(/^\s*[-*]\s+/,'')+'</li>').join('')+'</ul>';
     if(lines.every(l=>/^\s*\d+[.)]\s+/.test(l))) return '<ol>'+lines.map(l=>'<li>'+l.replace(/^\s*\d+[.)]\s+/,'')+'</li>').join('')+'</ol>';
+    if(lines.every(l=>/^\s*&gt;\s?/.test(l))) return '<blockquote><p>'+lines.map(l=>l.replace(/^\s*&gt;\s?/, '')).join('<br>')+'</p></blockquote>';
     return '<p>'+lines.join('<br>')+'</p>';
   }).join('');
 }

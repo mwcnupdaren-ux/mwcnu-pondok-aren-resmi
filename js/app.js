@@ -351,15 +351,26 @@ var KCF=[[7,"Halal Bi Halal","Omah Singgah NU Alfath","26 Apr 2026"],[PH[0],"Lai
 /* Foto CMS yang menunjuk aset lokal terhapus (REMOVED_ASSETS) diganti foto
    cadangan pada posisi yang sama agar kartu tidak tampil kosong. */
 var KC=MW.md('kegiatan',function(x,i){var f=phSafe(x.foto);if(!f){var c=KCF[i];f=c?(typeof c[0]==='number'?(PH[c[0]]||''):c[0]):(PH[i%PH.length]||'')}return[f,x.judul,x.lokasi||'',x.tanggal||'']},KCF);
+/* Jika pilihan kegiatan kurang dari lima, lengkapi satu kartu dari dokumentasi
+   Galeri yang memang sudah tersedia. Foto yang sama dan judul duplikat dilewati. */
+if(KC.length<5){
+  var _kcUsedPhotos=KC.map(function(k){return typeof k[0]==='number'?(PH[k[0]]||''):String(k[0]||'')});
+  var _kcGallery=MW.md('galeri',function(x){return[phSafe(x.foto),x.judul||'', '', '']},[[PH[1],"Sambutan di Lailatul Ijtima'",'', '']]);
+  var _kcExtra=_kcGallery.filter(function(g){
+    var photo=typeof g[0]==='number'?(PH[g[0]]||''):String(g[0]||'');
+    return photo&&g[1]&&_kcUsedPhotos.indexOf(photo)<0&&!KC.some(function(k){return String(k[1]||'').trim().toLowerCase()===String(g[1]).trim().toLowerCase()});
+  })[0];
+  if(_kcExtra)KC.push(_kcExtra);
+}
 fill('kc',KC.map(function(k){
   var bg = typeof k[0] === 'number' ? (PH[k[0]] || '') : (k[0] || '');
   return '<a class="kcard" href="#galeri">'
     + '<span class="kph" style="background-image:url(\''+esc(bg)+'\')"></span>'
     + '<span class="kbadge"><span class="kdot"></span>Kegiatan</span>'
     + '<div class="kb">'
-    + '<span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+esc(k[3])+'</span>'
+    + (k[3]?'<span class="kd"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>'+esc(k[3])+'</span>':'')
     + '<b>'+esc(k[1])+'</b>'
-    + '<small class="kloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>'+esc(k[2])+'</small>'
+    + (k[2]?'<small class="kloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>'+esc(k[2])+'</small>':'')
     + '</div></a>';
 }).join(''));
 /* fill(cats) dihapus — seksi #jelajahi tidak lagi ada di beranda (T7) */
