@@ -461,6 +461,39 @@ body.cover-open { overflow: hidden; }
 .agenda small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 2px; line-height: 1.4; }
 .agenda .chev { width: 17px; height: 17px; color: #9BB0A4; flex: none; }
 
+/* Kalender agenda bulanan. */
+.cal { margin: 8px 16px 0; padding: 12px; border-radius: 18px; background: var(--surf); border: 1px solid var(--line); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cal-head b { font-size: 13px; font-family: 'Plus Jakarta Sans', sans-serif; }
+.cal-nav {
+  width: 32px; height: 32px; flex: none; border-radius: 10px;
+  display: grid; place-items: center;
+  background: #EDF4EF; color: var(--g1);
+}
+.cal-nav:active { transform: scale(.95); }
+.cal-nav .ic { width: 16px; height: 16px; }
+.cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-week span { text-align: center; font-size: 9.5px; font-weight: 800; color: var(--mut); letter-spacing: .04em; padding: 4px 0; }
+.cal-pad { display: block; }
+.cal-day {
+  position: relative;
+  aspect-ratio: 1 / 1; min-height: 34px;
+  display: grid; place-items: center;
+  border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--ink);
+  background: transparent;
+}
+.cal-day.has { background: #EEF6F0; color: var(--g1); }
+.cal-day.today { box-shadow: inset 0 0 0 1.5px #C9DCCF; }
+.cal-day.sel { background: var(--g1); color: #fff; }
+.cal-day.sel i { background: var(--gold); }
+.cal-day i { position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--g2); }
+.cal-legend { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 10px; color: var(--mut); }
+.cal-legend i { width: 5px; height: 5px; border-radius: 50%; background: var(--g2); display: inline-block; }
+@media (max-width: 340px) {
+  .cal { padding: 10px 8px; }
+  .cal-day { font-size: 11px; min-height: 30px; border-radius: 8px; }
+}
+
 /* ---------------------------------------------------------------- berita */
 .news {
   display: flex; gap: 12px; padding: 10px;
@@ -549,6 +582,54 @@ body.cover-open { overflow: hidden; }
 .lightbox { margin: 0; }
 .lightbox img { width: 100%; border-radius: 14px; display: block; background: #E8EEEA; }
 .lightbox figcaption { font-size: 12px; color: var(--mut); margin-top: 8px; line-height: 1.5; }
+
+/* Lightbox galeri: panggung foto, penghitung, tombol geser, dan bagikan. */
+.gal-view { display: block; }
+.gal-stage { margin: 0; position: relative; border-radius: 16px; overflow: hidden; background: #0B2E22; touch-action: pan-y; }
+.gal-stage img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #0B2E22; }
+.gal-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; color: #fff; font-size: 12px; line-height: 1.45;
+  background: linear-gradient(to top, rgba(4, 22, 16, .88), rgba(4, 22, 16, 0)); }
+.gal-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.gal-bar .btn { flex: 1; }
+.gal-bar .btn .ic { width: 15px; height: 15px; }
+.gal-count { flex: none; font-size: 11.5px; font-weight: 800; color: var(--g1); letter-spacing: .02em; }
+.gal-acts { margin-top: 8px; }
+
+/* Pemindai QR: kamera penuh dengan bingkai bidik. */
+.scan-view {
+  position: fixed; inset: 0; z-index: 86;
+  display: grid; place-items: center;
+  padding: 18px;
+  background: linear-gradient(160deg, rgba(6, 32, 24, .96), rgba(3, 18, 13, .98));
+}
+.scan-view[hidden] { display: none !important; }
+.scan-panel { width: 100%; max-width: 400px; }
+.scan-stage {
+  position: relative; width: 100%; aspect-ratio: 3 / 4;
+  max-height: 62vh; border-radius: 22px; overflow: hidden;
+  background: #04241A; box-shadow: 0 20px 48px rgba(0, 0, 0, .42);
+}
+.scan-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-box {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(62%, 220px); aspect-ratio: 1 / 1;
+  border: 2px solid rgba(255, 255, 255, .92); border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgba(3, 18, 13, .55);
+}
+.scan-box::after {
+  content: ''; position: absolute; left: 8%; right: 8%; top: 50%; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  animation: scanline 2.2s ease-in-out infinite;
+}
+@keyframes scanline {
+  0%, 100% { transform: translateY(-78px); opacity: .25; }
+  50% { transform: translateY(78px); opacity: .95; }
+}
+.scan-hint { margin: 12px 4px; color: #EAF4ED; font-size: 12.5px; line-height: 1.5; text-align: center; }
+.scan-panel .btn { background: var(--gold); color: #1F1602; }
+@media (prefers-reduced-motion: reduce) {
+  .scan-box::after { animation: none; }
+}
 
 /* ---------------------------------------------------------------- layanan */
 .emergency {
@@ -950,6 +1031,28 @@ body.cover-open { overflow: hidden; }
 }
 .nia-box small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #7A6420; }
 .nia-box b { display: block; font-size: 16px; margin-top: 3px; color: #4A3B0C; letter-spacing: .03em; }
+
+/* Linimasa keanggotaan di halaman Profil. */
+.tl { margin: 4px 16px 0; padding: 4px 0 2px; }
+.tl-item { position: relative; display: flex; gap: 12px; padding: 0 0 16px; }
+.tl-item::before {
+  content: ''; position: absolute; left: 11px; top: 22px; bottom: -2px;
+  width: 2px; background: var(--line);
+}
+.tl-item:last-child::before { display: none; }
+.tl-dot {
+  position: relative; z-index: 1; flex: none;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #E7EEE9; color: #8AA294; border: 1.5px solid transparent;
+}
+.tl-dot .ic { width: 13px; height: 13px; }
+.tl-item.done .tl-dot { background: var(--g2); color: #fff; }
+.tl-item.now .tl-dot { background: #fff; color: var(--gold-ink); border-color: var(--gold); }
+.tl-body { min-width: 0; padding-top: 1px; }
+.tl-body b { display: block; font-size: 12.5px; line-height: 1.35; }
+.tl-item:not(.done):not(.now) .tl-body b { color: var(--mut); }
+.tl-body small { display: block; font-size: 11px; color: var(--mut); line-height: 1.45; margin-top: 2px; }
 
 .dl { display: flex; flex-direction: column; gap: 0; }
 .dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }

@@ -141,15 +141,28 @@
 
   function notifSheet() {
     var ag = ST.agenda().filter(function (a) { return !U.isPast(a.tanggal); }).slice(0, 3);
+    var kk = kredKonsul();
     var html = '';
     if (ST.pending) {
       html += '<button type="button" class="row" data-go="/kelola"><span class="box tone-lay">' + U.ic('idcard') + '</span>' +
         '<span class="grow"><b>' + ST.pending + ' pengajuan menunggu</b><small>Buka antrean verifikasi</small></span>' + U.ic('chevron', 'chev') + '</button>';
     }
+    if (kk) {
+      html += '<h3 class="sheet-h">Konsultasi agama</h3>' +
+        '<button type="button" class="row" data-go="/konsultasi"><span class="box tone-lay">' + U.ic('chat') + '</span>' +
+        '<span class="grow"><b>Tiket ' + U.esc(kk.nomor) + '</b><small>Buka percakapan dan balasan terbaru</small></span>' + U.ic('chevron', 'chev') + '</button>' +
+        '<div class="pad" style="margin-top:8px"><button type="button" class="btn out block" data-act="cek-tiket">' +
+        U.ic('bell') + 'Periksa balasan sekarang</button></div>';
+    }
     html += '<h3 class="sheet-h">Agenda terdekat</h3>';
     html += ag.length ? '<div class="list flat">' + ag.map(function (a) { return UI.agenda(a); }).join('') + '</div>'
       : '<p class="sheet-text">Belum ada agenda mendatang.</p>';
     U.sheet('Pemberitahuan', html);
+    var cek = document.querySelector('#sheet-body [data-act="cek-tiket"]');
+    if (cek) cek.addEventListener('click', function () {
+      if (window.MWC_KONSUL_NOTIF) window.MWC_KONSUL_NOTIF.check(true);
+      U.toast('Memeriksa balasan tiket…');
+    });
   }
 
   function render() {

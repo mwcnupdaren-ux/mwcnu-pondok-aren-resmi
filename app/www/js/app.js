@@ -80,6 +80,191 @@
     return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + 'T090000/';
   }
 
+  /* ------------------------------------------------------------ kalender .ics */
+  function icsDay(d) {
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  }
+
+  function icsEsc(s) {
+    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+      .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+
+  function icsEvent(a) {
+    var mulai = U.dateOf(a && a.tanggal);
+    if (!mulai || isNaN(mulai.getTime())) return '';
+    var akhir = new Date(mulai.getTime() + 86400000);
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    var uid = 'agenda-' + icsDay(mulai) + '-' +
+      String(a.judul || 'mwcnu').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 28) +
+      '@mwcnupondokaren.or.id';
+    var lines = [
+      'BEGIN:VEVENT',
+      'UID:' + uid,
+      'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + icsDay(mulai),
+      'DTEND;VALUE=DATE:' + icsDay(akhir),
+      'SUMMARY:' + icsEsc(a.judul || 'Agenda MWCNU Pondok Aren')
+    ];
+    if (a.lokasi) lines.push('LOCATION:' + icsEsc(a.lokasi));
+    var desc = [a.waktu ? 'Pukul ' + a.waktu : '', a.ringkasan || '',
+      a.kategori ? 'Kategori: ' + a.kategori : ''].filter(Boolean).join('\n');
+    if (desc) lines.push('DESCRIPTION:' + icsEsc(desc));
+    lines.push('END:VEVENT');
+    return lines.join('\r\n');
+  }
+
+  function icsCalendar(list) {
+    var events = (Array.isArray(list) ? list : []).map(icsEvent).filter(Boolean);
+    if (!events.length) return '';
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MWCNU Pondok Aren//Agenda//ID',
+      'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'].concat(events)
+      .concat(['END:VCALENDAR']).join('\r\n') + '\r\n';
+  }
+
+  global.MWC_ICS = { calendar: icsCalendar };
+
+  /* ---------------------------------------------------- pengingat agenda */
+  /* Pengingat lokal memakai plugin LocalNotifications saat berjalan di
+     aplikasi Android. Di peramban biasa tombol memberi tahu bahwa fitur ini
+     hanya tersedia di aplikasi. */
+  var MWC_REMIND = (function () {
+    function plugin() {
+      return global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    }
+
+    function idOf(a) {
+      var s = String(a.tanggal || '') + '|' + String(a.judul || '');
+      var h = 0;
+      for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 2147483000;
+      return h || 1;
+    }
+
+    function when(a) {
+      var d = U.dateOf(a && a.tanggal);
+      if (!d || isNaN(d.getTime())) return null;
+      /* Satu hari sebelumnya pukul 19.00; bila sudah lewat, pagi hari acara. */
+      var at = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 19, 0, 0, 0);
+      if (at.getTime() <= Date.now()) at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 0, 0, 0);
+      return at.getTime() > Date.now() ? at : null;
+    }
+
+    function label(a) {
+      var at = when(a);
+      if (!at) return '';
+      var t = new Date(at);
+      var hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][t.getDay()];
+      return hari + ', ' + t.getDate() + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][t.getMonth()] + ' pukul ' + ('0' + t.getHours()).slice(-2) + '.' + ('0' + t.getMinutes()).slice(-2);
+    }
+
+    function body(a) {
+      return String(a.judul || 'Agenda') + ' · ' + U.fmtDate(a.tanggal) +
+        (a.waktu ? ', pukul ' + a.waktu : '') + (a.lokasi ? ' · ' + a.lokasi : '');
+    }
+
+    async function set(a) {
+      var LN = plugin();
+      if (!LN) { U.toast('Pengingat hanya tersedia di aplikasi Android.'); return; }
+      var at = when(a);
+      if (!at) { U.toast('Waktu agenda sudah lewat atau terlalu dekat.'); return; }
+      try {
+        var perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') perm = await LN.requestPermissions();
+        if (perm.display !== 'granted') { U.toast('Izin notifikasi ditolak. Aktifkan lewat pengaturan aplikasi.'); return; }
+        try {
+          await LN.createChannel({
+            id: 'agenda', name: 'Pengingat agenda',
+            description: 'Pemberitahuan agenda jam’iyyah MWCNU Pondok Aren',
+            importance: 4, visibility: 1, vibration: true
+          });
+        } catch (e) {}
+        await LN.schedule({
+          notifications: [{
+            id: idOf(a), title: 'Agenda MWCNU Pondok Aren', body: body(a),
+            channelId: 'agenda',
+            schedule: { at: at, allowWhileIdle: true }
+          }]
+        });
+        U.toast('Pengingat disetel untuk ' + label(a) + '.');
+      } catch (e) {
+        U.toast('Pengingat gagal disetel. Coba lagi.');
+      }
+    }
+
+    return { set: set, when: when };
+  })();
+  global.MWC_REMIND = MWC_REMIND;
+
+  /* ------------------------------------------ notifikasi tiket konsultasi */
+  /* Kredensial tiket disimpan di sessionStorage oleh layar Konsultasi. Saat
+     aplikasi kembali dibuka, status tiket diperiksa diam-diam; bila ada
+     balasan baru, pengguna diberi tahu lewat notifikasi lokal dan toast. */
+  var KONSUL_KRED = 'mwc_app_konsul_kred';
+  var KONSUL_SEEN = 'mwc_app_konsul_seen';
+  var konsulChecked = 0;
+
+  function kredKonsul() {
+    try {
+      var s = global.sessionStorage.getItem(KONSUL_KRED);
+      if (!s) return null;
+      var k = JSON.parse(s);
+      return k && k.nomor && k.secret ? k : null;
+    } catch (e) { return null; }
+  }
+
+  function notifyTiket(judul, isi) {
+    var LN = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    if (!LN) return;
+    Promise.resolve().then(function () {
+      return LN.createChannel({
+        id: 'konsultasi', name: 'Konsultasi agama',
+        description: 'Balasan tiket konsultasi MWCNU Pondok Aren',
+        importance: 4, visibility: 1, vibration: true
+      });
+    }).catch(function () {}).then(function () {
+      return LN.schedule({ notifications: [{
+        id: 7101, title: judul, body: isi, channelId: 'konsultasi',
+        schedule: { at: new Date(Date.now() + 800) }
+      }] });
+    }).catch(function () {});
+  }
+
+  function cekTiketKonsul(manual) {
+    var k = kredKonsul();
+    if (!k) return Promise.resolve();
+    if (!manual && Date.now() - konsulChecked < 300000) return Promise.resolve();
+    konsulChecked = Date.now();
+
+    var cfg = global.MWC_APP || {};
+    if (!cfg.supabaseUrl || !global.fetch) return Promise.resolve();
+    return global.fetch(cfg.supabaseUrl + '/functions/v1/consultation-ticket-access', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey },
+      body: JSON.stringify({ action: 'view', nomor: k.nomor, secret: k.secret })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var d = j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j;
+      var t = d && d.ticket;
+      if (!t) return;
+      var key = String(t.updated_at || '') + '|' + String(t.status || '') + '|' + String((d.pesan || []).length);
+      var seen = '';
+      try { seen = global.localStorage.getItem(KONSUL_SEEN) || ''; } catch (e) {}
+      if (!seen) {
+        try { global.localStorage.setItem(KONSUL_SEEN, key); } catch (e) {}
+        return;
+      }
+      if (key === seen) return;
+      try { global.localStorage.setItem(KONSUL_SEEN, key); } catch (e) {}
+      var staf = (d.pesan || []).filter(function (p) { return p && p.pengirim_jenis !== 'pemohon'; }).length;
+      var isi = staf ? 'Ada balasan baru pada tiket ' + (t.nomor_tiket || k.nomor) + '.'
+        : 'Status tiket ' + (t.nomor_tiket || k.nomor) + ' diperbarui menjadi ' + String(t.status || '').replace(/_/g, ' ') + '.';
+      U.toast(isi);
+      notifyTiket('Konsultasi diperbarui', isi);
+    }).catch(function () {});
+  }
+
+  global.MWC_KONSUL_NOTIF = { check: cekTiketKonsul };
+
   /* Detail agenda: situs menampilkan lokasi dan tombol kalender langsung di
      kartu. Di layar sempit, detail dibuka dalam sheet agar tidak berdesakan. */
   function openAgenda(json) {
@@ -109,6 +294,10 @@
         (lokasi ? '<button type="button" class="btn out" data-ext="' + U.attr(map) + '">' + U.ic('pin') + 'Lihat peta</button>' : '') +
         (!past ? '<button type="button" class="btn" data-ext="' + U.attr(cal) + '">' + U.ic('calendar') + 'Tambah ke kalender</button>' : '') +
       '</div>' +
+      (sah ? '<button type="button" class="btn out block" data-act="ics" data-ics="' + U.attr(JSON.stringify(a)) + '" style="margin-top:8px">' +
+        U.ic('download') + 'Unduh berkas .ics</button>' : '') +
+      (!past ? '<button type="button" class="btn out block" data-act="remind" data-remind="' + U.attr(JSON.stringify(a)) + '" style="margin-top:8px">' +
+        U.ic('bell') + 'Ingatkan saya</button>' : '') +
       '<button type="button" class="btn out block" data-sheet-close style="margin-top:8px">Tutup</button>';
     U.sheet('Agenda', html);
   }
@@ -119,6 +308,29 @@
 
     var ag = e.target.closest('[data-agenda]');
     if (ag) { e.preventDefault(); openAgenda(ag.getAttribute('data-agenda')); return; }
+
+    var ics = e.target.closest('[data-act="ics"]');
+    if (ics) {
+      e.preventDefault();
+      var adata = {};
+      try { adata = JSON.parse(ics.getAttribute('data-ics') || '{}') || {}; } catch (err) { adata = {}; }
+      var icsBody = MWC_ICS.calendar([adata]);
+      if (!icsBody) { U.toast('Tanggal agenda tidak valid.'); return; }
+      U.closeSheet();
+      U.saveText('agenda-' + String(adata.judul || 'mwcnu').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.ics',
+        icsBody, 'text/calendar;charset=utf-8');
+      return;
+    }
+
+    var remind = e.target.closest('[data-act="remind"]');
+    if (remind) {
+      e.preventDefault();
+      var rdata = {};
+      try { rdata = JSON.parse(remind.getAttribute('data-remind') || '{}') || {}; } catch (err2) { rdata = {}; }
+      U.closeSheet();
+      MWC_REMIND.set(rdata);
+      return;
+    }
 
     var back = e.target.closest('[data-back]');
     if (back) { e.preventDefault(); R.back(); return; }
@@ -192,6 +404,7 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
+    cekTiketKonsul(false);
     if (Date.now() - lastRefresh < 60000) return;
     lastRefresh = Date.now();
     if (!ST.ready) return;

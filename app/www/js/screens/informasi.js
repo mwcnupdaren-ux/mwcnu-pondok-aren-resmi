@@ -47,6 +47,82 @@
       '<span class="cap"><b>' + U.esc(g.judul || '') + '</b><small>' + U.esc(g.kegiatan || 'Galeri') + '</small></span></button>';
   }
 
+  /* Lightbox galeri: geser kiri/kanan untuk berpindah foto, dengan penghitung,
+     keterangan, dan tombol bagikan. Daftar diambil dari kartu yang tampil. */
+  function openGallery(items, index) {
+    var i = Math.max(0, Math.min(index || 0, items.length - 1));
+    var body = document.getElementById('sheet-body');
+    if (!body || !items.length) return;
+
+    function html() {
+      var it = items[i] || {};
+      return '<div class="gal-view">' +
+        '<figure class="gal-stage" tabindex="0">' +
+          '<img src="' + U.attr(it.src) + '" alt="' + U.attr(it.cap) + '">' +
+          '<figcaption class="gal-cap">' + U.esc(it.cap || 'Galeri MWCNU Pondok Aren') + '</figcaption>' +
+        '</figure>' +
+        '<div class="gal-bar">' +
+          '<button type="button" class="btn sm out" data-gal="prev"' + (i === 0 ? ' disabled' : '') + '>' + U.ic('arrowleft') + 'Sebelumnya</button>' +
+          '<span class="gal-count">' + (i + 1) + ' / ' + items.length + '</span>' +
+          '<button type="button" class="btn sm out" data-gal="next"' + (i === items.length - 1 ? ' disabled' : '') + '>Berikutnya' + U.ic('chevron') + '</button>' +
+        '</div>' +
+        '<div class="gal-acts"><button type="button" class="btn block" data-gal="share">' + U.ic('share') + 'Bagikan foto</button></div>' +
+        '<p class="fine" style="text-align:center">Geser foto atau gunakan tombol untuk berpindah.</p>' +
+      '</div>';
+    }
+
+    function move(d) {
+      var n = i + d;
+      if (n < 0 || n >= items.length) return;
+      i = n;
+      paint();
+    }
+
+    function paint() {
+      body.innerHTML = html();
+      bind();
+    }
+
+    function bind() {
+      body.querySelectorAll('[data-gal]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var act = b.getAttribute('data-gal');
+          if (act === 'prev') move(-1);
+          else if (act === 'next') move(1);
+          else if (act === 'share') {
+            var it = items[i] || {};
+            U.share({ title: it.cap || 'Galeri MWCNU Pondok Aren', url: it.src });
+          }
+        });
+      });
+      var stage = body.querySelector('.gal-stage');
+      if (!stage) return;
+      var x0 = null;
+      stage.addEventListener('touchstart', function (e) {
+        if (!e.touches || !e.touches.length) return;
+        x0 = e.touches[0].clientX;
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (x0 === null || !e.changedTouches || !e.changedTouches.length) return;
+        var dx = e.changedTouches[0].clientX - x0;
+        x0 = null;
+        if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+      });
+    }
+
+    U.sheet('Galeri', html());
+    bind();
+  }
+
+  function openGalleryFrom(root, card) {
+    var cards = Array.prototype.slice.call(root.querySelectorAll('[data-act="foto"]'));
+    var idx = cards.indexOf(card);
+    if (idx < 0) idx = 0;
+    openGallery(cards.map(function (b) {
+      return { src: b.getAttribute('data-src') || '', cap: b.getAttribute('data-cap') || '' };
+    }), idx);
+  }
+
   function feedItems() {
     var q = view.q.toLowerCase().trim();
     var out = [];
@@ -168,8 +244,7 @@
       }
       var foto = e.target.closest('[data-act="foto"]');
       if (foto) {
-        U.sheet('Galeri', '<figure class="lightbox"><img src="' + U.attr(foto.getAttribute('data-src')) + '" alt="">' +
-          '<figcaption>' + U.esc(foto.getAttribute('data-cap')) + '</figcaption></figure>');
+        openGalleryFrom(el, foto);
         return;
       }
       var video = e.target.closest('[data-act="video"]');
@@ -234,18 +309,115 @@
   }
 
   function agendaList() {
-    function render() {
-      var arr = ST.agenda();
-      var up = arr.filter(function (a) { return !U.isPast(a.tanggal); });
-      var past = arr.filter(function (a) { return U.isPast(a.tanggal); });
-      return R.bar({ back: true, title: 'Agenda', eyebrow: 'Kegiatan jam’iyyah' }) +
-        '<div class="scroll" id="scroll">' +
-          UI.sec('Mendatang') +
-          (up.length ? '<div class="list">' + up.map(function (a) { return UI.agenda(a); }).join('') + '</div>' : UI.note('Belum ada agenda mendatang.')) +
-          (past.length ? UI.sec('Sudah berlangsung') + '<div class="list">' + past.map(function (a) { return UI.agenda(a); }).join('') + '</div>' : '') +
-          '<div style="height:16px"></div></div>';
+    var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var HARI = ['Ah', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'];
+    var now = new Date();
+    var CAL = { y: now.getFullYear(), m: now.getMonth(), day: '' };
+
+    function pad2(n) { return ('0' + n).slice(-2); }
+    function monthEvents() {
+      return ST.agenda().filter(function (a) {
+        var d = U.dateOf(a.tanggal);
+        return d && d.getFullYear() === CAL.y && d.getMonth() === CAL.m;
+      }).sort(function (a, b) {
+        return (U.dateOf(a.tanggal) || 0) - (U.dateOf(b.tanggal) || 0);
+      });
     }
-    R.route('/agenda', { title: 'Agenda', tabs: false, render: render });
+    function dayEvents() {
+      var all = monthEvents();
+      return CAL.day ? all.filter(function (a) { return U.isoOf(a.tanggal) === CAL.day; }) : all;
+    }
+
+    function calendarHTML() {
+      var first = new Date(CAL.y, CAL.m, 1);
+      var total = new Date(CAL.y, CAL.m + 1, 0).getDate();
+      var byDay = {};
+      monthEvents().forEach(function (a) {
+        var k = U.isoOf(a.tanggal);
+        if (k) byDay[k] = true;
+      });
+      var todayKey = U.isoOf(now);
+      var cells = '';
+      for (var i = 0; i < first.getDay(); i++) cells += '<span class="cal-pad" aria-hidden="true"></span>';
+      for (var d = 1; d <= total; d++) {
+        var key = CAL.y + '-' + pad2(CAL.m + 1) + '-' + pad2(d);
+        cells += '<button type="button" class="cal-day' +
+          (CAL.day === key ? ' sel' : '') + (todayKey === key ? ' today' : '') + (byDay[key] ? ' has' : '') +
+          '" data-cal-day="' + key + '" aria-label="' + d + ' ' + BULAN[CAL.m] + ' ' + CAL.y + (byDay[key] ? ', ada agenda' : '') + '">' +
+          d + (byDay[key] ? '<i aria-hidden="true"></i>' : '') + '</button>';
+      }
+      return '<div class="cal">' +
+        '<div class="cal-head">' +
+          '<button type="button" class="cal-nav" data-cal="-1" aria-label="Bulan sebelumnya">' + U.ic('arrowleft') + '</button>' +
+          '<b>' + BULAN[CAL.m] + ' ' + CAL.y + '</b>' +
+          '<button type="button" class="cal-nav" data-cal="1" aria-label="Bulan berikutnya">' + U.ic('chevron') + '</button>' +
+        '</div>' +
+        '<div class="cal-week">' + HARI.map(function (h) { return '<span>' + h + '</span>'; }).join('') + '</div>' +
+        '<div class="cal-grid">' + cells + '</div>' +
+        '<p class="cal-legend"><i></i> Tanggal dengan agenda</p>' +
+      '</div>';
+    }
+
+    function listHTML() {
+      var ev = dayEvents();
+      var head = '<div class="sec-head"><h2>' +
+        (CAL.day ? U.fmtDate(CAL.day) : 'Agenda ' + BULAN[CAL.m] + ' ' + CAL.y) + '</h2>' +
+        (CAL.day ? '<button type="button" class="link" data-cal-clear>Semua</button>' : '') + '</div>';
+      return head + (ev.length ? '<div class="list">' + ev.map(function (a) { return UI.agenda(a); }).join('') + '</div>'
+        : U.note(CAL.day ? 'Tidak ada agenda pada tanggal ini.' : 'Belum ada agenda pada bulan ini.'));
+    }
+
+    function bodyHTML() {
+      var ev = dayEvents();
+      return calendarHTML() + listHTML() +
+        (ev.length ? '<div class="pad" style="margin-top:12px"><button type="button" class="btn out block" data-act="ics-month">' +
+          U.ic('download') + 'Unduh ' + (CAL.day ? 'agenda ini' : 'agenda bulan ini') + ' (.ics)</button></div>' : '');
+    }
+
+    function paint() {
+      var box = document.getElementById('ag-body');
+      if (box) box.innerHTML = bodyHTML();
+    }
+
+    function render() {
+      return R.bar({ back: true, title: 'Agenda', eyebrow: 'Kegiatan jam’iyyah' }) +
+        '<div class="scroll" id="scroll"><div id="ag-body">' + bodyHTML() + '</div>' +
+        '<div style="height:16px"></div></div>';
+    }
+
+    function mount(el) {
+      var scroll = el.querySelector('#scroll');
+      if (!scroll) return;
+      scroll.addEventListener('click', function (e) {
+        var nav = e.target.closest('[data-cal]');
+        if (nav) {
+          var step = Number(nav.getAttribute('data-cal')) || 0;
+          var m = CAL.m + step;
+          CAL.y += Math.floor(m / 12);
+          CAL.m = ((m % 12) + 12) % 12;
+          CAL.day = '';
+          paint();
+          return;
+        }
+        var day = e.target.closest('[data-cal-day]');
+        if (day) {
+          var key = day.getAttribute('data-cal-day');
+          CAL.day = CAL.day === key ? '' : key;
+          paint();
+          return;
+        }
+        if (e.target.closest('[data-cal-clear]')) { CAL.day = ''; paint(); return; }
+        if (e.target.closest('[data-act="ics-month"]')) {
+          var list = dayEvents();
+          var text = window.MWC_ICS ? MWC_ICS.calendar(list) : '';
+          if (!text) { U.toast('Tidak ada agenda untuk diunduh.'); return; }
+          U.saveText('agenda-mwcnupondokaren-' + CAL.y + '-' + pad2(CAL.m + 1) + '.ics',
+            text, 'text/calendar;charset=utf-8');
+        }
+      });
+    }
+
+    R.route('/agenda', { title: 'Agenda', tabs: false, render: render, mount: mount });
   }
 
   function galleryScreen() {
@@ -261,8 +433,7 @@
       el.addEventListener('click', function (e) {
         var f = e.target.closest('[data-act="foto"]');
         if (!f) return;
-        U.sheet('Galeri', '<figure class="lightbox"><img src="' + U.attr(f.getAttribute('data-src')) + '" alt="">' +
-          '<figcaption>' + U.esc(f.getAttribute('data-cap')) + '</figcaption></figure>');
+        openGalleryFrom(el, f);
       });
     }
     R.route('/galeri', { title: 'Galeri', tabs: false, render: render, mount: mount });

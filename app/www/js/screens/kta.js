@@ -300,11 +300,36 @@
   }
 
   /* --------------------------------------------------------------- verifikasi */
+  var scanStream = null;
+  var scanRAF = 0;
+
+  /* Ambil nomor induk dari isi QR. Kartu resmi menyimpan tautan
+     https://www.mwcnupondokaren.or.id/v/<nia>, tetapi nomor mentah juga
+     diterima agar QR buatan pengurus tetap terbaca. */
+  function niaFromScan(text) {
+    var s = String(text || '').trim().toUpperCase();
+    var m = s.match(/(MWC-\d{2}-\d{2}-\d{6}-\d)/);
+    return m ? m[1] : '';
+  }
+
+  function scanClose() {
+    var view = document.getElementById('scan-view');
+    if (scanRAF) { cancelAnimationFrame(scanRAF); scanRAF = 0; }
+    if (scanStream) {
+      try { scanStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      scanStream = null;
+    }
+    var video = document.getElementById('scan-video');
+    if (video) { try { video.pause(); } catch (e) {} try { video.srcObject = null; } catch (e) {} }
+    if (view) view.hidden = true;
+  }
+
   function verifikasi(params) {
     var nia = params && params.nia ? decodeURIComponent(params.nia) : '';
     var html = '<div class="scroll" id="scroll">' +
       '<div class="verify-hero"><span class="box">' + U.ic('qr') + '</span>' +
-        '<h2>Periksa kartu anggota</h2><p>Masukkan nomor induk yang tertera pada kartu. Halaman ini terbuka untuk umum.</p></div>' +
+        '<h2>Periksa kartu anggota</h2><p>Pindai QR pada kartu atau masukkan nomor induk. Halaman ini terbuka untuk umum.</p></div>' +
+      '<div class="pad" style="padding-bottom:14px"><button type="button" class="btn block" data-act="scan">' + U.ic('qr') + 'Pindai QR pada kartu</button></div>' +
       '<form class="form pad-x" id="v-form" novalidate>' +
         '<label class="fld"><span>Nomor Induk Anggota</span>' +
           '<input id="v-nia" name="nia" placeholder="MWC-04-26-000128-9" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + U.attr(nia) + '"></label>' +
@@ -312,7 +337,15 @@
         '<button type="submit" class="btn block">' + U.ic('shieldcheck') + 'Periksa keabsahan</button>' +
       '</form>' +
       '<div id="v-result"></div>' +
-      '<div style="height:20px"></div></div>';
+      '<div style="height:20px"></div></div>' +
+      '<div class="scan-view" id="scan-view" hidden>' +
+        '<div class="scan-panel">' +
+          '<div class="scan-stage"><video id="scan-video" playsinline muted autoplay></video>' +
+            '<span class="scan-box" aria-hidden="true"></span></div>' +
+          '<p class="scan-hint" id="scan-hint">Arahkan kamera ke QR pada kartu anggota.</p>' +
+          '<button type="button" class="btn block" data-act="scan-close">Tutup pemindai</button>' +
+        '</div>' +
+      '</div>';
     return R.bar({ back: true, title: 'Verifikasi Kartu', eyebrow: 'Layanan publik' }) + html;
   }
 
@@ -378,10 +411,83 @@
       e.preventDefault();
       check(String(el.querySelector('#v-nia').value || '').trim().toUpperCase());
     });
+
+    /* ---------------------------------------------------- pemindai kamera */
+    function startScan() {
+      var view = el.querySelector('#scan-view');
+      var video = el.querySelector('#scan-video');
+      var hint = el.querySelector('#scan-hint');
+      if (!view || !video) return;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        U.toast('Kamera tidak tersedia di perangkat ini. Masukkan nomor secara manual.');
+        return;
+      }
+      if (!window.jsQR) {
+        U.toast('Pemindai QR belum siap. Masukkan nomor secara manual.');
+        return;
+      }
+
+      view.hidden = false;
+      if (hint) hint.textContent = 'Menyiapkan kamera…';
+
+      navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      }).then(function (stream) {
+        scanStream = stream;
+        video.srcObject = stream;
+        var play = video.play();
+        if (play && play.catch) play.catch(function () {});
+        if (hint) hint.textContent = 'Arahkan kamera ke QR pada kartu anggota.';
+
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        function frame() {
+          if (!scanStream) return;
+          scanRAF = requestAnimationFrame(frame);
+          if (!video.videoWidth || !video.videoHeight) return;
+
+          var w = video.videoWidth;
+          var h = video.videoHeight;
+          canvas.width = w;
+          canvas.height = h;
+          try { ctx.drawImage(video, 0, 0, w, h); } catch (e) { return; }
+
+          var img;
+          try { img = ctx.getImageData(0, 0, w, h); } catch (e) { return; }
+          var code = null;
+          try { code = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }); } catch (e) { return; }
+          if (!code || !code.data) return;
+
+          var nia = niaFromScan(code.data);
+          if (!nia) {
+            if (hint) hint.textContent = 'QR terbaca, tetapi bukan kartu MWCNU Pondok Aren. Coba QR lain.';
+            return;
+          }
+          scanClose();
+          var input = el.querySelector('#v-nia');
+          if (input) input.value = nia;
+          check(nia);
+        }
+
+        scanRAF = requestAnimationFrame(frame);
+      }).catch(function () {
+        scanClose();
+        U.toast('Kamera tidak dapat dibuka. Periksa izin kamera lalu coba lagi.');
+      });
+    }
+
+    el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="scan"]')) { startScan(); return; }
+      if (e.target.closest('[data-act="scan-close"]')) scanClose();
+    });
+
     if (params && params.nia) check(decodeURIComponent(params.nia));
   }
 
   R.route('/kta', { tab: 'kta', title: 'Kartu Anggota', render: render, mount: mount });
-  R.route('/verifikasi', { title: 'Verifikasi Kartu', tabs: false, render: verifikasi, mount: verifikasiMount });
-  R.route('/verifikasi/:nia', { title: 'Verifikasi Kartu', tabs: false, render: verifikasi, mount: verifikasiMount });
+  R.route('/verifikasi', { title: 'Verifikasi Kartu', tabs: false, render: verifikasi, mount: verifikasiMount, unmount: scanClose });
+  R.route('/verifikasi/:nia', { title: 'Verifikasi Kartu', tabs: false, render: verifikasi, mount: verifikasiMount, unmount: scanClose });
 })();

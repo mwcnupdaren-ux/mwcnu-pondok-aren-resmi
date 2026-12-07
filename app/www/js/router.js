@@ -193,6 +193,12 @@
     App.addListener('backButton', function () {
       var qr = document.querySelector('.qr-view:not([hidden])');
       if (qr) { qr.hidden = true; return; }
+      var scan = document.querySelector('.scan-view:not([hidden])');
+      if (scan) {
+        var closeScan = scan.querySelector('[data-act="scan-close"]');
+        if (closeScan) closeScan.click();
+        return;
+      }
       var sheet = document.getElementById('sheet');
       if (sheet && !sheet.hidden) { U.closeSheet(); return; }
       var path = parse(global.location.hash);

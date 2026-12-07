@@ -354,6 +354,37 @@
     };
   }
 
+  function base64Utf8(text) {
+    var bytes = new TextEncoder().encode(String(text || ''));
+    var out = '';
+    for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return btoa(out);
+  }
+
+  /* Simpan berkas teks: pakai Filesystem + Share bila berjalan di aplikasi
+     Android, atau unduhan biasa di peramban. */
+  async function saveText(filename, text, mime) {
+    var Filesystem = plugin('Filesystem');
+    var Share = plugin('Share');
+    if (Filesystem && Share) {
+      try {
+        var res = await Filesystem.writeFile({ path: filename, data: base64Utf8(text), directory: 'CACHE' });
+        await Share.share({ title: filename, url: res.uri, dialogTitle: 'Simpan atau bagikan berkas' });
+        return 'shared';
+      } catch (e) {
+        if (String(e && e.message || e).toLowerCase().indexOf('cancel') > -1) return 'cancelled';
+      }
+    }
+    var blob = new Blob([String(text || '')], { type: mime || 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2500);
+    return 'downloaded';
+  }
+
   async function share(data) {
     var Share = plugin('Share');
     if (Share) {
@@ -382,6 +413,6 @@
     openExternal: openExternal, wa: wa, waSekretariat: waSekretariat, contact: contact,
     rich: rich, inline: inline,
     toast: toast, sheet: sheet, closeSheet: closeSheet, confirm: confirmSheet,
-    skeleton: skeleton, empty: empty, debounce: debounce, share: share
+    skeleton: skeleton, empty: empty, debounce: debounce, share: share, saveText: saveText
   };
 })(window);

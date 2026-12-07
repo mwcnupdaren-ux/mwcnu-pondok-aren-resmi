@@ -27,6 +27,30 @@
       (o.ac ? ' autocomplete="' + o.ac + '"' : '') + (o.ph ? ' placeholder="' + U.attr(o.ph) + '"' : '') + '></label>';
   }
 
+  /* Linimasa keanggotaan: empat tonggak yang mudah dipahami anggota.
+     Status "done" memakai data yang benar-benar ada di profil. */
+  function timeline(p) {
+    var s = (window.MWC && MWC.api && MWC.api.session && MWC.api.session()) || {};
+    var created = s.user && s.user.created_at ? U.fmtDate(s.user.created_at) : '';
+    var adaData = !!(p.nama && p.hp);
+    var verified = p.status === 'verified';
+    var punyaNia = !!p.nia;
+    var items = [
+      { state: 'done', icon: 'userplus', title: 'Akun dibuat', sub: created ? 'Terdaftar ' + created : 'Akun aplikasi aktif' },
+      { state: adaData ? 'done' : 'now', icon: 'idcard', title: 'Data keanggotaan',
+        sub: adaData ? 'Nama dan nomor HP tersimpan' : 'Lengkapi nama dan nomor HP Anda' },
+      { state: verified ? 'done' : 'now', icon: 'shieldcheck', title: 'Verifikasi pengurus',
+        sub: verified ? 'Data telah diperiksa pengurus' : 'Menunggu pemeriksaan pengurus' },
+      { state: punyaNia ? 'done' : '', icon: 'cards', title: 'Kartu anggota & NIA',
+        sub: punyaNia ? 'Terbit ' + (p.issued_at ? U.fmtDate(p.issued_at) : 'dan aktif') : 'Terbit setelah verifikasi selesai' }
+    ];
+    return '<div class="tl">' + items.map(function (it) {
+      return '<div class="tl-item ' + it.state + '">' +
+        '<span class="tl-dot">' + U.ic(it.state === 'done' ? 'check' : it.icon) + '</span>' +
+        '<span class="tl-body"><b>' + U.esc(it.title) + '</b><small>' + U.esc(it.sub) + '</small></span></div>';
+    }).join('') + '</div>';
+  }
+
   function render() {
     if (!ST.isLoggedIn()) return guest();
     var p = ST.profile || {};
@@ -75,6 +99,8 @@
       (p.nia ? '<div class="nia-box"><small>Nomor Induk Anggota</small><b class="mono">' + U.esc(p.nia) + '</b></div>' : '') +
       form +
       (editable ? '' : '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button></div>') +
+      UI.sec('Perjalanan keanggotaan') +
+      timeline(p) +
       UI.sec('Akun') +
       '<div class="list">' +
         UI.row({ icon: 'key', title: 'Keamanan Akun', sub: 'Kata sandi dan email', tone: 'sys', path: '/keamanan' }) +
