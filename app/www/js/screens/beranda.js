@@ -59,15 +59,43 @@
   }
 
   function kasInfo() {
+    var k = ST.setting('kas');
+    if (k && typeof k === 'object' && k.tampil === true) {
+      var saldo = Number(k.saldo);
+      if (isFinite(saldo) && saldo >= 0) {
+        return {
+          judul: 'Laporan Kas' + (k.periode ? ' ' + k.periode : ''),
+          sub: k.pembaruan ? 'Pembaruan ' + k.pembaruan : (k.periode || 'Data resmi CMS'),
+          amount: saldo
+        };
+      }
+    }
     var news = ST.news();
     for (var i = 0; i < news.length; i++) {
       var n = news[i];
       var label = (n.judul || '') + ' ' + (n.kategori || '');
       if (!/(laporan\s+keuangan|laporan\s+kas|kas\s+jam|keuangan)/i.test(label)) continue;
       var m = String(n.isi || '').replace(/\s+/g, ' ').match(/saldo akhir[^.]{0,120}?Rp\s?([\d.]+)/i);
-      return { n: n, amount: m ? Number(m[1].replace(/\./g, '')) : null };
+      return { judul: n.judul || 'Laporan kas', sub: 'Diperbarui ' + U.rel(n.tanggal), amount: m ? Number(m[1].replace(/\./g, '')) : null };
     }
     return null;
+  }
+
+  function kredKonsul() {
+    try {
+      var k = JSON.parse(sessionStorage.getItem('mwc_app_konsul_kred') || 'null');
+      return k && /^KON-/.test(String(k.nomor || '')) && k.secret ? k : null;
+    } catch (e) { return null; }
+  }
+
+  function konsulCard() {
+    var k = kredKonsul();
+    if (!k) return '';
+    return '<button type="button" class="ticket-card" data-go="/konsultasi">' +
+      '<span class="box">' + U.ic('chat') + '</span>' +
+      '<span class="grow"><b>Tiket konsultasi aktif</b>' +
+      '<small>' + U.esc(k.nomor) + ' · ketuk untuk membuka percakapan</small></span>' +
+      U.ic('chevron', 'chev') + '</button>';
   }
 
   function allFeaturesSheet() {
@@ -97,7 +125,7 @@
         ['wallet', 'Zakat & Infaq', 'lay', '/zakat'],
         ['mosque', 'Majelis Taklim', 'lay', '/majelis'],
         ['mic', 'Undang Ustadz', 'lay', '/undang'],
-        ['clipboard', 'Daftar Majelis', 'lay', '/majelis'],
+        ['clipboard', 'Daftar Majelis', 'lay', '/daftar-majelis'],
         ['chart', 'Laporan Kas', 'lay', '/kas'],
         ['qa', 'Tanya Jawab', 'lay', '/tanya'],
         ['phone', 'Kontak Sekretariat', 'lay', '/kontak'],
@@ -135,6 +163,7 @@
     var body = '<div class="scroll" id="scroll">' +
       hero(state) +
       taskCard() +
+      konsulCard() +
       '<div class="sec-head"><h2>Pintasan</h2><button type="button" class="link" data-act="all">Semua fitur</button></div>' +
       '<div class="grid4">' +
         UI.tile('idcard', 'KTA', 'kta', '/kta') +
@@ -154,8 +183,8 @@
         : UI.note('Kabar belum tersedia. Tarik ke bawah atau periksa koneksi.')) +
       (kas ? '<div class="sec-head"><h2>Kas Jam’iyyah</h2></div>' +
         '<button type="button" class="cash" data-go="/kas">' + U.ic('chart') +
-          '<span class="grow"><b>' + U.esc(kas.n.judul || 'Laporan kas') + '</b>' +
-          '<small>Diperbarui ' + U.esc(U.rel(kas.n.tanggal)) + '</small></span>' +
+          '<span class="grow"><b>' + U.esc(kas.judul || 'Laporan kas') + '</b>' +
+          '<small>' + U.esc(kas.sub || '') + '</small></span>' +
           '<span class="amt">' + (kas.amount ? U.shortMoney(kas.amount) : 'Lihat') + '</span></button>' : '') +
       '<div class="pad" style="margin-top:16px">' +
         '<button type="button" class="sambutan" data-go="/sambutan">' +

@@ -1324,6 +1324,100 @@ body.sheet-open { overflow: hidden; }
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+/* ------------------------------------------------------------- laporan kas */
+.kas-hero {
+  margin: 4px 16px 0; padding: 20px 18px;
+  border-radius: 20px; color: #fff;
+  background: linear-gradient(145deg, #0C3B2B 0%, #146344 60%, #1B7A52 100%);
+  box-shadow: var(--shadow);
+}
+.kas-eyebrow {
+  display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: #A9D8BF;
+}
+.kas-saldo {
+  display: block; margin-top: 4px;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 28px;
+  font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.kas-period {
+  display: inline-block; margin-top: 8px; padding: 3px 9px;
+  border-radius: 999px; background: rgba(255, 255, 255, .16);
+  font-size: 11.5px; font-weight: 600;
+}
+.kas-updated { display: block; margin-top: 8px; font-size: 11px; color: #BFE3D1; }
+
+.kas-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px; padding: 12px 16px 0;
+}
+.kas-stat { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); }
+.kas-stat small { display: block; font-size: 11px; color: var(--mut); }
+.kas-stat b {
+  display: block; margin-top: 3px; font-size: 14px; font-weight: 800;
+  color: var(--g1); font-variant-numeric: tabular-nums;
+}
+.kas-stat.in b { color: #14804F; }
+.kas-stat.out b { color: var(--danger); }
+
+.kas-chart {
+  margin: 0 16px; padding: 14px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--surf);
+}
+.kas-chart-legend {
+  display: flex; gap: 12px; margin-bottom: 8px;
+  font-size: 11px; font-weight: 700; color: var(--mut);
+}
+.kas-chart-legend span { display: flex; align-items: center; gap: 5px; }
+.kas-chart-legend span::before { content: ''; width: 9px; height: 9px; border-radius: 3px; }
+.kas-chart-legend .in::before { background: #168250; }
+.kas-chart-legend .out::before { background: #C85A54; }
+.kas-chart-body {
+  display: flex; align-items: flex-end; justify-content: space-around;
+  gap: 8px; height: 110px;
+}
+.kas-col {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  height: 100%; flex: 1; min-width: 0;
+}
+.kas-bars { display: flex; align-items: flex-end; justify-content: center; gap: 4px; width: 100%; flex: 1; }
+.kas-bar { width: 9px; border-radius: 3px 3px 0 0; min-height: 3px; }
+.kas-bar.in { background: #168250; }
+.kas-bar.out { background: #C85A54; }
+.kas-col small { font-size: 10px; color: var(--mut); white-space: nowrap; }
+
+.kas-tx {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border-bottom: 1px solid var(--line);
+}
+.kas-tx:last-child { border-bottom: 0; }
+.kas-tx b { display: block; font-size: 12.5px; }
+.kas-tx small { display: block; margin-top: 1px; font-size: 11px; color: var(--mut); }
+.kas-tx-amt {
+  font-size: 12.5px; font-weight: 800; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kas-tx-amt.in { color: #14804F; }
+.kas-tx-amt.out { color: var(--danger); }
+
+/* Kartu tiket konsultasi aktif di Beranda */
+.ticket-card {
+  display: flex; align-items: center; gap: 11px;
+  margin: 10px 16px 0; padding: 12px 14px; width: calc(100% - 32px);
+  text-align: left; border-radius: 16px;
+  border: 1px solid #CBE3D5; background: #F2FAF5;
+}
+.ticket-card .box {
+  width: 38px; height: 38px; flex: none; border-radius: 12px;
+  display: grid; place-items: center; background: #DDF2E5; color: var(--g2);
+}
+.ticket-card b { display: block; font-size: 12.5px; color: var(--g1); }
+.ticket-card small { display: block; margin-top: 1px; font-size: 11px; color: var(--mut); }
+.ticket-card .chev { color: var(--mut); }
+
+.em-num { font-size: 11.5px; color: #8E4A43; margin-top: 8px; }
+.em-num b { display: inline; font-size: 11.5px; }
+
 /* ---------------------------------------------------------------- kosong */
 .skel-box { padding: 16px; }
 .skel {

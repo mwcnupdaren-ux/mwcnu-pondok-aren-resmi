@@ -171,13 +171,14 @@
         '<button type="button" class="link inline" data-act="resend">Kirim ulang</button></div></div>' +
       UI.sec('Ganti kata sandi') +
       '<form class="form pad-x" id="pw-form" novalidate>' +
+        '<label class="fld"><span>Kata sandi saat ini *</span><input name="pw0" type="password" autocomplete="current-password" required placeholder="Kata sandi yang dipakai sekarang"></label>' +
         '<label class="fld"><span>Kata sandi baru</span><input name="pw1" type="password" autocomplete="new-password" required placeholder="Minimal 6 karakter"></label>' +
         '<label class="fld"><span>Ulangi kata sandi baru</span><input name="pw2" type="password" autocomplete="new-password" required placeholder="Ulangi kata sandi"></label>' +
         '<p class="form-msg" id="pw-msg" role="status"></p>' +
         '<button type="submit" class="btn block">' + U.ic('key') + 'Perbarui kata sandi</button>' +
       '</form>' +
       '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="reset">' + U.ic('mail') + 'Kirim tautan reset ke email</button></div>' +
-      UI.note('Gunakan kata sandi yang tidak dipakai di layanan lain. Aplikasi tidak pernah menampilkan atau menyimpan kata sandi Anda.') +
+      UI.note('Gunakan kata sandi yang tidak dipakai di layanan lain. Perubahan memerlukan kata sandi saat ini. Aplikasi tidak pernah menampilkan atau menyimpan kata sandi Anda.') +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Keamanan Akun', eyebrow: 'Email dan kata sandi' }) + html;
   }
@@ -198,13 +199,25 @@
       e.preventDefault();
       var a = f.querySelector('[name=pw1]').value || '';
       var b = f.querySelector('[name=pw2]').value || '';
+      var lama = f.querySelector('[name=pw0]').value || '';
       var m = el.querySelector('#pw-msg');
+      if (!lama) { m.textContent = 'Masukkan kata sandi saat ini untuk memastikan perubahan dilakukan oleh Anda.'; m.className = 'form-msg bad'; return; }
       if (a.length < 6) { m.textContent = 'Kata sandi minimal 6 karakter.'; m.className = 'form-msg bad'; return; }
       if (a !== b) { m.textContent = 'Kedua kata sandi belum sama.'; m.className = 'form-msg bad'; return; }
-      m.textContent = 'Memperbarui…';
+      m.textContent = 'Memeriksa kata sandi…';
       m.className = 'form-msg';
       var btn = f.querySelector('[type=submit]');
       btn.disabled = true;
+      try {
+        /* Verifikasi kata sandi lama dengan masuk ulang ke akun yang sama. */
+        await MWC.api.signIn(ST.email(), lama);
+      } catch (err) {
+        m.textContent = 'Kata sandi saat ini salah. Periksa lalu coba lagi.';
+        m.className = 'form-msg bad';
+        btn.disabled = false;
+        return;
+      }
+      m.textContent = 'Memperbarui…';
       try {
         await MWC.api.updatePassword(a);
         m.textContent = 'Kata sandi berhasil diperbarui.';

@@ -165,7 +165,18 @@
   function contact() {
     var st = global.ST;
     var k = (st && st.settings && st.settings.kontak) || {};
-    return { wa: k.wa || '6285161033689', email: k.email || '', alamat: k.alamat || '', waTampil: k.wa_tampil || '' };
+    var wa = k.wa || '6285161033689';
+    /* Nomor telepon boleh berbeda dari WhatsApp. Bila CMS belum mengisi,
+       jatuh ke nomor WhatsApp agar perilaku lama tetap berjalan. */
+    var telp = k.telp || k.telepon || wa;
+    return {
+      wa: wa,
+      email: k.email || '',
+      alamat: k.alamat || '',
+      waTampil: k.wa_tampil || '',
+      telp: telp,
+      telpTampil: k.telp_tampil || k.telepon_tampil || k.wa_tampil || telp
+    };
   }
 
   function waSekretariat(text) { return wa(contact().wa, text); }

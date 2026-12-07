@@ -36,7 +36,7 @@
         UI.tile('wallet', 'Zakat & Infaq', 'lay', '/zakat') +
         UI.tile('mosque', 'Majelis Taklim', 'lay', '/majelis') +
         UI.tile('mic', 'Undang Ustadz', 'lay', '/undang') +
-        UI.tile('clipboard', 'Daftar Majelis', 'lay', '/majelis') +
+        UI.tile('clipboard', 'Daftar Majelis', 'lay', '/daftar-majelis') +
         UI.tile('chart', 'Laporan Kas', 'lay', '/kas') +
         UI.tile('qa', 'Tanya Jawab', 'lay', '/tanya') +
         UI.tile('phone', 'Kontak', 'lay', '/kontak') +
@@ -65,7 +65,7 @@
   function mount(el) {
     var c = U.contact();
     el.addEventListener('click', function (e) {
-      if (e.target.closest('[data-act="call"]')) U.openExternal('tel:+' + String(c.wa || '').replace(/\D/g, ''));
+      if (e.target.closest('[data-act="call"]')) U.openExternal('tel:+' + String(c.telp || c.wa || '').replace(/\D/g, ''));
       if (e.target.closest('[data-act="wa-amb"]')) {
         U.openExternal(U.waSekretariat('Assalamualaikum, saya membutuhkan layanan ambulans MWCNU Pondok Aren.\n\nNama:\nLokasi penjemputan:\nKondisi:\nNomor HP:'));
       }
@@ -75,15 +75,22 @@
   /* --------------------------------------------------------------- ambulans */
   function ambulans() {
     var c = U.contact();
+    var a = ST.setting('ambulans') || {};
+    var telp = a.telp || a.telepon || c.telp || '';
+    var telpTampil = a.telp_tampil || a.telepon_tampil || (a.telp || a.telepon || c.telpTampil || telp);
     var html = '<div class="scroll" id="scroll">' +
       '<div class="emergency big">' +
         '<div class="top"><span class="box">' + U.ic('ambulance') + '</span>' +
           '<span class="grow"><b>Ambulans gratis 24 jam</b><small>Untuk warga NU Pondok Aren</small></span></div>' +
         '<p class="em-text">Hubungi langsung lewat tombol di bawah, tanpa perlu mengisi formulir. Untuk kondisi sangat mendesak, telepon lebih dahulu.</p>' +
         '<div class="acts">' +
-          '<button type="button" class="btn danger" data-act="call">' + U.ic('phone') + 'Telepon</button>' +
+          '<button type="button" class="btn danger" data-act="call" data-telp="' + U.attr(telp) + '">' + U.ic('phone') + 'Telepon</button>' +
           '<button type="button" class="btn out" data-act="wa">' + U.ic('chat') + 'WhatsApp</button>' +
-        '</div></div>' +
+        '</div>' +
+        '<p class="em-num">Telepon <b>' + U.esc(telpTampil) + '</b>' +
+          (String(c.waTampil || c.wa) !== String(telpTampil) ? ' · WhatsApp <b>' + U.esc(c.waTampil || c.wa) + '</b>' : '') + '</p>' +
+        '<p class="em-num">Darurat nasional: <button type="button" class="link inline" data-act="119">119</button></p>' +
+      '</div>' +
       UI.sec('Formulir permintaan') +
       '<form class="form pad-x" id="amb-form" novalidate>' +
         '<label class="fld"><span>Nama pelapor *</span><input name="nama" required autocomplete="name" placeholder="Nama lengkap"></label>' +
@@ -99,9 +106,14 @@
   }
 
   function ambulansMount(el) {
-    var c = U.contact();
     el.addEventListener('click', function (e) {
-      if (e.target.closest('[data-act="call"]')) U.openExternal('tel:+' + String(c.wa || '').replace(/\D/g, ''));
+      var call = e.target.closest('[data-act="call"]');
+      if (call) {
+        var num = String(call.getAttribute('data-telp') || '').replace(/\D/g, '');
+        if (num) U.openExternal('tel:+' + num);
+        return;
+      }
+      if (e.target.closest('[data-act="119"]')) { U.openExternal('tel:119'); return; }
       if (e.target.closest('[data-act="wa"]')) {
         U.openExternal(U.waSekretariat('Assalamualaikum, saya membutuhkan ambulans MWCNU Pondok Aren. Mohon dibantu.'));
       }
@@ -299,7 +311,10 @@
             (m.hp ? '<button type="button" class="btn sm out" data-wa="' + U.attr(m.hp) + '">' + U.ic('chat') + 'Hubungi</button>' : '') +
           '</div></div>';
       }).join('') + '</div>' : U.empty('mosque', 'Data majelis belum tersedia')) +
-      '<div class="pad" style="margin-top:14px"><button type="button" class="btn block" data-go="/undang">' + U.ic('mic') + 'Undang ustadz / penceramah</button></div>' +
+      '<div class="pad" style="margin-top:14px;display:flex;flex-direction:column;gap:8px">' +
+        '<button type="button" class="btn block" data-go="/undang">' + U.ic('mic') + 'Undang ustadz / penceramah</button>' +
+        '<button type="button" class="btn out block" data-go="/daftar-majelis">' + U.ic('clipboard') + 'Daftarkan majelis Anda</button>' +
+      '</div>' +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Majelis Taklim', eyebrow: 'Pengajian rutin' }) + html;
   }
@@ -309,6 +324,73 @@
       var b = e.target.closest('[data-wa]');
       if (!b) return;
       U.openExternal(U.wa(b.getAttribute('data-wa'), 'Assalamualaikum, saya ingin bertanya tentang jadwal majelis taklim.'));
+    });
+  }
+
+  /* ----------------------------------------------------------------- daftar majelis */
+  function majelisRantingField() {
+    var rows = ST.items('ranting');
+    if (!rows.length) return '<input name="ranting" required placeholder="Kelurahan / ranting">';
+    return '<select name="ranting" required><option value="">Pilih ranting / kelurahan</option>' +
+      rows.map(function (r) {
+        var k = r.kelurahan || r.nama || '';
+        return k ? '<option value="' + U.attr(k) + '">PRNU ' + U.esc(k) + '</option>' : '';
+      }).join('') + '</select>';
+  }
+
+  function daftarMajelisScreen() {
+    var p = ST.profile || {};
+    var html = '<div class="scroll" id="scroll">' +
+      '<div class="guest small"><div class="box">' + U.ic('clipboard') + '</div>' +
+        '<h3>Daftarkan majelis taklim</h3>' +
+        '<p>Pengasuh atau pengurus ranting dapat mendaftarkan majelis agar tercatat di MWCNU Pondok Aren. ' +
+        'Data dikirim lewat WhatsApp sekretariat, sama seperti di situs web.</p></div>' +
+      '<form class="form pad-x" id="dm-form" novalidate>' +
+        '<label class="fld"><span>Nama majelis taklim *</span><input name="nama" required autocomplete="off" placeholder="Nama majelis"></label>' +
+        '<label class="fld"><span>Pengasuh / ustadz *</span><input name="asuh" required autocomplete="off" placeholder="Nama pengasuh"></label>' +
+        '<label class="fld"><span>Ranting / kelurahan *</span>' + majelisRantingField() + '</label>' +
+        '<label class="fld"><span>Alamat / tempat pengajian *</span><input name="tempat" required autocomplete="off" placeholder="Masjid / musholla / alamat"></label>' +
+        '<label class="fld"><span>Hari pengajian *</span><select name="hari" required>' +
+          '<option value="">Pilih hari</option>' +
+          ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad', 'Beberapa hari dalam sepekan'].map(function (h) {
+            return '<option>' + h + '</option>';
+          }).join('') + '</select></label>' +
+        '<label class="fld"><span>Jam pengajian</span><input name="jam" type="time"></label>' +
+        '<label class="fld"><span>Perkiraan jumlah jamaah</span><input name="jml" type="number" inputmode="numeric" placeholder="Opsional"></label>' +
+        '<label class="fld"><span>Nomor HP kontak *</span><input name="hp" type="tel" inputmode="tel" required autocomplete="tel" value="' + U.attr(p.hp || '') + '" placeholder="08xxxxxxxxxx"></label>' +
+        '<label class="fld"><span>Catatan</span><input name="cat" placeholder="Opsional"></label>' +
+        '<p class="form-msg" id="dm-msg" role="status"></p>' +
+        '<button type="submit" class="btn block">' + U.ic('chat') + 'Kirim pendaftaran</button>' +
+      '</form>' +
+      UI.note('Data hanya dikirim lewat WhatsApp ke sekretariat dan tidak disimpan di aplikasi ini.') +
+      '<div style="height:20px"></div></div>';
+    return R.bar({ back: true, title: 'Daftar Majelis', eyebrow: 'Pendaftaran majelis taklim' }) + html;
+  }
+
+  function daftarMajelisMount(el) {
+    var f = el.querySelector('#dm-form');
+    if (!f) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var g = function (n) {
+        var x = f.querySelector('[name=' + n + ']');
+        return x ? String(x.value || '').trim() : '';
+      };
+      var m = el.querySelector('#dm-msg');
+      var wajib = ['nama', 'asuh', 'ranting', 'tempat', 'hari', 'hp'];
+      var kurang = wajib.filter(function (n) { return !g(n); });
+      if (kurang.length) {
+        m.textContent = 'Mohon lengkapi kolom bertanda *: nama majelis, pengasuh, ranting, tempat, hari, dan nomor HP.';
+        m.className = 'form-msg bad';
+        return;
+      }
+      var t = 'Assalamualaikum, saya ingin mendaftarkan majelis taklim ke MWCNU Pondok Aren.\n\n' +
+        'Nama majelis: ' + g('nama') + '\nPengasuh / ustadz: ' + g('asuh') + '\nRanting: ' + g('ranting') +
+        '\nAlamat / tempat: ' + g('tempat') + '\nJadwal: ' + g('hari') + (g('jam') ? ', pukul ' + g('jam') : '') +
+        '\nPerkiraan jamaah: ' + (g('jml') || '-') + '\nKontak: ' + g('hp') + '\nCatatan: ' + (g('cat') || '-');
+      m.textContent = 'Membuka WhatsApp…';
+      m.className = 'form-msg';
+      U.openExternal(U.waSekretariat(t));
     });
   }
 
@@ -401,21 +483,123 @@
   }
 
   /* ------------------------------------------------------------------- kas */
-  function kasScreen() {
+  /* Sumber utama: setting CMS `kas` yang terstruktur (sama dengan situs).
+     Isi yang didukung: tampil, periode, pembaruan, saldo_awal, pemasukan,
+     pengeluaran, saldo, arus_kas[], transaksi[], dokumen, keterangan.
+     Berita lama hanya dipakai sebagai cadangan bila data resmi kosong. */
+  function kasData() {
+    var k = ST.setting('kas');
+    return k && typeof k === 'object' ? k : null;
+  }
+
+  function kasAmount(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    var n = Number(v);
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function kasFallback() {
     var arr = ST.news().filter(function (n) {
       return /(laporan\s+keuangan|laporan\s+kas|kas\s+jam|keuangan)/i.test((n.judul || '') + ' ' + (n.kategori || ''));
     });
+    if (!arr.length) return '';
+    return '<div class="list">' + arr.map(function (n) {
+      var m = String(n.isi || '').replace(/\s+/g, ' ').match(/saldo akhir[^.]{0,140}?Rp\s?([\d.]+)/i);
+      return '<button type="button" class="cash big" data-go="/berita/' + encodeURIComponent(n.slug || '') + '">' + U.ic('chart') +
+        '<span class="grow"><b>' + U.esc(n.judul || 'Laporan kas') + '</b>' +
+        '<small>' + U.esc(U.fmtDate(n.tanggal)) + '</small></span>' +
+        (m ? '<span class="amt">' + U.shortMoney(Number(m[1].replace(/\./g, ''))) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function kasScreen() {
+    var d = kasData() || {};
+    var aktif = d.tampil === true;
+    var saldo = kasAmount(d.saldo);
+    var awal = kasAmount(d.saldo_awal);
+    var masuk = kasAmount(d.pemasukan);
+    var keluar = kasAmount(d.pengeluaran);
+    var adaAngka = aktif && (saldo !== null || awal !== null || masuk !== null || keluar !== null);
+
+    if (!adaAngka) {
+      var cadangan = kasFallback();
+      return R.bar({ back: true, title: 'Laporan Kas', eyebrow: 'Transparansi keuangan' }) +
+        '<div class="scroll" id="scroll">' +
+        (cadangan || U.empty('chart', 'Laporan kas belum dipublikasikan',
+          'Sekretariat akan menampilkan laporan setelah data resmi diterbitkan.')) +
+        UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Angka resmi hanya tampil setelah diaktifkan di CMS.') +
+        '<div style="height:20px"></div></div>';
+    }
+
     var html = '<div class="scroll" id="scroll">' +
-      (arr.length ? '<div class="list">' + arr.map(function (n) {
-        var m = String(n.isi || '').replace(/\s+/g, ' ').match(/saldo akhir[^.]{0,140}?Rp\s?([\d.]+)/i);
-        return '<button type="button" class="cash big" data-go="/berita/' + encodeURIComponent(n.slug || '') + '">' + U.ic('chart') +
-          '<span class="grow"><b>' + U.esc(n.judul || 'Laporan kas') + '</b>' +
-          '<small>' + U.esc(U.fmtDate(n.tanggal)) + '</small></span>' +
-          (m ? '<span class="amt">' + U.shortMoney(Number(m[1].replace(/\./g, ''))) + '</span>' : '') + '</button>';
-      }).join('') + '</div>' : U.empty('chart', 'Laporan kas belum tersedia', 'Laporan keuangan akan tampil di sini setelah diterbitkan.')) +
-      UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Ketuk laporan untuk membaca rincian penerimaan dan pengeluaran.') +
+      '<div class="kas-hero">' +
+        '<span class="kas-eyebrow">Saldo kas Jam’iyyah</span>' +
+        '<b class="kas-saldo">' + (saldo !== null ? U.rupiah(saldo) : '—') + '</b>' +
+        (d.periode ? '<span class="kas-period">' + U.esc(d.periode) + '</span>' : '') +
+        (d.pembaruan ? '<small class="kas-updated">Pembaruan: ' + U.esc(d.pembaruan) + '</small>' : '') +
+      '</div>';
+
+    var stat = [];
+    if (awal !== null) stat.push('<div class="kas-stat"><small>Saldo awal</small><b>' + U.rupiah(awal) + '</b></div>');
+    if (masuk !== null) stat.push('<div class="kas-stat in"><small>Pemasukan</small><b>+ ' + U.rupiah(masuk) + '</b></div>');
+    if (keluar !== null) stat.push('<div class="kas-stat out"><small>Pengeluaran</small><b>− ' + U.rupiah(keluar) + '</b></div>');
+    if (stat.length) html += '<div class="kas-grid">' + stat.join('') + '</div>';
+
+    var bulan = Array.isArray(d.arus_kas) ? d.arus_kas.filter(function (m) {
+      return m && m.bulan && (Number(m.masuk) || Number(m.keluar));
+    }) : [];
+    if (bulan.length) {
+      var max = Math.max.apply(Math, bulan.map(function (m) {
+        return Math.max(Number(m.masuk) || 0, Number(m.keluar) || 0);
+      }));
+      html += '<div class="sec-head"><h2>Arus kas bulanan</h2></div>' +
+        '<div class="kas-chart"><div class="kas-chart-legend"><span class="in">Masuk</span><span class="out">Keluar</span></div>' +
+        '<div class="kas-chart-body">' + bulan.map(function (m) {
+          var hi = max > 0 ? Math.round(((Number(m.masuk) || 0) / max) * 100) : 0;
+          var ho = max > 0 ? Math.round(((Number(m.keluar) || 0) / max) * 100) : 0;
+          return '<div class="kas-col"><div class="kas-bars">' +
+            '<span class="kas-bar in" style="height:' + Math.max(hi, 3) + '%" title="Masuk: ' + U.attr(U.rupiah(m.masuk)) + '"></span>' +
+            '<span class="kas-bar out" style="height:' + Math.max(ho, 3) + '%" title="Keluar: ' + U.attr(U.rupiah(m.keluar)) + '"></span>' +
+            '</div><small>' + U.esc(m.bulan) + '</small></div>';
+        }).join('') + '</div></div>';
+    }
+
+    var tx = Array.isArray(d.transaksi) ? d.transaksi.filter(function (t) {
+      return t && t.uraian && t.jumlah;
+    }) : [];
+    if (tx.length) {
+      html += '<div class="sec-head"><h2>Ringkasan transaksi</h2></div>' +
+        '<div class="list">' + tx.slice(0, 5).map(function (t) {
+          var out = t.jenis === 'keluar' || t.jenis === 'pengeluaran';
+          return '<div class="kas-tx"><span class="grow"><b>' + U.esc(t.uraian) + '</b>' +
+            (t.tanggal ? '<small>' + U.esc(t.tanggal) + '</small>' : '') + '</span>' +
+            '<span class="kas-tx-amt ' + (out ? 'out' : 'in') + '">' + (out ? '− ' : '+ ') + U.rupiah(t.jumlah) + '</span></div>';
+        }).join('') + '</div>';
+    }
+
+    if (d.keterangan) {
+      html += UI.sec('Keterangan') + '<div class="prose pad-x">' + U.rich(d.keterangan) + '</div>';
+    }
+
+    var dok = String(d.dokumen || '').trim();
+    if (/^https?:\/\//i.test(dok)) {
+      html += '<div class="pad" style="margin-top:14px"><button type="button" class="btn out block" data-act="doc" data-url="' + U.attr(dok) + '">' +
+        U.ic('download') + 'Buka dokumen laporan</button></div>';
+    }
+
+    html += UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Ketuk dokumen untuk membaca rincian resmi.') +
       '<div style="height:20px"></div></div>';
+
     return R.bar({ back: true, title: 'Laporan Kas', eyebrow: 'Transparansi keuangan' }) + html;
+  }
+
+  function kasMount(el) {
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act="doc"]');
+      if (!b) return;
+      var url = b.getAttribute('data-url') || '';
+      if (/^https?:\/\//i.test(url)) U.openExternal(url);
+    });
   }
 
   /* ----------------------------------------------------------------- kontak */
@@ -438,7 +622,7 @@
         (c.alamat ? '<div class="row static"><span class="box tone-org">' + U.ic('pin') + '</span><span class="grow"><b>Alamat sekretariat</b><small>' + U.esc(c.alamat) + '</small></span>' +
           '<button type="button" class="btn sm out" data-act="maps">Peta</button></div>' : '') +
         '<button type="button" class="row" data-act="wa"><span class="box tone-lay">' + U.ic('chat') + '</span><span class="grow"><b>WhatsApp</b><small>' + U.esc(c.waTampil || c.wa) + '</small></span>' + U.ic('chevron', 'chev') + '</button>' +
-        '<button type="button" class="row" data-act="call"><span class="box tone-lay">' + U.ic('phone') + '</span><span class="grow"><b>Telepon</b><small>' + U.esc(c.waTampil || c.wa) + '</small></span>' + U.ic('chevron', 'chev') + '</button>' +
+        '<button type="button" class="row" data-act="call"><span class="box tone-lay">' + U.ic('phone') + '</span><span class="grow"><b>Telepon</b><small>' + U.esc(c.telpTampil || c.telp) + '</small></span>' + U.ic('chevron', 'chev') + '</button>' +
         (c.email ? '<button type="button" class="row" data-act="mail"><span class="box tone-sys">' + U.ic('mail') + '</span><span class="grow"><b>Email</b><small>' + U.esc(c.email) + '</small></span>' + U.ic('chevron', 'chev') + '</button>' : '') +
       '</div>' +
       (socials.length ? UI.sec('Media sosial') + '<div class="grid4">' + socials.map(function (s) {
@@ -454,7 +638,7 @@
     var c = U.contact();
     el.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="wa"]')) U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin bertanya kepada sekretariat MWCNU Pondok Aren.'));
-      if (e.target.closest('[data-act="call"]')) U.openExternal('tel:+' + String(c.wa || '').replace(/\D/g, ''));
+      if (e.target.closest('[data-act="call"]')) U.openExternal('tel:+' + String(c.telp || c.wa || '').replace(/\D/g, ''));
       if (e.target.closest('[data-act="mail"]')) U.openExternal('mailto:' + c.email);
       if (e.target.closest('[data-act="maps"]')) U.openExternal('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.alamat || 'MWCNU Pondok Aren'));
       var s = e.target.closest('[data-act="sos"]');
@@ -473,9 +657,10 @@
   });
   R.route('/zakat', { title: 'Zakat & Infaq', tabs: false, render: zakatScreen, mount: zakatMount });
   R.route('/majelis', { title: 'Majelis Taklim', tabs: false, render: majelisScreen, mount: majelisMount });
+  R.route('/daftar-majelis', { title: 'Daftar Majelis', tabs: false, render: daftarMajelisScreen, mount: daftarMajelisMount });
   R.route('/undang', { title: 'Undang Ustadz', tabs: false, render: undangScreen, mount: undangMount });
   R.route('/kontak', { title: 'Kontak', tabs: false, render: kontakScreen, mount: kontakMount });
-  R.route('/kas', { title: 'Laporan Kas', tabs: false, render: kasScreen });
+  R.route('/kas', { title: 'Laporan Kas', tabs: false, render: kasScreen, mount: kasMount });
 
   var qa = tanyaScreen();
   R.route('/tanya', { title: 'Tanya Jawab', tabs: false, render: qa.render, mount: qa.mount });

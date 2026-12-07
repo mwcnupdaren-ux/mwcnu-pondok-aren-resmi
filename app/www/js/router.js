@@ -23,6 +23,7 @@
     '/struktur': '/pengurus',
     '/struktur-organisasi': '/pengurus',
     '/daftar': '/kta',
+    '/majelis/daftar': '/daftar-majelis',
     '/sejarah': '/halaman/sejarah',
     '/visi': '/halaman/visi'
   };
