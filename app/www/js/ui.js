@@ -54,11 +54,19 @@
 
   function agenda(a, opts) {
     var d = U.dayMonth(a.tanggal);
-    return '<button type="button" class="agenda" data-go="' + U.attr((opts && opts.path) || '/agenda') + '">' +
-      '<span class="date"><b>' + d.d + '</b><small>' + d.m + '</small></span>' +
+    var inner = '<span class="date"><b>' + d.d + '</b><small>' + d.m + '</small></span>' +
       '<span class="grow"><b>' + U.esc(a.judul || '') + '</b>' +
       '<small>' + U.esc([U.dayName(a.tanggal), a.lokasi].filter(Boolean).join(' · ')) + '</small></span>' +
-      U.ic('chevron', 'chev') + '</button>';
+      U.ic('chevron', 'chev');
+    if (opts && opts.path) {
+      return '<button type="button" class="agenda" data-go="' + U.attr(opts.path) + '">' + inner + '</button>';
+    }
+    var payload = {
+      judul: a.judul || '', tanggal: a.tanggal || '', waktu: a.waktu || '',
+      lokasi: a.lokasi || '', kategori: a.kategori || '',
+      ringkasan: a.ringkasan || a.deskripsi || ''
+    };
+    return '<button type="button" class="agenda" data-agenda="' + U.attr(JSON.stringify(payload)) + '">' + inner + '</button>';
   }
 
   function avatar(name, cls) {

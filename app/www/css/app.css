@@ -103,7 +103,7 @@ a { color: var(--g2); }
 /* ---------------------------------------------------------------- sampul */
 body.cover-open { overflow: hidden; }
 
-.cover {
+.cover-screen {
   position: fixed; inset: 0; z-index: 95;
   display: flex; flex-direction: column;
   overflow: hidden;
@@ -111,8 +111,8 @@ body.cover-open { overflow: hidden; }
   background: #07271C;
   transition: transform .55s cubic-bezier(.4, 0, .2, 1), opacity .55s ease;
 }
-.cover[hidden] { display: none !important; }
-.cover.out { transform: translateY(-100%); opacity: .5; }
+.cover-screen[hidden] { display: none !important; }
+.cover-screen.out { transform: translateY(-100%); opacity: .5; }
 
 .cover-media {
   position: absolute; inset: 0;
@@ -213,7 +213,7 @@ body.cover-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cover-media { animation: none; transform: none; }
-  .cover, .cover.out { transition: none; }
+  .cover-screen, .cover-screen.out { transition: none; }
 }
 
 /* ---------------------------------------------------------------- app bar */
@@ -540,7 +540,7 @@ body.cover-open { overflow: hidden; }
 
 .gal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 0 16px; }
 .gal-card { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); text-align: left; color: var(--ink); }
-.gal-card .cover { display: block; aspect-ratio: 1 / 1; background: #E8EEEA; overflow: hidden; }
+.gal-card .cover { display: block; position: relative; aspect-ratio: 1 / 1; background: #E8EEEA; overflow: hidden; }
 .gal-card .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gal-card .cap { display: block; padding: 8px 9px 10px; }
 .gal-card b { display: block; font-size: 11.5px; line-height: 1.35; }
@@ -638,6 +638,23 @@ body.cover-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- KTA */
 .kta-wrap { padding: 4px 16px 0; }
+
+/* Kartu resmi digambar di kanvas 1011×638 (rasio 85,6 × 54 mm). */
+.kta-canvas-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0C3B2B;
+  box-shadow: 0 16px 30px rgba(12, 59, 43, .26);
+}
+.kta-canvas { display: block; width: 100%; height: auto; }
+.kta-loading {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  background: linear-gradient(150deg, #17573E 0%, #0C3B2B 100%);
+  color: #8FE9C6; font-size: 12px; text-align: center; padding: 16px;
+}
+.kta-loading[hidden] { display: none; }
 
 .kta-card {
   position: relative;
@@ -745,6 +762,91 @@ body.cover-open { overflow: hidden; }
   padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surf);
 }
 .side-toggle button[aria-pressed="true"] { background: var(--g1); border-color: var(--g1); color: #fff; }
+
+/* ------------------------------------------------- Konsultasi (tiket) */
+.kx-seg { margin: 4px 16px 14px; }
+[data-kpane][hidden] { display: none; }
+.kx-chk {
+  display: flex; gap: 9px; align-items: flex-start;
+  font-size: 12px; line-height: 1.5; color: #34493E; font-weight: 600;
+}
+.kx-chk input {
+  width: 17px; height: 17px; margin: 1px 0 0; flex: none;
+  accent-color: var(--g1);
+}
+.kx-count { font-size: 10.5px; color: var(--mut); text-align: right; }
+.kx-topics {
+  display: flex; gap: 7px; padding: 0 16px 14px;
+  overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kx-topics::-webkit-scrollbar { height: 0; }
+.kx-topic {
+  flex: none; padding: 7px 12px; border-radius: 99px;
+  background: var(--surf); border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; color: #34493E;
+  white-space: nowrap;
+}
+.kx-topic:active { background: #E7EEE9; border-color: #C9DBD1; }
+.kx-trap { position: absolute; left: -9999px; height: 0; overflow: hidden; }
+.kx-done-slot { margin: 12px 16px 0; }
+.kx-done {
+  padding: 16px; border-radius: 16px;
+  background: #F1F7F3; border: 1px solid #D5E5DB;
+}
+.kx-done h3 {
+  display: flex; align-items: center; gap: 8px;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 800; color: var(--g1);
+}
+.kx-done h3 .ic { width: 18px; height: 18px; }
+.kx-done > p { font-size: 12px; line-height: 1.6; color: var(--mut); margin-top: 7px; }
+.kx-done > p b { color: var(--ink); }
+.kx-codes { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.kx-codes small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .1em; color: var(--mut); margin-bottom: 3px; }
+.kx-code {
+  display: block; padding: 9px 11px; border-radius: 10px;
+  background: #fff; border: 1px dashed #BFD5C8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px; font-weight: 800; color: var(--g1);
+  word-break: break-all;
+}
+.kx-actions { display: flex; gap: 8px; margin-top: 12px; }
+.kx-actions .btn { flex: 1; padding: 0 10px; }
+.kx-ticket { margin: 0 16px; }
+.kx-info {
+  display: flex; flex-direction: column;
+  background: var(--surf); border: 1px solid var(--line);
+  border-radius: 14px; overflow: hidden;
+}
+.kx-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 13px; font-size: 12px; border-top: 1px solid var(--line);
+}
+.kx-row:first-child { border-top: 0; }
+.kx-row > span:first-child { color: var(--mut); flex: none; }
+.kx-row b { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.kx-badge {
+  display: inline-block; padding: 3px 9px; border-radius: 99px;
+  font-size: 10.5px; font-weight: 800; background: #E7EEE9; color: #3A5A49;
+}
+.kx-badge.ok { background: #E3F4EA; color: #0E6B45; }
+.kx-badge.bad { background: #FBEDEB; color: #9C3129; }
+.kx-h { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 800; margin: 18px 0 9px; }
+.kx-chat { display: flex; flex-direction: column; gap: 8px; }
+.kx-b { max-width: 88%; padding: 9px 12px; border-radius: 12px; background: #F1F4F1; align-self: flex-start; }
+.kx-b.me { align-self: flex-end; background: #E3F4EA; }
+.kx-b-h { display: block; font-size: 10px; color: var(--mut); margin-bottom: 3px; }
+.kx-b p { font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kx-kosong { font-size: 12px; line-height: 1.6; color: var(--mut); }
+.kx-lamp { display: flex; flex-direction: column; gap: 8px; }
+.kx-lamp-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--surf); border: 1px solid var(--line);
+}
+.kx-lamp-row .grow { min-width: 0; }
+.kx-lamp-row b { display: block; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.kx-lamp-row small { display: block; font-size: 10.5px; color: var(--mut); margin-top: 2px; }
 
 .steps { display: flex; gap: 6px; margin-top: 16px; padding: 0 16px; }
 .step { flex: 1; text-align: center; }
@@ -1188,6 +1290,10 @@ body.cover-open { overflow: hidden; }
 .sheet h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 800; letter-spacing: -.01em; flex: none; }
 .sheet-body { overflow-y: auto; margin-top: 12px; padding-bottom: 2px; }
 .sheet-text { font-size: 12.5px; line-height: 1.6; color: var(--mut); }
+.agd .chip { margin-bottom: 10px; }
+.agd-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 800; line-height: 1.35; }
+.agd-row { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; color: var(--mut); margin-top: 9px; }
+.agd-row .ic { width: 16px; height: 16px; color: var(--g2); flex: none; margin-top: 1px; }
 .sheet-actions { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-actions .btn { flex: 1; }
 .sheet-h { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 800; margin: 16px 0 9px; }
@@ -1270,7 +1376,8 @@ body.sheet-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- responsif */
 @media (max-width: 360px) {
-  .card-tools .btn { padding: 0 7px; font-size: 11.5px; gap: 5px; }
+  .card-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card-tools .btn { padding: 0 10px; font-size: 12px; }
   .card-tools .btn .ic { width: 15px; height: 15px; }
   .grid4 { gap: 8px; }
   .tile { padding: 10px 3px 9px; border-radius: 14px; }

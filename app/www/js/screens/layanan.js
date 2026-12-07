@@ -126,51 +126,6 @@
     });
   }
 
-  /* -------------------------------------------------------------- konsultasi */
-  function konsultasi() {
-    var html = '<div class="scroll" id="scroll">' +
-      '<div class="guest">' +
-        '<div class="box">' + U.ic('chat') + '</div>' +
-        '<h3>Konsultasi agama</h3>' +
-        '<p>Tanyakan persoalan ibadah, keluarga, waris, muamalah, atau amaliyah NU. Pertanyaan Anda dibaca oleh ustadz yang berkompeten.</p>' +
-      '</div>' +
-      UI.sec('Topik yang tersedia') +
-      '<div class="grid3">' +
-        ['Ibadah', 'Akidah', 'Akhlak', 'Muamalah', 'Keluarga', 'Waris', 'Amaliyah NU', 'Lainnya', 'Cek tiket'].map(function (t, i) {
-          return '<button type="button" class="tile tone-lay" data-act="topik" data-topik="' + U.attr(t) + '">' +
-            '<span class="box">' + U.ic(i === 8 ? 'ticket' : 'qa') + '</span><span>' + U.esc(t) + '</span></button>';
-        }).join('') +
-      '</div>' +
-      UI.note('<b>Sistem tiket konsultasi sedang disiapkan untuk aplikasi.</b> Sementara ini pertanyaan diteruskan ke sekretariat melalui WhatsApp. ' +
-        'Jangan kirim data pribadi yang sensitif di kolom pertanyaan.') +
-      '<div class="pad" style="margin-top:14px"><button type="button" class="btn block" data-act="wa">' + U.ic('chat') + 'Tanya lewat WhatsApp</button></div>' +
-      '<div style="height:20px"></div></div>';
-    return R.bar({ back: true, title: 'Konsultasi Agama', eyebrow: 'Tanya jawab keagamaan' }) + html;
-  }
-
-  function konsultasiMount(el) {
-    el.addEventListener('click', function (e) {
-      var topik = e.target.closest('[data-act="topik"]');
-      if (topik) {
-        var t = topik.getAttribute('data-topik');
-        if (t === 'Cek tiket') {
-          U.sheet('Cek status tiket', '<p class="sheet-text">Sistem tiket konsultasi belum tersedia di aplikasi. Simpan nomor tiket dan kode akses Anda, lalu hubungi sekretariat untuk menanyakan status.</p>' +
-            '<div class="sheet-actions"><button class="btn out" data-sheet-close>Tutup</button>' +
-            '<button class="btn" data-act="wa-tiket">Hubungi sekretariat</button></div>');
-          return;
-        }
-        U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin berkonsultasi tentang topik ' + t + '.\n\nPertanyaan saya:'));
-        return;
-      }
-      if (e.target.closest('[data-act="wa"]')) {
-        U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin berkonsultasi tentang persoalan agama.\n\nPertanyaan saya:'));
-      }
-      if (e.target.closest('[data-act="wa-tiket"]')) {
-        U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin menanyakan status tiket konsultasi saya di MWCNU Pondok Aren.'));
-      }
-    });
-  }
-
   /* ------------------------------------------------------------------- zakat */
   var Z = { tab: 'penghasilan' };
 
@@ -509,7 +464,13 @@
 
   R.route('/layanan', { tab: 'layanan', title: 'Layanan', render: render, mount: mount });
   R.route('/ambulans', { title: 'Ambulans', tabs: false, render: ambulans, mount: ambulansMount });
-  R.route('/konsultasi', { title: 'Konsultasi Agama', tabs: false, render: konsultasi, mount: konsultasiMount });
+  R.route('/konsultasi', {
+    title: 'Konsultasi Agama',
+    tabs: false,
+    render: KonsultasiScreen.render,
+    mount: KonsultasiScreen.mount,
+    unmount: KonsultasiScreen.unmount
+  });
   R.route('/zakat', { title: 'Zakat & Infaq', tabs: false, render: zakatScreen, mount: zakatMount });
   R.route('/majelis', { title: 'Majelis Taklim', tabs: false, render: majelisScreen, mount: majelisMount });
   R.route('/undang', { title: 'Undang Ustadz', tabs: false, render: undangScreen, mount: undangMount });

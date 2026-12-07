@@ -16,6 +16,17 @@
     { id: 'kelola', label: 'Kelola', icon: 'bento', path: '/kelola', pengurus: true }
   ];
 
+  /* Anchor lama situs (#zis, #struktur, #daftar) bisa muncul di tautan artikel
+     atau konten CMS. Arahkan ke rute aplikasi yang setara agar tidak 404. */
+  var ALIASES = {
+    '/zis': '/zakat',
+    '/struktur': '/pengurus',
+    '/struktur-organisasi': '/pengurus',
+    '/daftar': '/kta',
+    '/sejarah': '/halaman/sejarah',
+    '/visi': '/halaman/visi'
+  };
+
   function parse(hash) {
     var h = String(hash || '').replace(/^#/, '');
     if (!h) return '/beranda';
@@ -80,6 +91,7 @@
 
   function render() {
     var path = parse(global.location.hash);
+    if (ALIASES[path]) path = ALIASES[path];
     var m = match(path);
     if (!m) {
       m = {

@@ -4,54 +4,56 @@
 
   var side = 'front';
 
-  function initials(name) { return U.initials(name); }
+  /* Kartu digambar di kanvas 1011×638 dengan fungsi yang sama seperti situs
+     (js/app.js: front/back/ensure). Dengan begitu tampilan, tanda tangan,
+     stempel, dan QR identik dengan kartu resmi di web. */
+  var stage = { pair: null, key: '', busy: false };
 
-  function pejabat() {
-    var k = ST.setting('kartu') || {};
-    return Array.isArray(k.pejabat) ? k.pejabat : [];
-  }
-
-  function cardFront(p, pending) {
-    var place = [p.wadah, p.tingkat === 'PRNU' && p.ranting ? 'PRNU ' + p.ranting : ''].filter(Boolean).join(' · ');
-    return '<div class="kta-card' + (pending ? ' pending' : '') + '">' +
-      (pending ? '<div class="watermark">BELUM TERVERIFIKASI</div>' : '') +
-      '<div class="kta-head"><img src="assets/logo.png" alt="">' +
-        '<span class="kta-org">MWCNU<br>PONDOK AREN</span>' +
-        '<span class="kta-tag">KARTU ANGGOTA</span></div>' +
-      '<div class="kta-main">' +
-        '<div class="kta-photo">' + U.esc(initials(p.nama)) + '</div>' +
-        '<div class="kta-id">' +
-          '<small>Nama</small><b>' + U.esc(p.nama || 'Anggota') + '</b>' +
-          '<small style="margin-top:5px">Nomor Induk</small>' +
-          '<b class="nia mono">' + (pending ? 'BELUM DITERBITKAN' : U.esc(p.nia || '')) + '</b>' +
-          '<span class="place">' + U.esc(place || 'Jama’ah MWCNU Pondok Aren') + '</span>' +
-        '</div>' +
-        (pending ? '<div class="kta-qr locked">' + U.ic('lock') + '</div>'
-          : '<div class="kta-qr" data-act="qr" role="button" tabindex="0" aria-label="Perbesar QR verifikasi">' +
-            '<canvas id="kta-qr" width="240" height="240" aria-label="QR verifikasi kartu"></canvas></div>') +
-      '</div>' +
-      '<div class="kta-foot"><span>Masa khidmat 2025–2030</span><span>mwcnupondokaren.or.id</span></div>' +
+  function cardStage() {
+    return '<div class="kta-canvas-wrap" id="kta-stage">' +
+      '<canvas id="kta-canvas" class="kta-canvas" width="1011" height="638" role="img" aria-label="Kartu anggota MWCNU Pondok Aren"></canvas>' +
+      '<div class="kta-loading" id="kta-loading"><span class="spin"></span></div>' +
     '</div>';
   }
 
-  function cardBack(p) {
-    var pj = pejabat();
-    var p1 = pj[0] || { j: 'Rois Syuriyah', n: '—' };
-    var p2 = pj[1] || { j: 'Ketua Tanfidziyah', n: '—' };
-    return '<div class="kta-card back">' +
-      '<div class="kta-head"><img src="assets/logo.png" alt="">' +
-        '<span class="kta-org">MWCNU<br>PONDOK AREN</span>' +
-        '<span class="kta-tag">KETENTUAN</span></div>' +
-      '<div class="kta-back">' +
-        '<p>Kartu ini adalah bukti keanggotaan Nahdlatul Ulama di lingkungan MWCNU Pondok Aren. ' +
-        'Tunjukkan kartu atau QR verifikasi saat mengikuti kegiatan resmi jam’iyyah.</p>' +
-        '<p style="margin-top:6px">Keabsahan kartu dapat diperiksa di halaman verifikasi publik tanpa perlu masuk.</p>' +
-        '<div class="kta-sign">' +
-          '<div class="sig">' + U.esc(p1.j) + '<br><b>' + U.esc(p1.n) + '</b></div>' +
-          '<div class="sig">' + U.esc(p2.j) + '<br><b>' + U.esc(p2.n) + '</b></div>' +
-          '<div class="stamp">STEMPEL<br>RESMI<br>MWCNU</div>' +
-        '</div>' +
-      '</div></div>';
+  function profileKey(p) {
+    return [p.nia, p.nama, p.tempat_lahir, p.tanggal_lahir, p.alamat, p.ranting,
+      p.tingkat, p.pekerjaan, p.wadah, p.status, p.issued_at].join('|');
+  }
+
+  function cardSettings() {
+    return { kartu: ST.setting('kartu') || {}, kontak: ST.setting('kontak') || {} };
+  }
+
+  function drawStage(el, which) {
+    var cv = el.querySelector('#kta-canvas');
+    if (!cv || !ST.profile) return Promise.resolve();
+    var p = ST.profile;
+    var key = profileKey(p);
+    var ready = stage.pair && stage.key === key
+      ? Promise.resolve(stage.pair)
+      : Card.pair(p, cardSettings()).then(function (pair) {
+        stage.pair = pair;
+        stage.key = key;
+        return pair;
+      });
+    return ready.then(function (pair) {
+      var img = which === 'back' ? pair.back : pair.front;
+      if (cv.width !== img.width || cv.height !== img.height) {
+        cv.width = img.width;
+        cv.height = img.height;
+      }
+      var c = cv.getContext('2d');
+      c.clearRect(0, 0, cv.width, cv.height);
+      c.drawImage(img, 0, 0);
+      var load = el.querySelector('#kta-loading');
+      if (load) load.hidden = true;
+    }).catch(function () {
+      var load = el.querySelector('#kta-loading');
+      if (load) {
+        load.innerHTML = '<span>Kartu belum dapat digambar. Periksa koneksi lalu muat ulang.</span>';
+      }
+    });
   }
 
   function drawQRTo(cv, nia) {
@@ -70,10 +72,6 @@
         for (var s = 0; s < n; s++) if (q.isDark(r, s)) c.fillRect(ox + s * k, oy + r * k, k, k);
       }
     } catch (e) {}
-  }
-
-  function drawQR(nia) {
-    drawQRTo(document.getElementById('kta-qr'), nia);
   }
 
   function drawBigQR(nia) {
@@ -135,7 +133,7 @@
 
     var html = '<div class="scroll" id="scroll">' +
       '<div class="kta-wrap">' +
-        '<div id="kta-card-slot">' + cardFront(p, true) + '</div>' +
+        cardStage() +
         '<div class="side-toggle">' +
           '<button type="button" data-side="front" aria-pressed="true">Depan</button>' +
           '<button type="button" data-side="back" aria-pressed="false">Belakang</button>' +
@@ -167,13 +165,14 @@
   function verifiedView(p) {
     var html = '<div class="scroll" id="scroll">' +
       '<div class="kta-wrap">' +
-        '<div id="kta-card-slot">' + cardFront(p, false) + '</div>' +
+        cardStage() +
         '<div class="side-toggle">' +
           '<button type="button" data-side="front" aria-pressed="true">Depan</button>' +
           '<button type="button" data-side="back" aria-pressed="false">Belakang</button>' +
         '</div>' +
         '<div class="card-tools">' +
           '<button type="button" class="btn out" data-act="pdf">' + U.ic('filedown') + 'PDF</button>' +
+          '<button type="button" class="btn out" data-act="a4">' + U.ic('clipboard') + 'A4</button>' +
           '<button type="button" class="btn out" data-act="png">' + U.ic('gallery') + 'Gambar</button>' +
           '<button type="button" class="btn out" data-act="share">' + U.ic('share') + 'Bagikan</button>' +
         '</div>' +
@@ -210,13 +209,7 @@
     el.querySelectorAll('[data-side]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-side') === side));
     });
-    var slot = el.querySelector('#kta-card-slot');
-    var p = ST.profile || {};
-    var pending = ST.ktaState() !== 'verified';
-    if (slot) {
-      slot.innerHTML = side === 'front' ? cardFront(p, pending) : cardBack(p);
-      if (side === 'front' && !pending) drawQR(p.nia);
-    }
+    drawStage(el, side);
   }
 
   function busy(btn, label) {
@@ -243,7 +236,8 @@
   function mount(el) {
     var p = ST.profile;
     var state = ST.ktaState();
-    if (state === 'verified' && p) drawQR(p.nia);
+    side = 'front';
+    if (state !== 'guest' && p) drawStage(el, side);
 
     el.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -289,15 +283,16 @@
       var act = e.target.closest('[data-act]');
       if (!act) return;
       var a = act.getAttribute('data-act');
-      if (a !== 'pdf' && a !== 'png' && a !== 'share') return;
+      if (a !== 'pdf' && a !== 'a4' && a !== 'png' && a !== 'share') return;
       if (state !== 'verified') return;
-      var undo = busy(act, a === 'pdf' ? 'Menyiapkan…' : a === 'png' ? 'Menyimpan…' : 'Membagikan…');
+      var undo = busy(act, a === 'pdf' || a === 'a4' ? 'Menyiapkan…' : a === 'png' ? 'Menyimpan…' : 'Membagikan…');
       try {
         var settings = { kartu: ST.setting('kartu') || {}, kontak: ST.setting('kontak') || {} };
         if (a === 'pdf') await Card.pdf(p, settings);
+        else if (a === 'a4') await Card.a4(p, settings);
         else if (a === 'png') await Card.png(p, settings);
         else await Card.share(p, settings);
-        if (a !== 'share') U.toast(a === 'pdf' ? 'PDF kartu disiapkan.' : 'Gambar kartu disimpan.');
+        if (a !== 'share') U.toast(a === 'pdf' ? 'PDF kartu disiapkan.' : a === 'a4' ? 'PDF A4 siap potong disiapkan.' : 'Gambar kartu disimpan.');
       } catch (err) {
         U.toast('Gagal menyiapkan kartu. Coba lagi.');
       } finally { undo(); }

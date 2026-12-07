@@ -4,6 +4,23 @@
 
   var view = { seg: 'kabar', chip: 'Semua', q: '' };
 
+  /* Tautan internal dari konten CMS memakai anchor situs (#berita, #zis, …).
+     Terjemahkan ke rute aplikasi supaya tombol program/kartu tidak selalu
+     kembali ke beranda. */
+  function programRoute(u) {
+    var t = String(u || '').replace(/^#\/?/, '').replace(/\/+$/, '').toLowerCase();
+    var map = {
+      beranda: '/beranda', berita: '/berita', agenda: '/agenda', galeri: '/galeri',
+      video: '/video', pengurus: '/pengurus', struktur: '/pengurus', banom: '/banom',
+      ranting: '/ranting', program: '/program', sambutan: '/sambutan',
+      ambulans: '/ambulans', zis: '/zakat', zakat: '/zakat', majelis: '/majelis',
+      konsultasi: '/konsultasi', kontak: '/kontak', daftar: '/kta', kta: '/kta',
+      profil: '/profil', tanya: '/tanya', kas: '/kas', undang: '/undang',
+      sejarah: '/halaman/sejarah', visi: '/halaman/visi', informasi: '/informasi'
+    };
+    return map[t] || '/beranda';
+  }
+
   function slugify(s) {
     return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   }
@@ -542,8 +559,8 @@
         if (!b) return;
         var u = b.getAttribute('data-url');
         if (!u) return;
-        if (u.charAt(0) === '#') R.go('/beranda');
-        else U.openExternal(u);
+        if (u.charAt(0) === '#') { R.go(programRoute(u)); return; }
+        U.openExternal(u);
       });
     }
     R.route('/program', { title: 'Program Khidmat', tabs: false, render: render, mount: mount });

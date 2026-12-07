@@ -74,9 +74,51 @@
   }
 
   /* ------------------------------------------------------------- interaksi */
+  function pad2(n) { return ('0' + n).slice(-2); }
+
+  function gcalDate(d) {
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + 'T090000/';
+  }
+
+  /* Detail agenda: situs menampilkan lokasi dan tombol kalender langsung di
+     kartu. Di layar sempit, detail dibuka dalam sheet agar tidak berdesakan. */
+  function openAgenda(json) {
+    var a = {};
+    try { a = JSON.parse(json) || {}; } catch (e) {}
+    var judul = String(a.judul || 'Agenda');
+    var tanggal = String(a.tanggal || '');
+    var mulai = U.dateOf(tanggal);
+    var sah = !isNaN(mulai.getTime());
+    var selesai = new Date(mulai.getTime() + 86400000);
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var past = sah && mulai < t0;
+    var lokasi = String(a.lokasi || '');
+    var map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lokasi + ', Pondok Aren, Tangerang Selatan');
+    var cal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(judul) +
+      (sah ? '&dates=' + gcalDate(mulai) + gcalDate(selesai) : '') +
+      (lokasi ? '&location=' + encodeURIComponent(lokasi) : '');
+    var html = '<div class="agd">' +
+      (a.kategori ? '<span class="chip">' + U.esc(a.kategori) + '</span>' : '') +
+      '<h3 class="agd-title">' + U.esc(judul) + '</h3>' +
+      (tanggal ? '<p class="agd-row">' + U.ic('calendar') + '<span>' + U.esc(U.fmtDate(tanggal)) +
+        (a.waktu ? ' · ' + U.esc(a.waktu) : '') + (past ? ' · sudah berlangsung' : '') + '</span></p>' : '') +
+      (lokasi ? '<p class="agd-row">' + U.ic('pin') + '<span>' + U.esc(lokasi) + '</span></p>' : '') +
+      (a.ringkasan ? '<p class="sheet-text" style="margin-top:10px">' + U.esc(a.ringkasan) + '</p>' : '') +
+      '</div>' +
+      '<div class="sheet-actions">' +
+        (lokasi ? '<button type="button" class="btn out" data-ext="' + U.attr(map) + '">' + U.ic('pin') + 'Lihat peta</button>' : '') +
+        (!past ? '<button type="button" class="btn" data-ext="' + U.attr(cal) + '">' + U.ic('calendar') + 'Tambah ke kalender</button>' : '') +
+      '</div>' +
+      '<button type="button" class="btn out block" data-sheet-close style="margin-top:8px">Tutup</button>';
+    U.sheet('Agenda', html);
+  }
+
   document.addEventListener('click', function (e) {
     var close = e.target.closest('[data-sheet-close]');
     if (close) { U.closeSheet(); return; }
+
+    var ag = e.target.closest('[data-agenda]');
+    if (ag) { e.preventDefault(); openAgenda(ag.getAttribute('data-agenda')); return; }
 
     var back = e.target.closest('[data-back]');
     if (back) { e.preventDefault(); R.back(); return; }
@@ -91,7 +133,13 @@
     }
 
     var ext = e.target.closest('[data-ext]');
-    if (ext) { e.preventDefault(); U.openExternal(ext.getAttribute('data-ext')); return; }
+    if (ext) {
+      e.preventDefault();
+      var openSheet = document.getElementById('sheet');
+      if (openSheet && !openSheet.hidden) U.closeSheet();
+      U.openExternal(ext.getAttribute('data-ext'));
+      return;
+    }
 
     var a = e.target.closest('a[href]');
     if (a) {
