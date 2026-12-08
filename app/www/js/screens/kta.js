@@ -326,10 +326,14 @@
 
   function verifikasi(params) {
     var nia = params && params.nia ? decodeURIComponent(params.nia) : '';
+    var canScan = ST.canScan();
+    var intro = canScan
+      ? 'Pindai QR pada kartu atau masukkan nomor induk. Pemindai QR hanya tersedia untuk Super Admin, Pengurus, dan Editor.'
+      : 'Masukkan nomor induk untuk memeriksa keabsahan kartu. Halaman ini terbuka untuk umum.';
     var html = '<div class="scroll" id="scroll">' +
       '<div class="verify-hero"><span class="box">' + U.ic('qr') + '</span>' +
-        '<h2>Periksa kartu anggota</h2><p>Pindai QR pada kartu atau masukkan nomor induk. Halaman ini terbuka untuk umum.</p></div>' +
-      '<div class="pad" style="padding-bottom:14px"><button type="button" class="btn block" data-act="scan">' + U.ic('qr') + 'Pindai QR pada kartu</button></div>' +
+        '<h2>Periksa kartu anggota</h2><p>' + intro + '</p></div>' +
+      (canScan ? '<div class="pad" style="padding-bottom:14px"><button type="button" class="btn block" data-act="scan">' + U.ic('qr') + 'Pindai QR pada kartu</button></div>' : '') +
       '<form class="form pad-x" id="v-form" novalidate>' +
         '<label class="fld"><span>Nomor Induk Anggota</span>' +
           '<input id="v-nia" name="nia" placeholder="MWC-04-26-000128-9" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + U.attr(nia) + '"></label>' +
@@ -338,14 +342,14 @@
       '</form>' +
       '<div id="v-result"></div>' +
       '<div style="height:20px"></div></div>' +
-      '<div class="scan-view" id="scan-view" hidden>' +
+      (canScan ? '<div class="scan-view" id="scan-view" hidden>' +
         '<div class="scan-panel">' +
           '<div class="scan-stage"><video id="scan-video" playsinline muted autoplay></video>' +
             '<span class="scan-box" aria-hidden="true"></span></div>' +
           '<p class="scan-hint" id="scan-hint">Arahkan kamera ke QR pada kartu anggota.</p>' +
           '<button type="button" class="btn block" data-act="scan-close">Tutup pemindai</button>' +
         '</div>' +
-      '</div>';
+      '</div>' : '');
     return R.bar({ back: true, title: 'Verifikasi Kartu', eyebrow: 'Layanan publik' }) + html;
   }
 
@@ -414,6 +418,10 @@
 
     /* ---------------------------------------------------- pemindai kamera */
     function startScan() {
+      if (!ST.canScan()) {
+        U.toast('Pemindai QR hanya untuk Super Admin, Pengurus, dan Editor.');
+        return;
+      }
       var view = el.querySelector('#scan-view');
       var video = el.querySelector('#scan-video');
       var hint = el.querySelector('#scan-hint');

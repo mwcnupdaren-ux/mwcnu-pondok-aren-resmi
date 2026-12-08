@@ -68,6 +68,14 @@
       return r === 'super_admin' || r === 'pengurus';
     },
 
+    /* Pemindai QR kartu hanya untuk staf berwenang, sama dengan halaman
+       Anggota & Verifikasi di CMS: Super Admin (termasuk admin legacy),
+       Pengurus, dan Editor. Warga tetap dapat memeriksa nomor secara manual. */
+    canScan: function () {
+      var r = ST.staff && ST.staff.role;
+      return r === 'super_admin' || r === 'admin' || r === 'pengurus' || r === 'editor';
+    },
+
     ktaState: function () {
       if (!ST.isLoggedIn()) return 'guest';
       var p = ST.profile;
