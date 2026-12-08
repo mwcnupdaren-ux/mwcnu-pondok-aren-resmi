@@ -275,6 +275,8 @@ function articleFormHTML(F, data) {
   return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div>' +
     '<section class="article-media" aria-labelledby="article-media-title"><div class="article-media-head"><h3 id="article-media-title">Dokumentasi kegiatan organisasi</h3><p>Tambahkan foto kegiatan dan tautkan video sumber dari YouTube bila tersedia.</p></div><div class="article-media-grid">' +
     formHTML(F.filter(function (f) { return media.indexOf(f.k) >= 0; }), data) + '</div></section>' +
+    '<section class="article-tags" aria-labelledby="article-tags-title"><div class="article-media-head"><h3 id="article-tags-title">Tag artikel</h3><p>Gunakan beberapa kata kunci yang benar-benar berkaitan dengan isi artikel.</p></div>' +
+    formHTML(F.filter(function (f) { return f.k === 'tag'; }), data) + '</section>' +
     '<p class="article-auto-note">Slug dibuat otomatis dari judul. Judul dan ringkasan dipakai sebagai metadata pencarian; pengaturan tambahan pada artikel lama tetap tersimpan.</p>';
 }
 /* Baris taksonomi dari Pengaturan > Kategori & Subkategori.
@@ -342,16 +344,37 @@ function articleInlineHTML(s) {
      '<' menjadi &lt; dan penanda tidak akan pernah cocok. Hanya angka 12–72
      dan arah yang dikenal yang diterima; sisanya diperlakukan sebagai teks. */
   var marks = [];
-  function mark(open, body) { var i = marks.length; marks.push(open); return '\u0001' + i + '\u0001' + body + '\u0002'; }
-  raw = raw.replace(/<(size=(\d{2})|align=(left|center|right))>(.*?)<\/(?:size|align)>/g, function (all, attr, px, al, body) {
-    if (px) { var n = +px; return n >= 12 && n <= 72 ? mark('<span data-fs="' + n + '">', body) : body; }
-    return mark('<span data-al="' + al + '">', body);
+  var token = /<(size=(\d{2})|align=(left|center|right))>|<\/(size|align)>/g, pairs = [], badCloses = [], stack = [], match;
+  while ((match = token.exec(raw))) {
+    var opening = match[1] != null, type = opening ? (match[1].indexOf('size=') === 0 ? 'size' : 'align') : match[4];
+    var valid = opening && (type === 'size' ? (+match[2] >= 12 && +match[2] <= 72) : true);
+    if (opening && valid) stack.push({ type: type, start: match.index, end: token.lastIndex, value: type === 'size' ? +match[2] : match[3] });
+    else if (!opening) {
+      if (stack.length && stack[stack.length - 1].type === type) pairs.push({ open: stack.pop(), start: match.index, end: token.lastIndex });
+      else badCloses.push({ start: match.index, end: token.lastIndex });
+    }
+  }
+  var repl = [];
+  pairs.forEach(function (pair) {
+    var op = pair.open, value = op.value;
+    marks.push(op.type === 'size' ? '<span data-fs="' + value + '">' : '<span data-al="' + value + '">');
+    repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+    repl.push({ start: pair.start, end: pair.end, text: '\u0002' });
   });
+  stack.forEach(function (op) {
+    marks.push(op.type === 'size' ? '<span data-fs="' + op.value + '">' : '<span data-al="' + op.value + '">');
+    repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+  });
+  badCloses.forEach(function (close) { repl.push({ start: close.start, end: close.end, text: '' }); });
+  if (stack.length) repl.push({ start: raw.length, end: raw.length, text: new Array(stack.length + 1).join('\u0002') });
+  repl.sort(function (a, b) { return b.start - a.start; }).forEach(function (r) { raw = raw.slice(0, r.start) + r.text + raw.slice(r.end); });
   return esc(raw)
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, '<span class="arabic-text" lang="ar" dir="rtl">$&</span>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, label, url) { return '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>'; })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>')
     .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
     .replace(/\u0002/g, '</span>');
 }
@@ -512,8 +535,8 @@ function articleMarkdownHTML(s) {
     if (tbl) return tbl;
     if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
     if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
-    if (lines.every(function (line) { return /^\s*&gt;\s?/.test(esc(line)); })) return '<blockquote><p>' + lines.map(function (line) { return articleInlineHTML(line.replace(/^\s*>\s?/, '')); }).join('<br>') + '</p></blockquote>';
-    return '<p>' + lines.map(articleInlineHTML).join('<br>') + '</p>';
+    if (lines.every(function (line) { return /^\s*&gt;\s?/.test(esc(line)); })) return '<blockquote><p>' + articleInlineHTML(lines.map(function (line) { return line.replace(/^\s*>\s?/, ''); }).join('\n')) + '</p></blockquote>';
+    return '<p>' + articleInlineHTML(lines.join('\n')) + '</p>';
   }).join('');
   /* Tabel di akhir artikel: sediakan paragraf kosong agar kursor bisa
      diletakkan setelah tabel saat artikel dibuka kembali. Paragraf kosong

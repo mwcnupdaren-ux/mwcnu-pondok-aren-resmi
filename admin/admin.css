@@ -141,6 +141,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-core .fld[data-k="lead"],.article-core .fld[data-k="caption"],.article-core .fld[data-k="info"]{grid-column:1/-1}
 .article-core .fld[data-k="isi"]{margin-top:2px}
 .article-media{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:10px;background:#fbfcfb}
+.article-tags{margin-top:16px;padding:18px;border:1px solid var(--line);border-radius:10px;background:#fbfcfb}
+.article-tags .fld{max-width:640px}
 .article-media-head{margin-bottom:16px}
 .article-media-head h3{margin:0 0 5px;color:var(--g1);font:700 .94rem var(--fz)}
 .article-media-head p,.article-auto-note{margin:0;color:var(--mut);font-size:.8rem;line-height:1.55}
@@ -152,11 +154,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .article-toolbar button{min-height:34px;padding:6px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#43544a;cursor:pointer;font:600 .77rem var(--fs)}
 .article-toolbar button:hover,.article-toolbar button:focus-visible{background:#eaf4ed;border-color:#cbd9cf;color:var(--g2)}
 .article-toolbar span{width:1px;height:22px;margin:0 4px;background:var(--line)}
-.article-editor{min-height:400px;padding:20px 22px;outline:0;font:400 1rem/1.75 var(--fs);color:var(--ink);overflow-wrap:anywhere}
+.article-editor{min-height:400px;padding:20px 22px;outline:0;font:400 1rem/1.75 var(--fs);font-family:var(--fs),'Noto Naskh Arabic','Amiri',sans-serif;color:var(--ink);overflow-wrap:anywhere}
 .article-editor:focus{box-shadow:inset 0 0 0 2px rgba(28,154,97,.1)}
 .article-editor:empty::before{content:attr(data-placeholder);color:#9aa69f;pointer-events:none}
 .article-editor h2{margin:1.4em 0 .55em;font-size:1.28rem;line-height:1.35}
 .article-editor p{margin:0 0 1em}
+.article-editor .arabic-text{font-family:'Noto Naskh Arabic','Amiri',serif;line-height:1.9}
 .article-editor blockquote{margin:1em 0;padding:10px 16px;border-left:3px solid var(--gold);background:#fbf8f0;color:#526158}
 .article-editor ul,.article-editor ol{padding-left:1.6em;margin:.5em 0 1em}
 .article-editor a{color:var(--g2);text-decoration:underline}
@@ -166,7 +169,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:600px){
   .article-core,.article-media-grid{grid-template-columns:minmax(0,1fr);gap:15px}
   .article-core .fld[data-k="judul"],.article-core .fld[data-k="foto"],.article-core .fld[data-k="ringkasan"],.article-core .fld[data-k="isi"],.article-core .fld[data-k="lead"],.article-core .fld[data-k="caption"],.article-core .fld[data-k="info"],.article-media-grid .fld[data-k="foto_tambahan"],.article-media-grid .fld[data-k="video"]{grid-column:1}
-  .article-media{padding:14px}
+  .article-media,.article-tags{padding:14px}
   .article-editor{min-height:300px;padding:16px;font-size:.95rem}
 }
 

@@ -6022,7 +6022,7 @@ body, .lead, .pg-head .lead, #berita .pg-head .lead,
    Global (Tipografi & Bacaan) + per artikel (font/drop cap).
    = =============================================================== */
 :root:root{
-  --art-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --art-font:'Inter','Noto Naskh Arabic','Amiri',system-ui,-apple-system,'Segoe UI',sans-serif;
   --art-judul:'Plus Jakarta Sans',system-ui,sans-serif;
   --art-size:16px;
   --art-lh:1.75;
@@ -6038,9 +6038,10 @@ body, .lead, .pg-head .lead, #berita .pg-head .lead,
   color:var(--ink)!important;
 }
 #baca .abody.art-serif p{
-  font-family:Georgia,'Times New Roman',serif!important;
+  font-family:Georgia,'Times New Roman','Noto Naskh Arabic','Amiri',serif!important;
 }
-#baca .abody.art-sans p{font-family:'Inter',system-ui,sans-serif!important}
+#baca .abody.art-sans p{font-family:'Inter','Noto Naskh Arabic','Amiri',system-ui,sans-serif!important}
+#baca .abody .arabic-text{font-family:'Noto Naskh Arabic','Amiri',serif!important;line-height:1.9}
 #baca .abody h3{
   font-family:var(--art-judul)!important;font-weight:700!important;
   font-size:1.22rem!important;letter-spacing:-0.02em!important;
