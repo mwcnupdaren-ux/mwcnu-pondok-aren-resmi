@@ -8918,6 +8918,10 @@ footer.cie-footer {
 #baca .ashare>b{width:100%;margin-bottom:2px;font-size:.82rem}
 #baca .share-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surf);color:var(--ink);font:600 .8rem var(--fz);text-decoration:none;cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
 #baca .share-btn:hover{transform:translateY(-1px);border-color:var(--acc-line);background:var(--bg-alt)}
+/* Permintaan desain: tombol bagikan hanya ikon (label teks disembunyikan,
+   nama tetap tersedia lewat aria-label pada setiap tombol). */
+#baca .share-btn{gap:0;padding:0;width:44px;min-width:44px;height:44px}
+#baca .share-btn span{display:none}
 #baca .share-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #baca .share-fb svg{fill:currentColor;stroke:none}
 #baca .share-wa{color:#16794b}
@@ -10929,8 +10933,8 @@ header .rv,
 #berita #newsGrid .news-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));align-items:start;gap:14px}
 #berita #newsGrid .news-tile{display:flex;min-width:0;height:100%;flex-direction:column;overflow:hidden;border:1px solid var(--hair);border-radius:15px;background:var(--surf);color:var(--ink);text-decoration:none;transition:border-color .18s,transform .18s,box-shadow .18s}
 #berita #newsGrid .news-tile:hover{transform:translateY(-2px);border-color:var(--acc-line);box-shadow:0 12px 28px -24px rgba(4,41,29,.45)}
-#berita #newsGrid .news-tile-thumb{display:grid;place-items:center;width:100%;aspect-ratio:16/10;overflow:hidden;background:var(--bg-alt,#edf2ee)}
-#berita #newsGrid .news-tile-thumb img{display:block;width:100%;height:100%;object-fit:contain}
+#berita #newsGrid .news-tile-thumb{display:grid;place-items:center;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--bg-alt,#edf2ee)}
+#berita #newsGrid .news-tile-thumb img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 #berita #newsGrid .news-tile-placeholder{width:100%;height:100%;background:linear-gradient(135deg,var(--bg-alt,#edf2ee),var(--line))}
 #berita #newsGrid .news-tile>b{padding:12px 14px 15px;font:700 .98rem/1.42 var(--fh);letter-spacing:-.015em;overflow-wrap:anywhere}
 #berita #newsGrid .news-section-more{display:inline-flex;align-items:center;gap:9px;margin:16px 0 0;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--g2);font:650 .8rem var(--fz);cursor:pointer}
@@ -10956,7 +10960,7 @@ header .rv,
   #berita #newsGrid .news-tile{border-radius:12px}
   #berita #newsGrid .news-tile>b{padding:10px 11px 12px;font-size:.88rem;line-height:1.38}
 }
-@media(max-width:390px){#berita #newsGrid .news-tiles{grid-template-columns:minmax(0,1fr)}#berita #newsGrid .news-tile{display:grid;grid-template-columns:minmax(98px,36%) minmax(0,1fr);align-items:center;height:auto}#berita #newsGrid .news-tile-thumb{height:100%;min-height:100px;aspect-ratio:auto}#berita #newsGrid .news-tile>b{padding:12px}}
+@media(max-width:390px){#berita #newsGrid .news-tiles{grid-template-columns:minmax(0,1fr)}/* Thumbnail 16:9 penuh, bukan kolom 36% yang memotong gambar. */#berita #newsGrid .news-tile{display:flex;flex-direction:column;height:auto}#berita #newsGrid .news-tile-thumb{width:100%;height:auto;min-height:0;aspect-ratio:16/9}#berita #newsGrid .news-tile>b{padding:12px}}
 @media(prefers-reduced-motion:reduce){#berita .news-hook-slide:not([hidden]),#berita #newsGrid .news-tile{animation:none!important;transition:none!important}}
 
 /* Kegiatan pilihan: dua sorotan di atas, tiga kartu ringkas di bawah. */
