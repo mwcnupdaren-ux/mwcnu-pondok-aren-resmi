@@ -17,6 +17,10 @@
       '<path d="M4 5h6a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z" fill="currentColor" stroke="none" opacity=".14"/>' +
       '<path d="M4 4h6a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zM20 4h-6a2 2 0 0 0-2 2v14h6a2 2 0 0 0 2-2z"/>',
 
+    bookmark:
+      '<path d="M6 3.2h12v17.6l-6-4.1-6 4.1z" fill="currentColor" stroke="none" opacity=".16"/>' +
+      '<path d="M6 3.2h12v17.6l-6-4.1-6 4.1V3.2z"/>',
+
     compass:
       '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" opacity=".12"/>' +
       '<circle cx="12" cy="12" r="9"/><path d="m15.4 8.6-2.1 5.2-5.2 2.1 2.1-5.2z"/>',

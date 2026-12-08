@@ -28,20 +28,38 @@
   }
 
   function cariScreen() {
+    function offlineNote() {
+      var off = ST.fromCache || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      return off ? '<div class="pad-x">' + UI.note('Mode luring: pencarian memakai konten yang tersimpan di perangkat.') + '</div>' : '';
+    }
+
     function render() {
       return R.bar({ back: true, title: 'Cari', eyebrow: 'Semua isi aplikasi' }) +
         '<div class="scroll" id="scroll">' +
         '<label class="search">' + U.ic('search') + '<input id="cari-q" type="search" placeholder="Cari berita, pengurus, ranting, layanan" aria-label="Cari" autofocus></label>' +
-        '<div id="cari-list"><div class="pad-x">' + UI.note('Ketik minimal dua huruf untuk mencari di seluruh konten.') + '</div></div>' +
+        '<div id="cari-list">' + offlineNote() + '<div class="pad-x">' + UI.note('Ketik minimal dua huruf untuk mencari di seluruh konten.') + '</div></div>' +
         '<div style="height:20px"></div></div>';
     }
 
     function results(q) {
       q = q.toLowerCase().trim();
-      if (q.length < 2) return '<div class="pad-x">' + UI.note('Ketik minimal dua huruf untuk mencari di seluruh konten.') + '</div>';
+      if (q.length < 2) return offlineNote() + '<div class="pad-x">' + UI.note('Ketik minimal dua huruf untuk mencari di seluruh konten.') + '</div>';
       var groups = [];
 
+      /* Artikel yang tersimpan untuk dibaca luring ditampilkan lebih dulu. */
+      var savedHit = (window.MWC_SAVED ? MWC_SAVED.list() : []).filter(function (r) {
+        var n = r.data || {};
+        return ((n.judul || '') + ' ' + (n.ringkasan || '') + ' ' + (n.isi || '')).toLowerCase().indexOf(q) > -1;
+      }).slice(0, 5);
+      var savedSet = {};
+      savedHit.forEach(function (r) { savedSet[r.slug] = 1; });
+      if (savedHit.length) groups.push(['Tersimpan di perangkat', savedHit.map(function (r) {
+        var n = r.data || {};
+        return { icon: 'bookmark', tone: 'kabar', title: n.judul, sub: 'Tersedia luring · ' + U.fmtShort(n.tanggal), path: '/berita/' + encodeURIComponent(r.slug) };
+      })]);
+
       var news = ST.news().filter(function (n) {
+        if (savedSet[n.slug]) return false;
         return ((n.judul || '') + ' ' + (n.ringkasan || '') + ' ' + (n.isi || '')).toLowerCase().indexOf(q) > -1;
       }).slice(0, 6);
       if (news.length) groups.push(['Berita', news.map(function (n) {

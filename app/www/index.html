@@ -3,10 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
-<meta name="theme-color" content="#0C3B2B">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" id="theme-color" content="#0C3B2B">
+<meta name="color-scheme" id="color-scheme" content="light">
 <meta name="description" content="Aplikasi resmi MWCNU Pondok Aren: kabar, agenda, layanan warga, dan kartu anggota digital.">
 <title>MWCNU Pondok Aren</title>
+<script>
+/* Terapkan tema sebelum lembar gaya dimuat agar tidak ada kedipan. */
+(function () {
+  try {
+    var p = localStorage.getItem('mwc_app_theme') || 'system';
+    var d = p === 'dark' || (p !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+    document.documentElement.style.colorScheme = d ? 'dark' : 'light';
+    var m = document.getElementById('theme-color');
+    if (m) m.setAttribute('content', d ? '#0A1310' : '#0C3B2B');
+    var s = document.getElementById('color-scheme');
+    if (s) s.setAttribute('content', d ? 'dark' : 'light');
+  } catch (e) {}
+})();
+</script>
 <link rel="icon" href="assets/logo.png" type="image/png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
@@ -55,6 +70,7 @@
 </noscript>
 
 <script src="js/config.js"></script>
+<script src="js/theme.js"></script>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/jsqr.js"></script>
 <script src="js/icons.js"></script>
@@ -63,6 +79,7 @@
 <script src="js/ui.js"></script>
 <script src="js/api.js"></script>
 <script src="js/store.js"></script>
+<script src="js/saved.js"></script>
 <script src="js/card.js"></script>
 <script src="js/router.js"></script>
 <script src="js/screens/beranda.js"></script>

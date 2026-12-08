@@ -19,16 +19,25 @@
   }
 
   /* Sampul memakai latar hijau tua, jadi ikon status bar harus terang. */
+  function temaGelap() {
+    return !!(global.MWC_THEME && global.MWC_THEME.dark());
+  }
+
   function setChrome(onCover) {
     var P = plugins();
+    var dark = temaGelap();
     try {
       if (P.StatusBar) {
         P.StatusBar.setOverlaysWebView({ overlay: false });
-        P.StatusBar.setBackgroundColor({ color: onCover ? '#0C3B2B' : '#F4F8F5' });
-        P.StatusBar.setStyle({ style: onCover ? 'LIGHT' : 'DARK' });
+        P.StatusBar.setBackgroundColor({ color: onCover ? '#0C3B2B' : (dark ? '#0A1310' : '#F4F8F5') });
+        P.StatusBar.setStyle({ style: onCover || dark ? 'LIGHT' : 'DARK' });
       }
     } catch (e) {}
   }
+
+  document.addEventListener('mwc:theme', function () {
+    setChrome(coverVisible());
+  });
 
   function closeCover() {
     if (!coverVisible()) return;
@@ -265,6 +274,60 @@
 
   global.MWC_KONSUL_NOTIF = { check: cekTiketKonsul };
 
+  /* ---------------------------------------------------- pengumuman terbaru
+     Situs menandai pengumuman sebagai berita berkategori "Pengumuman".
+     Aplikasi membandingkan daftar terakhir yang dilihat, lalu memberi tahu
+     lewat notifikasi lokal saat ada pengumuman baru. */
+  var PENGUMUMAN_SEEN = 'mwc_app_pengumuman_seen';
+
+  function idPengumuman(n) {
+    return String(n.slug || n.judul || '') + '|' + String(n.tanggal || '');
+  }
+
+  function notifyPengumuman(judul, isi) {
+    var LN = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    if (!LN) return;
+    Promise.resolve().then(function () {
+      return LN.createChannel({
+        id: 'pengumuman', name: 'Pengumuman',
+        description: 'Pengumuman resmi MWCNU Pondok Aren',
+        importance: 4, visibility: 1, vibration: true
+      });
+    }).catch(function () {}).then(function () {
+      return LN.schedule({ notifications: [{
+        id: 7201, title: judul, body: isi, channelId: 'pengumuman',
+        schedule: { at: new Date(Date.now() + 800) }
+      }] });
+    }).catch(function () {});
+  }
+
+  function cekPengumuman(manual) {
+    var arr = ST.news().filter(function (n) {
+      return String(n.kategori || '').toLowerCase() === 'pengumuman';
+    }).slice(0, 8);
+    if (!arr.length) return;
+    if (!manual && Date.now() - pengumumanChecked < 300000) return;
+    pengumumanChecked = Date.now();
+
+    var seen = [];
+    try { seen = JSON.parse(global.localStorage.getItem(PENGUMUMAN_SEEN) || '[]'); } catch (e) { seen = []; }
+    if (!Array.isArray(seen)) seen = [];
+    var ids = arr.map(idPengumuman);
+    try { global.localStorage.setItem(PENGUMUMAN_SEEN, JSON.stringify(ids)); } catch (e) {}
+    if (!seen.length) return;
+
+    var baru = arr.filter(function (n) { return seen.indexOf(idPengumuman(n)) < 0; });
+    if (!baru.length) return;
+    var judul = 'Pengumuman MWCNU';
+    var isi = baru.length > 1
+      ? baru.length + ' pengumuman baru dari MWCNU Pondok Aren.'
+      : String(baru[0].judul || 'Pengumuman baru dari MWCNU Pondok Aren.');
+    U.toast(isi);
+    notifyPengumuman(judul, isi);
+  }
+  var pengumumanChecked = 0;
+  global.MWC_PENGUMUMAN = { check: cekPengumuman };
+
   /* Detail agenda: situs menampilkan lokasi dan tombol kalender langsung di
      kartu. Di layar sempit, detail dibuka dalam sheet agar tidak berdesakan. */
   function openAgenda(json) {
@@ -393,6 +456,7 @@
       R.syncTabs();
       if (force && canRefreshView()) R.rerender();
       netNotice();
+      if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
     });
   }
 
@@ -405,6 +469,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     cekTiketKonsul(false);
+    if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
     if (Date.now() - lastRefresh < 60000) return;
     lastRefresh = Date.now();
     if (!ST.ready) return;
@@ -429,6 +494,7 @@
       R.rerender();
     }
     netNotice();
+    if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
   }).catch(boot);
   setTimeout(boot, 4000);
 })(window);

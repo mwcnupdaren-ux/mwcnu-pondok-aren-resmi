@@ -51,6 +51,41 @@
     }).join('') + '</div>';
   }
 
+  function temaPilihan() {
+    return window.MWC_THEME ? MWC_THEME.get() : 'system';
+  }
+
+  function temaLabel() {
+    return window.MWC_THEME ? MWC_THEME.label(MWC_THEME.get()) : 'Mengikuti sistem';
+  }
+
+  /* Pilihan tampilan: sistem, terang, atau gelap. Perubahan langsung
+     diterapkan tanpa memuat ulang layar. */
+  function temaSheet() {
+    var cur = temaPilihan();
+    var opts = [
+      ['system', 'Mengikuti sistem', 'Menyesuaikan pengaturan perangkat'],
+      ['light', 'Terang', 'Latar terang sepanjang waktu'],
+      ['dark', 'Gelap', 'Latar gelap, nyaman di malam hari']
+    ];
+    U.sheet('Tampilan', '<div class="list flat">' + opts.map(function (o) {
+      return '<button type="button" class="row" data-set-tema="' + o[0] + '">' +
+        '<span class="grow"><b>' + o[1] + '</b><small>' + o[2] + '</small></span>' +
+        (cur === o[0] ? '<span class="chip">Dipilih</span>' : '') + '</button>';
+    }).join('') + '</div>');
+    var body = document.getElementById('sheet-body');
+    if (!body) return;
+    body.onclick = function (e) {
+      var b = e.target.closest('[data-set-tema]');
+      if (!b) return;
+      if (window.MWC_THEME) MWC_THEME.set(b.getAttribute('data-set-tema'));
+      var sub = document.getElementById('tema-sub');
+      if (sub) sub.textContent = temaLabel();
+      U.closeSheet();
+      U.toast('Tampilan: ' + temaLabel() + '.');
+    };
+  }
+
   function render() {
     if (!ST.isLoggedIn()) return guest();
     var p = ST.profile || {};
@@ -105,6 +140,11 @@
       '<div class="list">' +
         UI.row({ icon: 'key', title: 'Keamanan Akun', sub: 'Kata sandi dan email', tone: 'sys', path: '/keamanan' }) +
         UI.row({ icon: 'shieldlock', title: 'Privasi Data', sub: 'Perbaikan atau penghapusan data', tone: 'sys', path: '/privasi' }) +
+        UI.row({ icon: 'bookmark', title: 'Bacaan tersimpan', sub: (window.MWC_SAVED && MWC_SAVED.count()) ? MWC_SAVED.count() + ' artikel untuk dibaca luring' : 'Belum ada artikel tersimpan', tone: 'sys', path: '/tersimpan' }) +
+        '<button type="button" class="row" data-act="tema">' +
+          '<span class="box tone-sys">' + U.ic('sun') + '</span>' +
+          '<span class="grow"><b>Tampilan</b><small id="tema-sub">' + U.esc(temaLabel()) + '</small></span>' +
+          U.ic('chevron', 'chev') + '</button>' +
         '<button type="button" class="row" data-act="cover">' +
           '<span class="box tone-org">' + U.ic('star') + '</span>' +
           '<span class="grow"><b>Sampul Aplikasi</b><small>Tampilkan kembali halaman sampul</small></span>' +
@@ -177,6 +217,7 @@
         if (window.MWC_COVER) window.MWC_COVER.show();
         return;
       }
+      if (e.target.closest('[data-act="tema"]')) { temaSheet(); return; }
       if (!e.target.closest('[data-act="fix"]')) return;
       U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin meminta perbaikan data keanggotaan di MWCNU Pondok Aren.\n\n' +
         'Nama: ' + (p.nama || '-') + '\nEmail: ' + ST.email() + '\nNomor induk: ' + (p.nia || '(belum terbit)') +

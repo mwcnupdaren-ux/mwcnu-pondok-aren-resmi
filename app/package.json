@@ -1,12 +1,14 @@
 {
   "name": "mwcnu-pondok-aren-app",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Aplikasi Android MWCNU Pondok Aren (Capacitor)",
   "scripts": {
     "sync": "cap sync android",
     "open": "cap open android",
-    "build": "cd android && gradlew.bat assembleDebug"
+    "build": "cd android && gradlew.bat assembleDebug",
+    "release:apk": "cd android && gradlew.bat assembleRelease",
+    "release:bundle": "cd android && gradlew.bat bundleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

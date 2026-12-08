@@ -284,7 +284,12 @@
         : U.empty('news', 'Belum ada berita', 'Coba kategori atau kata kunci lain.');
     }
     function render() {
-      return R.bar({ back: true, title: 'Berita', eyebrow: 'Kabar MWCNU Pondok Aren' }) +
+      return R.bar({
+        back: true,
+        title: 'Berita',
+        eyebrow: 'Kabar MWCNU Pondok Aren',
+        actions: '<button type="button" class="iconbtn" data-go="/tersimpan" aria-label="Bacaan tersimpan">' + U.ic('bookmark') + '</button>'
+      }) +
         '<div class="scroll" id="scroll">' +
           '<label class="search">' + U.ic('search') + '<input id="news-q" type="search" placeholder="Cari berita" aria-label="Cari berita"></label>' +
           '<div class="chipbar">' + cats.map(function (c) { return UI.chip(c, cat === c, 'data-cat="' + U.attr(c) + '"'); }).join('') + '</div>' +
@@ -306,6 +311,53 @@
       }, 180));
     }
     R.route('/berita', { title: 'Berita', tabs: false, render: render, mount: mount });
+  }
+
+  /* Bacaan tersimpan: daftar artikel yang disimpan untuk dibaca luring. */
+  function savedScreen() {
+    function render() {
+      var rows = window.MWC_SAVED ? MWC_SAVED.list() : [];
+      var body;
+      if (!rows.length) {
+        body = U.empty('bookmark', 'Belum ada bacaan tersimpan',
+          'Simpan artikel dari halaman berita agar bisa dibaca saat tidak ada koneksi.',
+          '<button type="button" class="btn" data-go="/berita">Jelajahi berita</button>');
+      } else {
+        body = '<div class="list">' + rows.map(function (r) {
+          var n = r.data || {};
+          var meta = U.fmtShort(n.tanggal) + ' · disimpan ' + U.fmtShort(new Date(r.savedAt).toISOString());
+          return '<div class="saved-item">' +
+            UI.news(n, { meta: meta }) +
+            '<button type="button" class="iconbtn sav-del" data-del="' + U.attr(r.slug) + '" aria-label="Hapus bacaan">' + U.ic('x') + '</button>' +
+          '</div>';
+        }).join('') + '</div>' +
+        UI.note('Teks artikel tersimpan di perangkat ini. Foto tetap memerlukan koneksi internet.') +
+        '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-go="/berita">Tambah dari berita</button></div>';
+      }
+      return R.bar({
+        back: true,
+        title: 'Bacaan tersimpan',
+        eyebrow: rows.length + ' artikel',
+        actions: rows.length ? '<button type="button" class="iconbtn" data-act="clear" aria-label="Hapus semua bacaan">' + U.ic('x') + '</button>' : ''
+      }) + '<div class="scroll" id="scroll">' + body + '<div style="height:20px"></div></div>';
+    }
+    function mount(el) {
+      el.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del]');
+        if (del) {
+          if (window.MWC_SAVED) MWC_SAVED.remove(del.getAttribute('data-del'));
+          U.toast('Bacaan dihapus.');
+          R.rerender();
+          return;
+        }
+        if (e.target.closest('[data-act="clear"]') && window.MWC_SAVED) {
+          MWC_SAVED.clear();
+          U.toast('Semua bacaan tersimpan dihapus.');
+          R.rerender();
+        }
+      });
+    }
+    R.route('/tersimpan', { title: 'Bacaan tersimpan', tabs: false, render: render, mount: mount });
   }
 
   function agendaList() {
@@ -477,7 +529,7 @@
   }
 
   function article(params) {
-    var n = ST.findNews(params.slug);
+    var n = ST.findNews(params.slug) || (window.MWC_SAVED ? MWC_SAVED.get(params.slug) : null);
     if (!n) {
       return R.bar({ back: true, title: 'Berita' }) + '<div class="scroll">' +
         U.empty('news', 'Berita tidak ditemukan', 'Tautan mungkin sudah berubah.', '<button class="btn" data-go="/berita">Lihat semua berita</button>') + '</div>';
@@ -544,15 +596,26 @@
     return R.bar({
       back: true,
       title: 'Berita',
-      actions: '<button type="button" class="iconbtn" data-act="share" aria-label="Bagikan">' + U.ic('share') + '</button>'
+      actions: '<button type="button" class="iconbtn' + (window.MWC_SAVED && MWC_SAVED.has(n.slug) ? ' saved' : '') + '" id="art-save" data-act="save" aria-pressed="' + (window.MWC_SAVED && MWC_SAVED.has(n.slug) ? 'true' : 'false') + '" aria-label="Simpan untuk dibaca luring">' + U.ic('bookmark') + '</button>' +
+        '<button type="button" class="iconbtn" data-act="share" aria-label="Bagikan">' + U.ic('share') + '</button>'
     }) + html;
   }
 
   function articleMount(el, params) {
-    var n = ST.findNews(params.slug);
+    var n = ST.findNews(params.slug) || (window.MWC_SAVED ? MWC_SAVED.get(params.slug) : null);
     if (!n) return;
     var url = (window.MWC_APP.siteUrl || '') + '/berita/' + encodeURIComponent(n.slug || '');
     var text = [n.ringkasan || n.lead || '', url].filter(Boolean).join('\n\n');
+
+    var saveBtn = el.querySelector('#art-save');
+    function paintSave() {
+      if (!saveBtn || !window.MWC_SAVED) return;
+      var on = MWC_SAVED.has(n.slug);
+      saveBtn.classList.toggle('saved', on);
+      saveBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      saveBtn.setAttribute('aria-label', on ? 'Hapus dari bacaan tersimpan' : 'Simpan untuk dibaca luring');
+    }
+    paintSave();
 
     function copyLink() {
       var done = function () { U.toast('Tautan artikel disalin.'); };
@@ -564,6 +627,14 @@
     }
 
     el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="save"]')) {
+        if (!window.MWC_SAVED) return;
+        var on = MWC_SAVED.toggle(n);
+        paintSave();
+        U.toast(on === null ? 'Penyimpanan perangkat penuh. Hapus bacaan lain dulu.'
+          : (on ? 'Disimpan untuk dibaca luring.' : 'Dihapus dari bacaan tersimpan.'));
+        return;
+      }
       if (e.target.closest('[data-act="share"]')) {
         U.share({ title: n.judul, text: n.ringkasan || n.lead || '', url: url });
         return;
@@ -763,6 +834,7 @@
   }
 
   newsList();
+  savedScreen();
   R.route('/berita/:slug', { title: 'Berita', tabs: false, render: article, mount: articleMount });
   agendaList();
   galleryScreen();
