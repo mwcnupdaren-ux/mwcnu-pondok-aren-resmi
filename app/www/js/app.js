@@ -18,7 +18,9 @@
     return !!cover && !cover.hidden && !cover.classList.contains('out');
   }
 
-  /* Sampul memakai latar hijau tua, jadi ikon status bar harus terang. */
+  /* Sampul dan tema gelap memakai latar gelap, jadi ikon status bar harus
+     terang (Capacitor: DARK = latar gelap/ikon terang, LIGHT = latar
+     terang/ikon gelap). */
   function temaGelap() {
     return !!(global.MWC_THEME && global.MWC_THEME.dark());
   }
@@ -30,7 +32,7 @@
       if (P.StatusBar) {
         P.StatusBar.setOverlaysWebView({ overlay: false });
         P.StatusBar.setBackgroundColor({ color: onCover ? '#0C3B2B' : (dark ? '#0A1310' : '#F4F8F5') });
-        P.StatusBar.setStyle({ style: onCover || dark ? 'LIGHT' : 'DARK' });
+        P.StatusBar.setStyle({ style: onCover || dark ? 'DARK' : 'LIGHT' });
       }
     } catch (e) {}
   }
