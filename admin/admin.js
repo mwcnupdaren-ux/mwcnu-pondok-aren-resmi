@@ -229,10 +229,10 @@ function fieldHTML(f, v) {
   if (f.t === 'editor') return h + lab + '<div class="article-editor-wrap"><div class="article-toolbar" role="toolbar" aria-label="Pemformatan isi artikel">' +
     '<button type="button" data-editor-block="p" title="Paragraf">Paragraf</button><button type="button" data-editor-block="h2" title="Subjudul">Subjudul</button><button type="button" data-editor-block="h3" title="Sub-subjudul">Sub-sub</button><button type="button" data-editor-block="blockquote" title="Kutipan">Kutipan</button><span></span>' +
     '<button type="button" data-editor-cmd="bold" aria-label="Tebal" title="Tebal (Ctrl+B)"><b>B</b></button><button type="button" data-editor-cmd="italic" aria-label="Miring" title="Miring (Ctrl+I)"><i>I</i></button><button type="button" data-editor-cmd="underline" aria-label="Bergaris bawah" title="Bergaris bawah (Ctrl+U)"><u>U</u></button><button type="button" data-editor-cmd="strikeThrough" aria-label="Coret" title="Coret">S</button><button type="button" data-editor-cmd="insertUnorderedList" aria-label="Daftar berpoin" title="Daftar berpoin">• Daftar</button><button type="button" data-editor-cmd="insertOrderedList" aria-label="Daftar bernomor" title="Daftar bernomor">1. Daftar</button><button type="button" data-editor-table aria-label="Sisipkan tabel" title="Sisipkan tabel laporan">Tabel</button><button type="button" data-editor-cmd="createLink" aria-label="Sisipkan tautan" title="Sisipkan tautan">Tautan</button><button type="button" data-editor-cmd="removeFormat" aria-label="Hapus format" title="Hapus format teks">Hapus format</button><span></span>' +
-    '<label class="article-tool-size" title="Ukuran teks terpilih">Ukuran <select class="in" data-editor-size aria-label="Ukuran teks"><option value="">Normal</option><option value="18">Kecil</option><option value="24">Sedang</option><option value="32">Besar</option><option value="42">Judul kutipan</option></select></label><span></span>' +
+    '<label class="article-tool-size" title="Ukuran teks terpilih">Ukuran <select class="in" data-editor-size aria-label="Ukuran teks"><option value="">Pilih ukuran…</option><option value="14">Kecil (14 px)</option><option value="16">Normal (16 px)</option><option value="18">Sedang (18 px)</option><option value="24">Besar (24 px)</option><option value="32">Judul (32 px)</option><option value="42">Kutipan besar (42 px)</option></select></label><span></span>' +
     '<button type="button" data-editor-cmd="justifyLeft" title="Rata kiri">Kiri</button><button type="button" data-editor-cmd="justifyCenter" title="Rata tengah">Tengah</button><button type="button" data-editor-cmd="justifyRight" title="Rata kanan">Kanan</button></div>' +
     '<div class="article-editor" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Isi artikel" data-placeholder="Mulai menulis artikel di sini…"></div><textarea class="in article-source" hidden>' + esc(v) + '</textarea></div>' +
-    '<small class="h">Gunakan subjudul untuk membagi bahasan, paragraf pendek, dan daftar bila diperlukan. Pilih teks lalu atur ukuran untuk menonjolkan kutipan atau angka penting.</small><span class="em"></span></div>';
+    '<small class="h">Gunakan subjudul, paragraf pendek, dan daftar untuk merapikan artikel. Pilih teks sebelum mengubah ukuran; ukuran baru akan menggantikan ukuran sebelumnya. Teks Arab otomatis memakai Noto Naskh Arabic.</small><span class="em"></span></div>';
   if (f.t === 'select') {
     /* Opsi boleh berupa teks atau {v,l} (nilai berbeda dari label), dipakai
        modul direktori untuk relasi ber-UUID. */
@@ -679,8 +679,15 @@ function openTableDialog(editor, sync) {
 function initArticleEditor(form) {
   $$('.article-editor', form).forEach(function (editor) {
     var wrap = editor.closest('.fld'), source = $('.article-source', wrap), toolbar = $('.article-toolbar', wrap);
+    var savedSizeRange = null;
     editor.innerHTML = articleMarkdownHTML(source.value);
     function sync() { source.value = articleEditorMarkdown(editor); source.dispatchEvent(new Event('input', { bubbles: true })); }
+    function rememberSizeSelection() {
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+      var range = sel.getRangeAt(0);
+      if (editor.contains(range.startContainer) && editor.contains(range.endContainer)) savedSizeRange = range.cloneRange();
+    }
     /* Perbarui baris Total lebih dulu, lalu simpan markdown agar angka rekap
        tidak tertinggal satu ketikan. Bila event tidak berasal dari sel tabel
        (mis. urungkan/redo), semua tabel di editor tetap dihitung ulang. */
@@ -697,13 +704,42 @@ function initArticleEditor(form) {
       [].forEach.call(editor.querySelectorAll('span[data-al]'), function (el) { var a = el.getAttribute('data-al'); if (/^(left|center|right)$/.test(a)) el.style.textAlign = a; });
     }
     paintMarks();
+    editor.addEventListener('mouseup', rememberSizeSelection);
+    editor.addEventListener('keyup', rememberSizeSelection);
     function applySize(px) {
       var sel = window.getSelection();
       if (!sel || !sel.rangeCount || sel.isCollapsed) { toast('Pilih teks yang akan diubah ukurannya.', 1); return; }
-      var range = sel.getRangeAt(0), span = document.createElement('span');
+      var range = sel.getRangeAt(0), fullSizeSpan = null, start = range.startContainer;
+      while (start && start !== editor) {
+        if (start.nodeType === 1 && start.matches('span[data-fs]') && start.contains(range.endContainer) && range.toString() === start.textContent) fullSizeSpan = start;
+        start = start.parentNode;
+      }
+      function unwrapSizeMarks(root) {
+        if (!root.querySelectorAll) return;
+        [].forEach.call(root.querySelectorAll('span[data-fs]'), function (mark) {
+          if (!mark.parentNode) return;
+          var parent = mark.parentNode;
+          while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+          parent.removeChild(mark);
+        });
+      }
+      if (fullSizeSpan) {
+        unwrapSizeMarks(fullSizeSpan);
+        fullSizeSpan.setAttribute('data-fs', String(px));
+        fullSizeSpan.style.fontSize = px + 'px';
+        sel.removeAllRanges();
+        var existingRange = document.createRange(); existingRange.selectNodeContents(fullSizeSpan); sel.addRange(existingRange);
+        sync();
+        return;
+      }
+      var span = document.createElement('span');
       span.setAttribute('data-fs', String(px));
       span.style.fontSize = px + 'px';
-      try { span.appendChild(range.extractContents()); range.insertNode(span); } catch (e) { toast('Tidak dapat mengubah ukuran teks itu.', 1); return; }
+      try {
+        var fragment = range.extractContents();
+        unwrapSizeMarks(fragment);
+        span.appendChild(fragment); range.insertNode(span);
+      } catch (e) { toast('Tidak dapat mengubah ukuran teks itu.', 1); return; }
       sel.removeAllRanges();
       var r2 = document.createRange(); r2.selectNodeContents(span); sel.addRange(r2);
       sync();
@@ -711,7 +747,24 @@ function initArticleEditor(form) {
     editor.addEventListener('paste', function (e) { e.preventDefault(); var text = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, text); });
     toolbar.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
     var sizeSelect = $('[data-editor-size]', toolbar);
-    if (sizeSelect) sizeSelect.addEventListener('change', function () { var px = +sizeSelect.value; sizeSelect.value = ''; if (px) { editor.focus(); applySize(px); } });
+    if (sizeSelect) {
+      sizeSelect.addEventListener('pointerdown', rememberSizeSelection);
+      sizeSelect.addEventListener('mousedown', rememberSizeSelection);
+      sizeSelect.addEventListener('change', function () {
+        var px = +sizeSelect.value, range = savedSizeRange;
+        sizeSelect.value = '';
+        if (!px) return;
+        if (!range || !editor.contains(range.startContainer) || !editor.contains(range.endContainer)) {
+          var sel = window.getSelection();
+          range = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0).cloneRange() : null;
+        }
+        editor.focus();
+        var sel = window.getSelection();
+        if (range && sel) { sel.removeAllRanges(); sel.addRange(range); }
+        savedSizeRange = null;
+        applySize(px);
+      });
+    }
     toolbar.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; editor.focus();
       if (b.hasAttribute('data-editor-table')) { openTableDialog(editor, sync); return; }
