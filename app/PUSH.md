@@ -86,12 +86,24 @@ supabase secrets set FCM_PRIVATE_KEY="<private_key service account>"
 baris baru. `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` sudah tersedia
 otomatis di Edge Function.
 
+Di Windows/PowerShell, ambil nilainya langsung dari file service account agar
+tidak salah salin:
+
+```powershell
+$sa  = Get-Content "C:\path\service-account.json" -Raw | ConvertFrom-Json
+$key = $sa.private_key -replace "`r?`n", '\n'
+npx supabase secrets set "WEBHOOK_SECRET=$secret" `
+  "FCM_PROJECT_ID=$($sa.project_id)" `
+  "FCM_CLIENT_EMAIL=$($sa.client_email)" `
+  "FCM_PRIVATE_KEY=$key"
+```
+
 ---
 
 ## 5. Pasang Database Webhook
 
 Supabase Dashboard → **Database** → **Webhooks** → **Create a new hook**.
-Buat tiga webhook dengan header yang sama:
+Buat empat webhook dengan header yang sama:
 
 | Nama | Tabel | Kejadian | Tipe |
 |---|---|---|---|
@@ -100,7 +112,7 @@ Buat tiga webhook dengan header yang sama:
 | `push-likes` | `public.post_likes` | Insert | HTTP Request |
 | `push-kabar` | `public.content_items` | Insert | HTTP Request |
 
-Untuk ketiganya:
+Untuk keempatnya:
 
 - **URL:** `https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify`
 - **Method:** `POST`
