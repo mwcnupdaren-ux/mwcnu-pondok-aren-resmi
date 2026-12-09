@@ -7,11 +7,11 @@ window.MWC_APP = {
   siteUrl: 'https://www.mwcnupondokaren.or.id',
   version: '1.0.0',
 
-  /* Notifikasi push Firebase. Biarkan false sampai google-services.json
+  /* Notifikasi push Firebase. Aktif bila google-services.json sudah
      dipasang di android/app dan plugin @capacitor/push-notifications ikut
      dibangun. Notifikasi lokal tetap berjalan tanpa flag ini.
      Panduan lengkap: app/PUSH.md */
-  pushEnabled: false
+  pushEnabled: true
 };
 
 /* Angka cek NIA — rumus HARUS sama dengan window.MWC_NIA_CD di js/config.js
