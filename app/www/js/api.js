@@ -252,7 +252,8 @@
           tempat_lahir: p.tempat_lahir || '',
           tanggal_lahir: p.tanggal_lahir || '',
           jk: p.jk || '',
-          pekerjaan: p.pekerjaan || ''
+          pekerjaan: p.pekerjaan || '',
+          foto_url: p.foto_url || ''
         };
         write(K_PROFILE, { uid: s.user.id, p: m });
         return m;
@@ -402,6 +403,224 @@
     } catch (e) { return null; }
   }
 
+  /* ------------------------------------------------------------- linimasa */
+  /* Postingan, suka, komentar, dan bagikan. Semua jalur memerlukan sesi;
+     halaman Beranda tetap bisa dibaca tamu, tetapi linimasa tidak dimuat. */
+  function myId() {
+    var s = session();
+    return s && s.user ? s.user.id : '';
+  }
+
+  function feedList(opts) {
+    opts = opts || {};
+    return request('/rest/v1/rpc/feed_list', {
+      method: 'POST',
+      auth: true,
+      body: { p_limit: opts.limit || 15, p_before: opts.before || null }
+    });
+  }
+
+  function feedPost(id) {
+    return request('/rest/v1/rpc/feed_post', {
+      method: 'POST',
+      auth: true,
+      body: { p_id: id }
+    });
+  }
+
+  function feedComments(id) {
+    return request('/rest/v1/rpc/feed_comments', {
+      method: 'POST',
+      auth: true,
+      body: { p_post: id }
+    });
+  }
+
+  function createPost(data) {
+    var uid = myId();
+    if (!uid) return Promise.reject(new Error('session'));
+    return request('/rest/v1/posts', {
+      method: 'POST',
+      auth: true,
+      prefer: 'return=representation',
+      body: {
+        author_id: uid,
+        body: String((data && data.body) || ''),
+        image_url: (data && data.image_url) || null,
+        image_path: (data && data.image_path) || null
+      }
+    });
+  }
+
+  function likePost(id) {
+    var uid = myId();
+    if (!uid) return Promise.reject(new Error('session'));
+    return request('/rest/v1/post_likes', {
+      method: 'POST',
+      auth: true,
+      prefer: 'return=minimal',
+      body: { post_id: id, user_id: uid }
+    }).catch(function (e) {
+      /* Sudah menyukai (409) bukan kesalahan bagi pengguna. */
+      if (e && e.status === 409) return true;
+      throw e;
+    });
+  }
+
+  function unlikePost(id) {
+    var uid = myId();
+    if (!uid) return Promise.reject(new Error('session'));
+    return request('/rest/v1/post_likes?post_id=eq.' + encodeURIComponent(id) +
+      '&user_id=eq.' + encodeURIComponent(uid), {
+      method: 'DELETE',
+      auth: true,
+      prefer: 'return=minimal'
+    });
+  }
+
+  function addComment(id, body) {
+    var uid = myId();
+    if (!uid) return Promise.reject(new Error('session'));
+    return request('/rest/v1/post_comments', {
+      method: 'POST',
+      auth: true,
+      prefer: 'return=representation',
+      body: { post_id: id, author_id: uid, body: String(body || '') }
+    });
+  }
+
+  function deleteComment(id) {
+    return request('/rest/v1/post_comments?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      auth: true,
+      prefer: 'return=minimal',
+      body: { deleted_at: new Date().toISOString() }
+    });
+  }
+
+  function deletePost(id) {
+    return request('/rest/v1/posts?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      auth: true,
+      prefer: 'return=minimal',
+      body: { deleted_at: new Date().toISOString() }
+    });
+  }
+
+  function sharePost(id) {
+    return request('/rest/v1/rpc/share_post', {
+      method: 'POST',
+      auth: true,
+      body: { p_post: id }
+    });
+  }
+
+  /* -------------------------------------------------------------- unggahan */
+  /* Bucket "komunitas" hanya mengizinkan pengguna menulis di folder miliknya
+     sendiri: <uid>/post-....jpg atau <uid>/avatar-....jpg. */
+  function imagePath(url) {
+    var marker = '/storage/v1/object/public/komunitas/';
+    var s = String(url || '');
+    var i = s.indexOf(marker);
+    return i < 0 ? '' : decodeURIComponent(s.slice(i + marker.length).split('?')[0]);
+  }
+
+  async function uploadImage(blob, kind) {
+    var s = session();
+    if (!s || !s.user) throw new Error('session');
+    var t = await token();
+    if (!t) throw new Error('session');
+    var ext = blob && blob.type === 'image/png' ? 'png' : 'jpg';
+    var awal = kind === 'avatar' ? 'avatar' : 'post';
+    var path = s.user.id + '/' + awal + '-' + Date.now() + '-' +
+      Math.random().toString(36).slice(2, 8) + '.' + ext;
+    var res = await fetch(BASE + '/storage/v1/object/komunitas/' + path, {
+      method: 'POST',
+      headers: {
+        apikey: KEY,
+        Authorization: 'Bearer ' + t,
+        'Content-Type': (blob && blob.type) || 'image/jpeg',
+        'cache-control': '31536000',
+        'x-upsert': 'false'
+      },
+      body: blob,
+      cache: 'no-store'
+    });
+    if (res.status === 401) {
+      var renewed = await refreshSession();
+      if (renewed) return uploadImage(blob, kind);
+    }
+    if (!res.ok) {
+      var raw = await res.text().catch(function () { return ''; });
+      var e = new Error(storageError(raw, res.status));
+      e.status = res.status;
+      throw e;
+    }
+    return {
+      path: path,
+      url: BASE + '/storage/v1/object/public/komunitas/' + path
+    };
+  }
+
+  function storageError(raw, status) {
+    var m = String(raw || '').toLowerCase();
+    if (m.indexOf('bucket not found') > -1) return 'Penyimpanan foto belum disiapkan. Hubungi pengurus.';
+    if (m.indexOf('payload too large') > -1 || status === 413) return 'Foto terlalu besar. Pilih foto lain.';
+    if (m.indexOf('mime') > -1) return 'Format foto tidak didukung. Gunakan JPG atau PNG.';
+    if (status === 403 || m.indexOf('row-level security') > -1) return 'Anda tidak berhak mengunggah foto ini.';
+    return 'Foto gagal diunggah. Periksa koneksi lalu coba lagi.';
+  }
+
+  async function deleteImage(path) {
+    var p = String(path || '').replace(/^\/+/, '');
+    if (!p) return false;
+    var t = await token();
+    if (!t) return false;
+    try {
+      var res = await fetch(BASE + '/storage/v1/object/komunitas/' + p, {
+        method: 'DELETE',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + t },
+        cache: 'no-store'
+      });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  function setProfilePhoto(url) {
+    return request('/rest/v1/rpc/set_profile_photo', {
+      method: 'POST',
+      auth: true,
+      body: { p_url: url || null }
+    });
+  }
+
+  /* --------------------------------------------------------- token notifikasi */
+  function savePushToken(token, prefs) {
+    var uid = myId();
+    if (!uid || !token) return Promise.reject(new Error('session'));
+    return request('/rest/v1/push_tokens?on_conflict=token', {
+      method: 'POST',
+      auth: true,
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: {
+        token: token,
+        user_id: uid,
+        platform: 'android',
+        prefs: prefs || {},
+        updated_at: new Date().toISOString()
+      }
+    });
+  }
+
+  function removePushToken(token) {
+    if (!token) return Promise.resolve(true);
+    return request('/rest/v1/push_tokens?token=eq.' + encodeURIComponent(token), {
+      method: 'DELETE',
+      auth: true,
+      prefer: 'return=minimal'
+    });
+  }
+
   /* -------------------------------------------------------- pesan kesalahan */
   function authError(raw) {
     var m = String(raw || '').toLowerCase();
@@ -454,6 +673,22 @@
     verifyNia: verifyNia,
     updatePassword: updatePassword,
     getUser: getUser,
+    feedList: feedList,
+    feedPost: feedPost,
+    feedComments: feedComments,
+    createPost: createPost,
+    likePost: likePost,
+    unlikePost: unlikePost,
+    addComment: addComment,
+    deleteComment: deleteComment,
+    deletePost: deletePost,
+    sharePost: sharePost,
+    uploadImage: uploadImage,
+    deleteImage: deleteImage,
+    imagePath: imagePath,
+    setProfilePhoto: setProfilePhoto,
+    savePushToken: savePushToken,
+    removePushToken: removePushToken,
     authError: authError,
     errorOf: errorOf
   };

@@ -69,8 +69,11 @@
     return '<button type="button" class="agenda" data-agenda="' + U.attr(JSON.stringify(payload)) + '">' + inner + '</button>';
   }
 
-  function avatar(name, cls) {
-    return '<span class="avatar ' + (cls || '') + '">' + U.esc(U.initials(name)) + '</span>';
+  function avatar(name, cls, photo) {
+    var src = U.img(photo);
+    return '<span class="avatar ' + (cls || '') + '">' + U.esc(U.initials(name)) +
+      (src ? '<img src="' + U.attr(src) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '') +
+      '</span>';
   }
 
   function note(html) { return '<div class="note">' + html + '</div>'; }

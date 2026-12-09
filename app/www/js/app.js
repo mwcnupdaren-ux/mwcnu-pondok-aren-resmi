@@ -74,6 +74,20 @@
   /* Sampul sudah terlihat dari HTML; sembunyikan splash native segera. */
   nativeChrome();
 
+  /* Ketukan pada notifikasi lokal membawa alamat layar di extra.url. */
+  function bindLocalTap() {
+    var LN = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    if (!LN || !LN.addListener || global.__mwcLocalTapBound) return;
+    global.__mwcLocalTapBound = true;
+    LN.addListener('localNotificationActionPerformed', function (a) {
+      var n = (a && a.notification) || {};
+      var extra = n.extra || {};
+      var url = String(extra.url || '');
+      if (!/^\/[A-Za-z0-9/_?=&.%+-]*$/.test(url) || url.indexOf('//') === 0) return;
+      if (global.R) R.go(url);
+    });
+  }
+
   function boot() {
     if (started) return;
     started = true;
@@ -82,6 +96,8 @@
     R.bindBackButton();
     R.start();
     nativeChrome();
+    bindLocalTap();
+    if (global.MWC_PUSH) MWC_PUSH.init();
   }
 
   /* ------------------------------------------------------------- interaksi */
@@ -193,6 +209,7 @@
           notifications: [{
             id: idOf(a), title: 'Agenda MWCNU Pondok Aren', body: body(a),
             channelId: 'agenda',
+            extra: { url: '/agenda' },
             schedule: { at: at, allowWhileIdle: true }
           }]
         });
@@ -205,6 +222,73 @@
     return { set: set, when: when };
   })();
   global.MWC_REMIND = MWC_REMIND;
+
+  /* ------------------------------------------------- pengingat kas bulanan */
+  /* Pengingat sederhana setiap tanggal 1 pukul 08.00. Tidak mengarang
+     nominal tagihan: isinya hanya ajakan membuka laporan kas resmi. */
+  var MWC_KAS_REMIND = (function () {
+    var K = 'mwc_app_kas_reminder';
+    var ID = 7301;
+
+    function plugin() {
+      return global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    }
+
+    function on() {
+      try { return global.localStorage.getItem(K) === '1'; } catch (e) { return false; }
+    }
+
+    function izin(LN) {
+      return LN.checkPermissions().then(function (p) {
+        if (p && p.display === 'granted') return p;
+        return LN.requestPermissions();
+      });
+    }
+
+    function set(nyala) {
+      var LN = plugin();
+      if (!LN) {
+        U.toast('Pengingat kas hanya tersedia di aplikasi Android.');
+        return Promise.resolve(false);
+      }
+      return izin(LN).then(function (p) {
+        if (!p || p.display !== 'granted') {
+          U.toast('Izin notifikasi ditolak. Aktifkan dari pengaturan aplikasi.');
+          return false;
+        }
+        return Promise.resolve().then(function () {
+          return LN.createChannel({
+            id: 'kas', name: 'Pengingat kas',
+            description: 'Pengingat bulanan kas Jam’iyyah MWCNU Pondok Aren',
+            importance: 4, visibility: 1, vibration: true
+          });
+        }).catch(function () {}).then(function () {
+          if (!nyala) return LN.cancel({ notifications: [{ id: ID }] });
+          return LN.schedule({ notifications: [{
+            id: ID,
+            title: 'Pengingat kas Jam’iyyah',
+            body: 'Jangan lupa menunaikan kas bulan ini. Ketuk untuk melihat laporan kas.',
+            channelId: 'kas',
+            extra: { url: '/kas' },
+            schedule: { on: { day: 1, hour: 8, minute: 0 }, repeats: true, allowWhileIdle: true }
+          }] });
+        }).then(function () {
+          try { global.localStorage.setItem(K, nyala ? '1' : '0'); } catch (e) {}
+          return nyala;
+        });
+      }).catch(function () {
+        U.toast('Pengingat kas belum dapat diatur. Coba lagi.');
+        return on();
+      });
+    }
+
+    return {
+      on: on,
+      set: set,
+      toggle: function () { return set(!on()); }
+    };
+  })();
+  global.MWC_KAS_REMIND = MWC_KAS_REMIND;
 
   /* ------------------------------------------ notifikasi tiket konsultasi */
   /* Kredensial tiket disimpan di sessionStorage oleh layar Konsultasi. Saat
@@ -235,6 +319,7 @@
     }).catch(function () {}).then(function () {
       return LN.schedule({ notifications: [{
         id: 7101, title: judul, body: isi, channelId: 'konsultasi',
+        extra: { url: '/konsultasi' },
         schedule: { at: new Date(Date.now() + 800) }
       }] });
     }).catch(function () {});
@@ -286,7 +371,7 @@
     return String(n.slug || n.judul || '') + '|' + String(n.tanggal || '');
   }
 
-  function notifyPengumuman(judul, isi) {
+  function notifyPengumuman(judul, isi, url) {
     var LN = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
     if (!LN) return;
     Promise.resolve().then(function () {
@@ -298,6 +383,7 @@
     }).catch(function () {}).then(function () {
       return LN.schedule({ notifications: [{
         id: 7201, title: judul, body: isi, channelId: 'pengumuman',
+        extra: { url: url || '/' },
         schedule: { at: new Date(Date.now() + 800) }
       }] });
     }).catch(function () {});
@@ -325,10 +411,59 @@
       ? baru.length + ' pengumuman baru dari MWCNU Pondok Aren.'
       : String(baru[0].judul || 'Pengumuman baru dari MWCNU Pondok Aren.');
     U.toast(isi);
-    notifyPengumuman(judul, isi);
+    notifyPengumuman(judul, isi, baru.length === 1 && baru[0].slug ? '/berita/' + baru[0].slug : '/berita');
   }
   var pengumumanChecked = 0;
   global.MWC_PENGUMUMAN = { check: cekPengumuman };
+
+  /* Berita terbaru selain pengumuman. Dipisahkan agar pengumuman tidak
+     diberitahukan dua kali; pengumuman tetap ditangani MWC_PENGUMUMAN. */
+  var KABAR_SEEN = 'mwc_app_kabar_seen';
+  var kabarChecked = 0;
+
+  function notifyKabar(judul, isi, url) {
+    var LN = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
+    if (!LN) return;
+    Promise.resolve().then(function () {
+      return LN.createChannel({
+        id: 'kabar', name: 'Kabar & pengumuman',
+        description: 'Berita dan pengumuman resmi MWCNU Pondok Aren',
+        importance: 4, visibility: 1, vibration: true
+      });
+    }).catch(function () {}).then(function () {
+      return LN.schedule({ notifications: [{
+        id: 7202, title: judul, body: isi, channelId: 'kabar',
+        extra: { url: url || '/' },
+        schedule: { at: new Date(Date.now() + 800) }
+      }] });
+    }).catch(function () {});
+  }
+
+  function cekKabar(manual) {
+    var arr = ST.news().slice(0, 8);
+    if (!arr.length) return;
+    if (!manual && Date.now() - kabarChecked < 300000) return;
+    kabarChecked = Date.now();
+
+    var seen = [];
+    try { seen = JSON.parse(global.localStorage.getItem(KABAR_SEEN) || '[]'); } catch (e) { seen = []; }
+    if (!Array.isArray(seen)) seen = [];
+    var ids = arr.map(idPengumuman);
+    try { global.localStorage.setItem(KABAR_SEEN, JSON.stringify(ids)); } catch (e) {}
+    if (!seen.length) return;
+
+    var baru = arr.filter(function (n) {
+      return seen.indexOf(idPengumuman(n)) < 0 &&
+        String(n.kategori || '').toLowerCase() !== 'pengumuman';
+    });
+    if (!baru.length) return;
+    var isi = baru.length > 1
+      ? baru.length + ' kabar baru dari MWCNU Pondok Aren.'
+      : String(baru[0].judul || 'Kabar baru dari MWCNU Pondok Aren.');
+    U.toast(isi);
+    notifyKabar('Kabar terbaru MWCNU', isi, baru.length === 1 && baru[0].slug ? '/berita/' + baru[0].slug : '/berita');
+  }
+  global.MWC_KABAR = { check: cekKabar };
 
   /* Detail agenda: situs menampilkan lokasi dan tombol kalender langsung di
      kartu. Di layar sempit, detail dibuka dalam sheet agar tidak berdesakan. */
@@ -459,6 +594,8 @@
       if (force && canRefreshView()) R.rerender();
       netNotice();
       if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
+      if (global.MWC_KABAR) MWC_KABAR.check(false);
+      document.dispatchEvent(new CustomEvent('mwc:refresh'));
     });
   }
 
@@ -472,6 +609,8 @@
     if (document.visibilityState !== 'visible') return;
     cekTiketKonsul(false);
     if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
+    if (global.MWC_KABAR) MWC_KABAR.check(false);
+    if (global.MWC_PUSH) MWC_PUSH.onLogin();
     if (Date.now() - lastRefresh < 60000) return;
     lastRefresh = Date.now();
     if (!ST.ready) return;
@@ -497,6 +636,7 @@
     }
     netNotice();
     if (global.MWC_PENGUMUMAN) MWC_PENGUMUMAN.check(false);
+    if (global.MWC_KABAR) MWC_KABAR.check(false);
   }).catch(boot);
   setTimeout(boot, 4000);
 })(window);

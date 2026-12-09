@@ -5,7 +5,13 @@ window.MWC_APP = {
   supabaseUrl: 'https://wvfcifqolohfipvepxss.supabase.co',
   supabaseKey: 'sb_publishable_ZFDHQDhZfHmKeH7elEOv7g_UV83GXR7', // publishable, bukan service_role
   siteUrl: 'https://www.mwcnupondokaren.or.id',
-  version: '1.0.0'
+  version: '1.0.0',
+
+  /* Notifikasi push Firebase. Biarkan false sampai google-services.json
+     dipasang di android/app dan plugin @capacitor/push-notifications ikut
+     dibangun. Notifikasi lokal tetap berjalan tanpa flag ini.
+     Panduan lengkap: app/PUSH.md */
+  pushEnabled: false
 };
 
 /* Angka cek NIA — rumus HARUS sama dengan window.MWC_NIA_CD di js/config.js

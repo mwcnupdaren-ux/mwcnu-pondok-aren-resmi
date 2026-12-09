@@ -86,6 +86,21 @@
     };
   }
 
+  function kasSub() {
+    var k = ST.setting('kas');
+    if (k && typeof k === 'object' && k.tampil === true) {
+      var saldo = Number(k.saldo);
+      return 'Laporan' + (k.periode ? ' ' + k.periode : '') +
+        (isFinite(saldo) && saldo >= 0 ? ' · ' + U.shortMoney(saldo) : '');
+    }
+    return 'Laporan kas dan pengingat bayar';
+  }
+
+  function pushSub() {
+    if (window.MWC_PUSH && MWC_PUSH.active && MWC_PUSH.active()) return 'Push aktif untuk postingan dan kabar';
+    return 'Atur notifikasi postingan, kabar, dan kas';
+  }
+
   function render() {
     if (!ST.isLoggedIn()) return guest();
     var p = ST.profile || {};
@@ -128,9 +143,14 @@
       : readOnly(p);
 
     var html = '<div class="scroll" id="scroll">' +
-      '<div class="prof-head">' + UI.avatar(p.nama || ST.displayName(), 'lg') +
+      '<div class="prof-head">' +
+        '<button type="button" class="prof-ava" data-act="foto" aria-label="Ganti foto profil" title="Ketuk untuk mengganti foto profil">' +
+          UI.avatar(p.nama || ST.displayName(), 'lg', p.foto_url) +
+          '<span class="prof-cam">' + U.ic('camera') + '</span>' +
+        '</button>' +
         '<div class="grow"><b>' + U.esc(p.nama || ST.displayName() || 'Anggota') + '</b>' +
         '<small>' + U.esc(ST.email()) + '</small>' + statusChip(p) + '</div></div>' +
+      '<input type="file" id="pr-foto" accept="image/*" hidden>' +
       (p.nia ? '<div class="nia-box"><small>Nomor Induk Anggota</small><b class="mono">' + U.esc(p.nia) + '</b></div>' : '') +
       form +
       (editable ? '' : '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button></div>') +
@@ -138,6 +158,8 @@
       timeline(p) +
       UI.sec('Akun') +
       '<div class="list">' +
+        UI.row({ icon: 'wallet', title: 'Kas Jam’iyyah', sub: kasSub(), tone: 'lay', path: '/kas' }) +
+        UI.row({ icon: 'bell', title: 'Notifikasi', sub: pushSub(), tone: 'sys', path: '/notifikasi' }) +
         UI.row({ icon: 'key', title: 'Keamanan Akun', sub: 'Kata sandi dan email', tone: 'sys', path: '/keamanan' }) +
         UI.row({ icon: 'shieldlock', title: 'Privasi Data', sub: 'Perbaikan atau penghapusan data', tone: 'sys', path: '/privasi' }) +
         UI.row({ icon: 'bookmark', title: 'Bacaan tersimpan', sub: (window.MWC_SAVED && MWC_SAVED.count()) ? MWC_SAVED.count() + ' artikel untuk dibaca luring' : 'Belum ada artikel tersimpan', tone: 'sys', path: '/tersimpan' }) +
@@ -212,6 +234,44 @@
         }
       });
     }
+    var fotoInput = el.querySelector('#pr-foto');
+    var fotoBtn = el.querySelector('[data-act="foto"]');
+    if (fotoBtn && fotoInput) {
+      fotoBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        fotoInput.click();
+      });
+      fotoInput.addEventListener('change', async function () {
+        var file = fotoInput.files && fotoInput.files[0];
+        fotoInput.value = '';
+        if (!file) return;
+        if (!window.MWC_MEDIA) { U.toast('Pemroses foto belum siap. Muat ulang aplikasi.'); return; }
+        fotoBtn.disabled = true;
+        fotoBtn.classList.add('busy');
+        U.toast('Menyiapkan foto profil…');
+        var unggah = null;
+        try {
+          var hasil = await MWC_MEDIA.compress(file, { max: 640, square: 512, quality: 0.86, type: 'image/jpeg' });
+          unggah = await MWC.api.uploadImage(hasil.blob, 'avatar');
+          var lama = (ST.profile && ST.profile.foto_url) || '';
+          await MWC.api.setProfilePhoto(unggah.url);
+          if (lama && MWC.api.imagePath(lama)) MWC.api.deleteImage(MWC.api.imagePath(lama));
+          await ST.refreshUser();
+          U.toast('Foto profil diperbarui.');
+          R.rerender();
+        } catch (err) {
+          if (unggah && unggah.path) MWC.api.deleteImage(unggah.path);
+          var pesan = String((err && err.message) || '').toLowerCase();
+          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto.');
+          else if (pesan.indexOf('ukuran') > -1 || pesan.indexOf('foto') > -1) U.toast(err.message);
+          else U.toast('Foto profil belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
+        } finally {
+          fotoBtn.disabled = false;
+          fotoBtn.classList.remove('busy');
+        }
+      });
+    }
+
     el.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="cover"]')) {
         if (window.MWC_COVER) window.MWC_COVER.show();

@@ -224,7 +224,15 @@
     x: '<path d="m6 6 12 12M18 6 6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     filter: '<path d="M3.5 6h17M6.5 12h11M10 18h4"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+
+    /* Ikon linimasa jamaah */
+    heart:
+      '<path d="M12 20.5S3.6 15.2 3.6 9.1A4.5 4.5 0 0 1 12 6.5a4.5 4.5 0 0 1 8.4 2.6c0 6.1-8.4 11.4-8.4 11.4z" fill="currentColor" stroke="none" opacity=".12"/>' +
+      '<path d="M12 20.5S3.6 15.2 3.6 9.1A4.5 4.5 0 0 1 12 6.5a4.5 4.5 0 0 1 8.4 2.6c0 6.1-8.4 11.4-8.4 11.4z"/>',
+    send: '<path d="M21 3.5 10.2 14.3M21 3.5l-7 17-3.8-6.2L4 10.5z"/>',
+    dots: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    trash: '<path d="M4 7h16M9 7V5h6v2M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5"/>'
   };
 
   function icon(name, cls) {

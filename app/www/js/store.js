@@ -162,11 +162,13 @@
     refreshUser: async function () {
       await Promise.all([ST.loadProfile(), ST.loadStaff()]);
       await ST.loadPending();
+      if (global.MWC_PUSH) MWC_PUSH.onLogin();
       ST.emit();
       return ST.profile;
     },
 
     signOut: function () {
+      if (global.MWC_PUSH) MWC_PUSH.onSignOut();
       MWC.api.signOut();
       ST.profile = null;
       ST.staff = null;

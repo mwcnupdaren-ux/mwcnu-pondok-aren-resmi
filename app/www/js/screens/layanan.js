@@ -512,6 +512,15 @@
     }).join('') + '</div>';
   }
 
+  function kasReminderBtn() {
+    if (!ST.isLoggedIn() || !window.MWC_KAS_REMIND) return '';
+    var aktif = MWC_KAS_REMIND.on();
+    return '<div class="pad" style="margin-top:14px">' +
+      '<button type="button" class="btn ' + (aktif ? 'out' : '') + ' block" data-act="kas-remind">' +
+      U.ic('bell') + (aktif ? 'Matikan pengingat kas bulanan' : 'Ingatkan saya bayar kas tiap bulan') +
+      '</button></div>';
+  }
+
   function kasScreen() {
     var d = kasData() || {};
     var aktif = d.tampil === true;
@@ -527,6 +536,7 @@
         '<div class="scroll" id="scroll">' +
         (cadangan || U.empty('chart', 'Laporan kas belum dipublikasikan',
           'Sekretariat akan menampilkan laporan setelah data resmi diterbitkan.')) +
+        kasReminderBtn() +
         UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Angka resmi hanya tampil setelah diaktifkan di CMS.') +
         '<div style="height:20px"></div></div>';
     }
@@ -587,7 +597,8 @@
         U.ic('download') + 'Buka dokumen laporan</button></div>';
     }
 
-    html += UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Ketuk dokumen untuk membaca rincian resmi.') +
+    html += kasReminderBtn() +
+      UI.note('Laporan kas diterbitkan berkala oleh sekretariat. Ketuk dokumen untuk membaca rincian resmi.') +
       '<div style="height:20px"></div></div>';
 
     return R.bar({ back: true, title: 'Laporan Kas', eyebrow: 'Transparansi keuangan' }) + html;
@@ -595,6 +606,14 @@
 
   function kasMount(el) {
     el.addEventListener('click', function (e) {
+      var remind = e.target.closest('[data-act="kas-remind"]');
+      if (remind && window.MWC_KAS_REMIND) {
+        MWC_KAS_REMIND.toggle().then(function (aktif) {
+          U.toast(aktif ? 'Pengingat kas bulanan aktif.' : 'Pengingat kas dimatikan.');
+          R.rerender();
+        });
+        return;
+      }
       var b = e.target.closest('[data-act="doc"]');
       if (!b) return;
       var url = b.getAttribute('data-url') || '';

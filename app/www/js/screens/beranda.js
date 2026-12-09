@@ -81,6 +81,32 @@
     return null;
   }
 
+  /* Kartu kas yang sudah ada tetap dipertahankan. Tombol lonceng di
+     sampingnya adalah pengingat bulanan untuk jamaah dan pengurus. */
+  function kasBlock() {
+    var kas = kasInfo();
+    var masuk = ST.isLoggedIn();
+    var aktif = !!(window.MWC_KAS_REMIND && MWC_KAS_REMIND.on());
+    var bell = masuk
+      ? '<button type="button" class="cash-bell' + (aktif ? ' on' : '') + '" data-act="kas-remind" ' +
+        'aria-pressed="' + aktif + '" aria-label="' + (aktif ? 'Matikan pengingat kas' : 'Ingatkan saya bayar kas') + '">' +
+        U.ic('bell') + '</button>'
+      : '';
+    if (kas) {
+      var kartu = '<button type="button" class="cash" data-go="/kas">' + U.ic('chart') +
+        '<span class="grow"><b>' + U.esc(kas.judul || 'Laporan kas') + '</b>' +
+        '<small>' + U.esc(kas.sub || '') + '</small></span>' +
+        '<span class="amt">' + (kas.amount ? U.shortMoney(kas.amount) : 'Lihat') + '</span></button>';
+      if (!masuk) return kartu;
+      return '<div class="cash-wrap">' + kartu + bell + '</div>';
+    }
+    if (!masuk) return '';
+    return '<div class="cash-wrap">' +
+      '<button type="button" class="cash" data-go="/kas">' + U.ic('wallet') +
+        '<span class="grow"><b>Pengingat kas Jam’iyyah</b>' +
+        '<small>Lihat laporan kas dan atur pengingat bulanan</small></span></button>' + bell + '</div>';
+  }
+
   function kredKonsul() {
     try {
       var k = JSON.parse(sessionStorage.getItem('mwc_app_konsul_kred') || 'null');
@@ -104,7 +130,8 @@
         ['idcard', 'Kartu Anggota', 'kta', '/kta'],
         ['userplus', 'Profil Saya', 'kta', '/profil'],
         ['qr', 'Verifikasi Kartu', 'kta', '/verifikasi'],
-        ['shieldlock', 'Keamanan Akun', 'sys', '/keamanan']
+        ['shieldlock', 'Keamanan Akun', 'sys', '/keamanan'],
+        ['bell', 'Notifikasi', 'sys', '/notifikasi']
       ]],
       ['Informasi', [
         ['news', 'Berita', 'kabar', '/berita'],
@@ -143,6 +170,12 @@
     var ag = ST.agenda().filter(function (a) { return !U.isPast(a.tanggal); }).slice(0, 3);
     var kk = kredKonsul();
     var html = '';
+    if (ST.isLoggedIn()) {
+      var pushOn = !!(window.MWC_PUSH && MWC_PUSH.active());
+      html += '<button type="button" class="row" data-go="/notifikasi"><span class="box tone-sys">' + U.ic('bell') + '</span>' +
+        '<span class="grow"><b>Notifikasi</b><small>' + (pushOn ? 'Push aktif · atur jenis pemberitahuan' : 'Atur notifikasi postingan, kabar, dan kas') + '</small></span>' +
+        U.ic('chevron', 'chev') + '</button>';
+    }
     if (ST.pending) {
       html += '<button type="button" class="row" data-go="/kelola"><span class="box tone-lay">' + U.ic('idcard') + '</span>' +
         '<span class="grow"><b>' + ST.pending + ' pengajuan menunggu</b><small>Buka antrean verifikasi</small></span>' + U.ic('chevron', 'chev') + '</button>';
@@ -188,17 +221,14 @@
         UI.tile('mosque', 'Majelis', 'lay', '/majelis') +
         UI.tile('pin', 'Ranting', 'org', '/ranting') +
       '</div>' +
+      FEED.block() +
       UI.sec('Agenda terdekat', 'Lihat semua', '/agenda') +
       (agenda.length ? '<div class="list">' + agenda.map(function (a) { return UI.agenda(a); }).join('') + '</div>'
         : UI.note('Belum ada agenda yang dijadwalkan.')) +
       UI.sec('Kabar terbaru', 'Semua kabar', '/berita') +
       (news.length ? '<div class="list">' + news.map(function (n) { return UI.news(n); }).join('') + '</div>'
         : UI.note('Kabar belum tersedia. Tarik ke bawah atau periksa koneksi.')) +
-      (kas ? '<div class="sec-head"><h2>Kas Jam’iyyah</h2></div>' +
-        '<button type="button" class="cash" data-go="/kas">' + U.ic('chart') +
-          '<span class="grow"><b>' + U.esc(kas.judul || 'Laporan kas') + '</b>' +
-          '<small>' + U.esc(kas.sub || '') + '</small></span>' +
-          '<span class="amt">' + (kas.amount ? U.shortMoney(kas.amount) : 'Lihat') + '</span></button>' : '') +
+      (kas || ST.isLoggedIn() ? '<div class="sec-head"><h2>Kas Jam’iyyah</h2></div>' + kasBlock() : '') +
       '<div class="pad" style="margin-top:16px">' +
         '<button type="button" class="sambutan" data-go="/sambutan">' +
           '<img src="' + U.attr(U.img((ST.setting('sambutan') || {}).foto)) + '" alt="" onerror="this.style.display=\'none\'">' +
@@ -226,7 +256,24 @@
     if (wa) wa.addEventListener('click', function () {
       U.openExternal(U.waSekretariat('Assalamualaikum, saya ingin menanyakan status pengajuan kartu anggota saya di MWCNU Pondok Aren.'));
     });
+
+    FEED.mount(el);
+
+    el.addEventListener('click', function (e) {
+      var bell = e.target.closest('[data-act="kas-remind"]');
+      if (!bell) return;
+      e.preventDefault();
+      if (!window.MWC_KAS_REMIND) return;
+      MWC_KAS_REMIND.toggle().then(function (aktif) {
+        U.toast(aktif ? 'Pengingat kas bulanan aktif.' : 'Pengingat kas dimatikan.');
+        R.rerender();
+      });
+    });
   }
 
-  R.route('/beranda', { tab: 'beranda', title: 'Beranda', render: render, mount: mount });
+  function unmount() {
+    FEED.unmount();
+  }
+
+  R.route('/beranda', { tab: 'beranda', title: 'Beranda', render: render, mount: mount, unmount: unmount });
 })();
