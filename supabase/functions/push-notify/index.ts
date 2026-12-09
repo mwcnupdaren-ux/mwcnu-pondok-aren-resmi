@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
     actor = String(record.author_id || '');
     judul = judul || (await namaUser(actor)) + ' menulis di linimasa';
     isi = isi || (record.body ? potong(record.body) : 'Membagikan foto baru di linimasa jamaah.');
-    url = '/beranda';
+    url = '/linimasa';
   } else if (table === 'post_comments' && (type === 'INSERT' || !type)) {
     type = 'komentar';
     actor = String(record.author_id || '');
@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
     record = { ...record, _pemilik: pemilik };
     judul = judul || (await namaUser(actor)) + ' mengomentari postingan Anda';
     isi = isi || (record.body ? potong(record.body) : 'Ada komentar baru pada postingan Anda.');
-    url = '/beranda';
+    url = '/linimasa';
   } else if (table === 'post_likes' && (type === 'INSERT' || !type)) {
     type = 'suka';
     actor = String(record.user_id || '');
@@ -209,7 +209,7 @@ Deno.serve(async (req) => {
     record = { ...record, _pemilik: pemilik };
     judul = judul || (await namaUser(actor)) + ' menyukai postingan Anda';
     isi = isi || 'Postingan Anda disukai oleh jamaah lain.';
-    url = '/beranda';
+    url = '/linimasa';
   } else if (table === 'content_items' && (type === 'INSERT' || !type)) {
     const d = record.data && typeof record.data === 'object' ? record.data : {};
     if (record.type !== 'berita' || record.published === false) {

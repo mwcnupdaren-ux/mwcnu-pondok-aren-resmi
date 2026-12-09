@@ -18,7 +18,9 @@
     uid: '',
     file: null,
     preview: '',
-    el: null
+    el: null,
+    latest: false,
+    timer: null
   };
 
   /* ------------------------------------------------------------------ util */
@@ -97,7 +99,7 @@
     }).catch(function () {}).then(function () {
       return LN.schedule({ notifications: [{
         id: 7300, title: judul, body: isi, channelId: 'linimasa',
-        extra: { url: '/beranda' },
+        extra: { url: '/linimasa' },
         schedule: { at: new Date(Date.now() + 700) }
       }] });
     }).catch(function () {});
@@ -138,6 +140,23 @@
         (state.loading ? ' disabled' : '') + '>' + (state.loading ? 'Memuat…' : 'Muat lebih banyak') + '</button></div>';
     }
     return out;
+  }
+
+  function latestHTML() {
+    if (!state.items.length && state.loading) return U.skeleton(1);
+    if (!state.items.length && state.error) {
+      return '<div class="note bad" style="margin:0 16px">' + U.esc(state.error) + '</div>' +
+        '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="feed-more">' +
+        'Coba lagi</button></div>';
+    }
+    if (!state.items.length) {
+      return U.empty('chat', 'Belum ada postingan', 'Jadilah yang pertama berbagi kabar, kegiatan, atau doa untuk jamaah.') +
+        '<div class="pad" style="margin-top:6px"><button type="button" class="btn block" data-go="/linimasa">' +
+        U.ic('send') + 'Tulis postingan</button></div>';
+    }
+    return postHTML(state.items[0]) +
+      '<div class="feed-more"><button type="button" class="btn out block" data-go="/linimasa">' +
+      'Lihat semua postingan</button></div>';
   }
 
   function postHTML(p) {
@@ -195,25 +214,40 @@
     '</form>';
   }
 
-  function block() {
+  function guestHTML() {
+    return '<div class="guest small">' +
+      '<div class="box">' + U.ic('users') + '</div>' +
+      '<h3>Linimasa jamaah</h3>' +
+      '<p>Masuk untuk membaca dan berbagi kabar bersama jamaah MWCNU Pondok Aren.</p>' +
+      '<div class="acts"><button type="button" class="btn block" data-go="/masuk">' + U.ic('login') + 'Masuk</button></div>' +
+    '</div>';
+  }
+
+  /* Beranda hanya menampilkan satu postingan terbaru; seluruh linimasa
+     dipindahkan ke layar tersendiri (/linimasa) agar Beranda tetap ringkas. */
+  function latestBlock() {
     var guest = !ST.isLoggedIn();
     var head = '<div class="sec-head"><h2>Linimasa Jama’ah</h2>' +
-      (guest ? '' : '<button type="button" class="link" data-act="feed-refresh">Segarkan</button>') + '</div>';
-    if (guest) {
-      return head + '<div class="guest small">' +
-        '<div class="box">' + U.ic('users') + '</div>' +
-        '<h3>Linimasa jamaah</h3>' +
-        '<p>Masuk untuk membaca dan berbagi kabar bersama jamaah MWCNU Pondok Aren.</p>' +
-        '<div class="acts"><button type="button" class="btn block" data-go="/masuk">' + U.ic('login') + 'Masuk</button></div>' +
-      '</div>';
+      '<button type="button" class="link" data-go="/linimasa">' + (guest ? 'Buka' : 'Lihat semua') + '</button></div>';
+    if (guest) return head + guestHTML();
+    return head + '<div class="feed latest" data-feed-latest>' +
+      '<div id="feed-latest">' + latestHTML() + '</div></div>';
+  }
+
+  /* Isi layar /linimasa: komposer + seluruh daftar postingan. */
+  function page() {
+    if (!ST.isLoggedIn()) {
+      return '<div class="scroll" id="scroll"><div class="feed">' + guestHTML() + '</div></div>';
     }
-    return head + '<div class="feed">' + composerHTML() +
-      '<div id="feed-list">' + listHTML() + '</div></div>';
+    return '<div class="scroll" id="scroll"><div class="feed">' + composerHTML() +
+      '<div id="feed-list">' + listHTML() + '</div></div></div>';
   }
 
   function paint() {
     var list = document.getElementById('feed-list');
     if (list) list.innerHTML = listHTML();
+    var latest = document.getElementById('feed-latest');
+    if (latest) latest.innerHTML = latestHTML();
   }
 
   /* ------------------------------------------------------------------- muat */
@@ -620,6 +654,7 @@
 
   function mount(el) {
     state.el = el;
+    state.latest = !!el.querySelector('[data-feed-latest]');
     if (!el.getAttribute('data-feed-bound')) {
       el.setAttribute('data-feed-bound', '1');
       el.addEventListener('click', onClick);
@@ -630,11 +665,22 @@
     document.addEventListener('visibilitychange', onVisible);
     document.addEventListener('mwc:push', onPush);
     document.addEventListener('mwc:refresh', onRefresh);
-    if (ST.isLoggedIn() && (!state.loaded || Date.now() - state.at > 60000)) load(true, true);
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    if (ST.isLoggedIn()) {
+      if (state.latest || !state.loaded || Date.now() - state.at > 60000) load(true, true);
+      /* Beranda: pastikan satu postingan teratas selalu segar. */
+      state.timer = setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        if (!state.el || !state.el.isConnected) return;
+        if (Date.now() - state.at < 20000) return;
+        load(true, true);
+      }, state.latest ? 30000 : 60000);
+    }
   }
 
   function unmount() {
     state.el = null;
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('mwc:push', onPush);
     document.removeEventListener('mwc:refresh', onRefresh);
@@ -643,7 +689,8 @@
   }
 
   global.FEED = {
-    block: block,
+    latestBlock: latestBlock,
+    page: page,
     mount: mount,
     unmount: unmount,
     refresh: function () { return load(true, true); }

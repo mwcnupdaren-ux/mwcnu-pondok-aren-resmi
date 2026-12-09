@@ -525,6 +525,20 @@
     return i < 0 ? '' : decodeURIComponent(s.slice(i + marker.length).split('?')[0]);
   }
 
+  /* Blob -> base64 tanpa awalan data URL. Dipakai jalur CapacitorHttp. */
+  function blobBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error('Foto tidak dapat dibaca.')); };
+      fr.onload = function () {
+        var s = String(fr.result || '');
+        var i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      fr.readAsDataURL(blob);
+    });
+  }
+
   async function uploadImage(blob, kind) {
     var s = session();
     if (!s || !s.user) throw new Error('session');
@@ -534,27 +548,56 @@
     var awal = kind === 'avatar' ? 'avatar' : 'post';
     var path = s.user.id + '/' + awal + '-' + Date.now() + '-' +
       Math.random().toString(36).slice(2, 8) + '.' + ext;
-    var res = await fetch(BASE + '/storage/v1/object/komunitas/' + path, {
-      method: 'POST',
-      headers: {
-        apikey: KEY,
-        Authorization: 'Bearer ' + t,
-        'Content-Type': (blob && blob.type) || 'image/jpeg',
-        'cache-control': '31536000',
-        'x-upsert': 'false'
-      },
-      body: blob,
-      cache: 'no-store'
-    });
-    if (res.status === 401) {
+    var url = BASE + '/storage/v1/object/komunitas/' + path;
+    var headers = {
+      apikey: KEY,
+      Authorization: 'Bearer ' + t,
+      'Content-Type': (blob && blob.type) || 'image/jpeg',
+      'cache-control': '31536000',
+      'x-upsert': 'false'
+    };
+    var status = 0;
+    var raw = '';
+    /* CapacitorHttp mem-patch window.fetch. Saat body berupa Blob, patch itu
+       mengirim "{}" sehingga foto tersimpan rusak (2 byte). Kirim byte asli
+       lewat plugin CapacitorHttp dengan data base64 + dataType "file". */
+    var CH = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.CapacitorHttp;
+    try {
+      if (CH) {
+        var b64 = await blobBase64(blob);
+        var rr = await CH.request({
+          url: url,
+          method: 'POST',
+          headers: headers,
+          data: b64,
+          dataType: 'file',
+          connectTimeout: 60000,
+          readTimeout: 60000
+        });
+        status = Number((rr && rr.status) || 0);
+        raw = rr && rr.data != null
+          ? (typeof rr.data === 'string' ? rr.data : JSON.stringify(rr.data))
+          : '';
+      } else {
+        var res = await fetch(url, {
+          method: 'POST', headers: headers, body: blob, cache: 'no-store'
+        });
+        status = res.status;
+        raw = await res.text().catch(function () { return ''; });
+      }
+    } catch (e) {
+      var ne = new Error('Foto gagal diunggah. Periksa koneksi lalu coba lagi.');
+      ne.status = status || 0;
+      throw ne;
+    }
+    if (status === 401) {
       var renewed = await refreshSession();
       if (renewed) return uploadImage(blob, kind);
     }
-    if (!res.ok) {
-      var raw = await res.text().catch(function () { return ''; });
-      var e = new Error(storageError(raw, res.status));
-      e.status = res.status;
-      throw e;
+    if (status < 200 || status >= 300) {
+      var e2 = new Error(storageError(raw, status));
+      e2.status = status;
+      throw e2;
     }
     return {
       path: path,

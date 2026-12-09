@@ -134,6 +134,7 @@
         ['bell', 'Notifikasi', 'sys', '/notifikasi']
       ]],
       ['Informasi', [
+        ['users', 'Linimasa Jama’ah', 'org', '/linimasa'],
         ['news', 'Berita', 'kabar', '/berita'],
         ['calendar', 'Agenda', 'kabar', '/agenda'],
         ['gallery', 'Galeri', 'kabar', '/galeri'],
@@ -221,7 +222,7 @@
         UI.tile('mosque', 'Majelis', 'lay', '/majelis') +
         UI.tile('pin', 'Ranting', 'org', '/ranting') +
       '</div>' +
-      FEED.block() +
+      FEED.latestBlock() +
       UI.sec('Agenda terdekat', 'Lihat semua', '/agenda') +
       (agenda.length ? '<div class="list">' + agenda.map(function (a) { return UI.agenda(a); }).join('') + '</div>'
         : UI.note('Belum ada agenda yang dijadwalkan.')) +
