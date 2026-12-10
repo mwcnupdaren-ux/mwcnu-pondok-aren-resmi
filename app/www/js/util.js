@@ -182,27 +182,60 @@
   function waSekretariat(text) { return wa(contact().wa, text); }
 
   /* -------------------------------------------------------------- markdown */
+  /* Penanda <size=NN>...</size> dan <align=...>...</align> dari CMS bisa
+     membungkus beberapa baris sekaligus, dan penutupnya kadang tidak berpasangan
+     rapi (mis. `**<size=18>** ... **</size>**`). Parser lama hanya mengenali tag
+     yang berpasangan dalam satu baris, sehingga tag mentah tampil di artikel.
+     Versi ini memakai stack seperti js/content.js di situs: tag yang tidak
+     ditutup diakhiri otomatis, penutup yatim dibuang. */
   function inline(value) {
     var marks = [];
-    function keep(open, body) {
-      var i = marks.length;
-      marks.push(open);
-      return '\u0001' + i + '\u0001' + body + '\u0002';
-    }
-    var raw = String(value == null ? '' : value).replace(/<(size=(\d{2})|align=(left|center|right))>(.*?)<\/(?:size|align)>/g, function (all, a, px, al, body) {
-      if (px) {
-        var n = +px;
-        return n >= 12 && n <= 72 ? keep('<span style="font-size:' + n + 'px">', body) : body;
+    var raw = String(value == null ? '' : value);
+    var token = /<(size=(\d{2})|align=(left|center|right))>|<\/(size|align)>/g;
+    var pairs = [], badCloses = [], stack = [], m;
+    while ((m = token.exec(raw))) {
+      var opening = m[1] != null;
+      var jenis = opening ? (m[1].indexOf('size=') === 0 ? 'size' : 'align') : m[4];
+      var sah = opening && (jenis === 'size' ? (+m[2] >= 12 && +m[2] <= 72) : true);
+      if (opening && sah) {
+        stack.push({ jenis: jenis, start: m.index, end: token.lastIndex, nilai: jenis === 'size' ? +m[2] : m[3] });
+      } else if (!opening) {
+        if (stack.length && stack[stack.length - 1].jenis === jenis) {
+          pairs.push({ open: stack.pop(), start: m.index, end: token.lastIndex });
+        } else {
+          badCloses.push({ start: m.index, end: token.lastIndex });
+        }
       }
-      return keep('<span style="display:block;text-align:' + al + '">', body);
+    }
+    function ubah(op) {
+      marks.push(op.jenis === 'size'
+        ? '<span style="font-size:' + op.nilai + 'px">'
+        : '<span style="display:block;text-align:' + op.nilai + '">');
+      return { mark: '\u0001' + (marks.length - 1) + '\u0001', op: op };
+    }
+    var ganti = [];
+    pairs.forEach(function (pair) {
+      var buka = ubah(pair.open);
+      ganti.push({ start: buka.op.start, end: buka.op.end, teks: buka.mark });
+      ganti.push({ start: pair.start, end: pair.end, teks: '\u0002' });
+    });
+    stack.forEach(function (op) {
+      var buka = ubah(op);
+      ganti.push({ start: buka.op.start, end: buka.op.end, teks: buka.mark });
+    });
+    badCloses.forEach(function (c) { ganti.push({ start: c.start, end: c.end, teks: '' }); });
+    if (stack.length) ganti.push({ start: raw.length, end: raw.length, teks: new Array(stack.length + 1).join('\u0002') });
+    ganti.sort(function (a, b) { return b.start - a.start; }).forEach(function (g) {
+      raw = raw.slice(0, g.start) + g.teks + raw.slice(g.end);
     });
     return esc(raw)
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/~~(.+?)~~/g, '<s>$1</s>')
+      .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/~~([\s\S]+?)~~/g, '<s>$1</s>')
       .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
       .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
       .replace(/\u0002/g, '</span>')
+      .replace(/\*{2,}/g, '')
       .replace(/\n/g, '<br>');
   }
 
