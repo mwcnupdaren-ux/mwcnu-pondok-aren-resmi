@@ -40,7 +40,7 @@ var COLS = {
  berita: { l: 'Berita & Jurnal', g: 'Konten', e: 'jurnalis', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + [d.kategori, d.subkategori].filter(Boolean).join(' › '); }, F: [
   T('judul','Judul artikel',{req:1}), T('slug','Slug URL',{h:'Dibuat otomatis dari judul. Boleh diubah manual: huruf kecil, angka, dan tanda hubung. Slug yang sudah tersimpan tidak berubah saat judul diedit.'}), T('kategori','Kategori',{t:'select',o:KATEGORI,req:1,h:'Pilih satu kategori. Daftar kategori diatur di Pengaturan > Kategori & Subkategori.'}),
   T('subkategori','Subkategori',{t:'select',o:[],h:'Pilihan mengikuti kategori. Daftarnya diatur di Pengaturan > Kategori & Subkategori.'}),
-  T('tanggal','Tanggal terbit',{t:'date',req:1}), T('penulis','Penulis',{t:'select',o:['Redaksi MWCNU Pondok Aren'],h:'Pilih dari profil penulis (menu Penulis). Nama ini tampil di artikel bersama profil penulisnya.'}),
+  T('tanggal','Tanggal terbit',{t:'date',req:1}), T('penulis','Penulis',{t:'select',o:['Redaksi MWCNU Pondok Aren'],h:'Nama ini digunakan sebagai kredit singkat di dekat judul artikel.'}),
   T('foto','Thumbnail / foto utama',{t:'image',f:'berita'}), T('ringkasan','Ringkasan artikel',{t:'area',h:'Dipakai sebagai cuplikan dan deskripsi SEO bila deskripsi SEO dikosongkan.'}),
   T('isi','Isi artikel',{t:'editor',req:1}),
   T('lampiran','Lampiran PDF',{t:'files',max:5,h:'Unggah dokumen PDF (maks. 10 MB per berkas, maksimal 5 lampiran). Lampiran tampil di bawah artikel dan dapat dibaca langsung tanpa mengunduh. Cocok untuk laporan keuangan bendahara.'}),
@@ -49,7 +49,7 @@ var COLS = {
   T('meta_judul','Judul SEO',{h:'Idealnya 50–60 karakter. Kosongkan untuk memakai judul artikel.'}), T('meta_desc','Deskripsi SEO',{t:'area',h:'Disarankan 120–160 karakter. Kosongkan untuk memakai ringkasan artikel.'}),
   T('font_artikel','Tipografi artikel',{t:'select',o:['Ikuti pengaturan','Sans','Serif']}), T('dropcap_art','Huruf awal besar',{t:'bool'}),
   T('info','Info kegiatan',{t:'area',h:'Opsional. Satu baris satu info, contoh: Tempat: Aula MWC'}),
-  T('foto_tambahan','Foto tambahan',{t:'images',f:'berita'}), T('video','Video terkait',{t:'area',h:'Tempel tautan atau ID YouTube video yang sudah ada di daftar Video TVNU, satu per baris.'})] },
+  T('foto_tambahan','Foto dokumentasi kegiatan',{t:'images',f:'berita'}), T('video','Sumber video YouTube',{t:'area',h:'Tempel tautan atau ID YouTube video yang sudah ada di daftar Video TVNU, satu per baris.'})] },
  agenda: { l: 'Agenda', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.lokasi || ''); }, F: [
   T('tanggal','Tanggal',{t:'date',req:1}), T('judul','Nama kegiatan',{req:1}), T('kategori','Kategori',{h:'Contoh: Lailatul Ijtima\', Rapat, Turba'}), T('lokasi','Lokasi')] },
  video: { l: 'Video TVNU', g: 'Konten', e: 'pengurus', ord: 'date', ti: function (d) { return d.judul; }, su: function (d) { return fd(d.tanggal) + ' · ' + (d.youtube || ''); }, F: [
@@ -132,6 +132,12 @@ function can(c, data) {
   return false;
 }
 function roleName(role) { return ({super_admin:'Super Admin',admin:'Super Admin (legacy)',pengurus:'Pengurus / Editor',editor:'Pengurus / Editor (legacy)',jurnalis:'Jurnalis (Literasi & Opini)',ustadz:'Ustadz (Tanya Jawab)'})[role] || role; }
+/* Job kedua (opsional) di luar peran CMS: akses Konsultasi Agama.
+   Disimpan di kolom staff.konsultasi_role dan disinkronkan ke tabel
+   consultation_staff_roles oleh trigger. Peran CMS tidak diubah — seorang
+   Jurnalis dapat merangkap konsultan/reviewer/admin konsultasi. */
+var KONSUL_ROLES = [['', 'Tanpa akses Konsultasi'], ['konsultan', 'Konsultan (penjawab)'], ['reviewer', 'Reviewer jawaban'], ['admin_konsultasi', 'Admin Konsultasi']];
+function konsulName(r) { return ({konsultan:'Konsultan',reviewer:'Reviewer',admin_konsultasi:'Admin Konsultasi'})[r] || ''; }
 function errMsg(e) {
   if (!e) return 'Kesalahan tidak diketahui.';
   var parts = [];
@@ -264,8 +270,14 @@ function imgItem(u) { u = safeMediaURL(u); return '<div class="it" data-u="' + e
 function rowHTML(f, r, i) { return '<div class="rrow" data-f="' + f.k + '"><div class="rh"><span>' + esc(f.l) + ' ' + (i + 1) + '</span>' + (f.fixed ? '' : '<button type="button" class="act d" data-act="rdel">Hapus</button>') + '</div>' + f.sub.map(function (s) { return fieldHTML(s, r[s.k]); }).join('') + '</div>'; }
 function formHTML(F, data) { return F.map(function (f) { return fieldHTML(f, data[f.k]); }).join(''); }
 function articleFormHTML(F, data) {
-  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi','lampiran'];
-  return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div><details class="article-settings"><summary><span>SEO & pengaturan lanjutan</span><small>Tag, metadata pencarian, dan media tambahan</small></summary><div class="article-settings-grid">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) < 0; }), data) + '</div></details>';
+  var main = ['judul','kategori','subkategori','tanggal','penulis','foto','ringkasan','isi','lampiran','lead','caption','info'];
+  var media = ['foto_tambahan','video'];
+  return '<div class="article-core">' + formHTML(F.filter(function (f) { return main.indexOf(f.k) >= 0; }), data) + '</div>' +
+    '<section class="article-media" aria-labelledby="article-media-title"><div class="article-media-head"><h3 id="article-media-title">Dokumentasi kegiatan organisasi</h3><p>Tambahkan foto kegiatan dan tautkan video sumber dari YouTube bila tersedia.</p></div><div class="article-media-grid">' +
+    formHTML(F.filter(function (f) { return media.indexOf(f.k) >= 0; }), data) + '</div></section>' +
+    '<section class="article-tags" aria-labelledby="article-tags-title"><div class="article-media-head"><h3 id="article-tags-title">Tag artikel</h3><p>Gunakan beberapa kata kunci yang benar-benar berkaitan dengan isi artikel.</p></div>' +
+    formHTML(F.filter(function (f) { return f.k === 'tag'; }), data) + '</section>' +
+    '<p class="article-auto-note">Slug dibuat otomatis dari judul. Judul dan ringkasan dipakai sebagai metadata pencarian; pengaturan tambahan pada artikel lama tetap tersimpan.</p>';
 }
 /* Baris taksonomi dari Pengaturan > Kategori & Subkategori.
    null berarti pengaturan belum pernah disimpan (pakai daftar bawaan);
@@ -332,16 +344,37 @@ function articleInlineHTML(s) {
      '<' menjadi &lt; dan penanda tidak akan pernah cocok. Hanya angka 12–72
      dan arah yang dikenal yang diterima; sisanya diperlakukan sebagai teks. */
   var marks = [];
-  function mark(open, body) { var i = marks.length; marks.push(open); return '\u0001' + i + '\u0001' + body + '\u0002'; }
-  raw = raw.replace(/<(size=(\d{2})|align=(left|center|right))>(.*?)<\/(?:size|align)>/g, function (all, attr, px, al, body) {
-    if (px) { var n = +px; return n >= 12 && n <= 72 ? mark('<span data-fs="' + n + '">', body) : body; }
-    return mark('<span data-al="' + al + '">', body);
+  var token = /<(size=(\d{2})|align=(left|center|right))>|<\/(size|align)>/g, pairs = [], badCloses = [], stack = [], match;
+  while ((match = token.exec(raw))) {
+    var opening = match[1] != null, type = opening ? (match[1].indexOf('size=') === 0 ? 'size' : 'align') : match[4];
+    var valid = opening && (type === 'size' ? (+match[2] >= 12 && +match[2] <= 72) : true);
+    if (opening && valid) stack.push({ type: type, start: match.index, end: token.lastIndex, value: type === 'size' ? +match[2] : match[3] });
+    else if (!opening) {
+      if (stack.length && stack[stack.length - 1].type === type) pairs.push({ open: stack.pop(), start: match.index, end: token.lastIndex });
+      else badCloses.push({ start: match.index, end: token.lastIndex });
+    }
+  }
+  var repl = [];
+  pairs.forEach(function (pair) {
+    var op = pair.open, value = op.value;
+    marks.push(op.type === 'size' ? '<span data-fs="' + value + '">' : '<span data-al="' + value + '">');
+    repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+    repl.push({ start: pair.start, end: pair.end, text: '\u0002' });
   });
+  stack.forEach(function (op) {
+    marks.push(op.type === 'size' ? '<span data-fs="' + op.value + '">' : '<span data-al="' + op.value + '">');
+    repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+  });
+  badCloses.forEach(function (close) { repl.push({ start: close.start, end: close.end, text: '' }); });
+  if (stack.length) repl.push({ start: raw.length, end: raw.length, text: new Array(stack.length + 1).join('\u0002') });
+  repl.sort(function (a, b) { return b.start - a.start; }).forEach(function (r) { raw = raw.slice(0, r.start) + r.text + raw.slice(r.end); });
   return esc(raw)
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, '<span class="arabic-text" lang="ar" dir="rtl">$&</span>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, label, url) { return '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>'; })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>')
     .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
     .replace(/\u0002/g, '</span>');
 }
@@ -502,8 +535,8 @@ function articleMarkdownHTML(s) {
     if (tbl) return tbl;
     if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
     if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + articleInlineHTML(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
-    if (lines.every(function (line) { return /^\s*&gt;\s?/.test(esc(line)); })) return '<blockquote><p>' + lines.map(function (line) { return articleInlineHTML(line.replace(/^\s*>\s?/, '')); }).join('<br>') + '</p></blockquote>';
-    return '<p>' + lines.map(articleInlineHTML).join('<br>') + '</p>';
+    if (lines.every(function (line) { return /^\s*&gt;\s?/.test(esc(line)); })) return '<blockquote><p>' + articleInlineHTML(lines.map(function (line) { return line.replace(/^\s*>\s?/, ''); }).join('\n')) + '</p></blockquote>';
+    return '<p>' + articleInlineHTML(lines.join('\n')) + '</p>';
   }).join('');
   /* Tabel di akhir artikel: sediakan paragraf kosong agar kursor bisa
      diletakkan setelah tabel saat artikel dibuka kembali. Paragraf kosong
@@ -994,7 +1027,7 @@ async function viewEdit(key, id) {
         if (!a._missing && !a.published) label += ' (menunggu persetujuan)';
         return { v: a.id, l: label };
       });
-      fp.h = list.length ? 'Pilih profil penulis. Nama, bidang, pendidikan, dan pengalaman penulis tampil di artikel.' : 'Belum ada profil penulis. Minta penulis mengisi menu Profil Saya.';
+      fp.h = list.length ? 'Pilih nama penulis untuk kredit singkat di dekat judul artikel.' : 'Belum ada profil penulis. Artikel akan memakai kredit redaksi.';
       return fp;
     }
     return f;
@@ -1188,15 +1221,18 @@ function viewSet(key) {
 }
 async function viewStaff() {
   if (!isAdmin()) return noAccess();
-  var r = await sb.from('staff').select('email,role,nama,prnu').order('created_at', { ascending: true }); if (r.error) return toast(errMsg(r.error), 1); S.staff = r.data || [];
-  shell('Pengelola', 'staff', '<div class="note ok">Peran: <b>Super Admin</b> mengelola seluruh situs dan pengelola; <b>Pengurus / Editor</b> mengelola berita umum, agenda, video, galeri, kegiatan pilihan, dan majelis; <b>Jurnalis</b> membuat usulan Jurnal Literasi dan Opini, yang perlu ditinjau Pengurus sebelum terbit; <b>Ustadz</b> mengelola Tanya Jawab Agama. Pengurus ranting hanya dapat memverifikasi anggota di ranting yang ditetapkan lewat kolom <code>staff.prnu</code>.</div><div class="panel"><table><thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Ranting verifikasi</th><th></th></tr></thead><tbody>' +
-    S.staff.map(function (s) { var known = ['super_admin','pengurus','jurnalis','ustadz'].indexOf(s.role) >= 0; return '<tr><td>' + esc(s.email) + '</td><td>' + esc(s.nama || '') + '</td><td><select data-role="' + esc(s.email) + '">' + (known ? '' : '<option value="" selected>' + esc(roleName(s.role)) + ' (peran tidak dikenal)</option>') + ['super_admin','pengurus','jurnalis','ustadz'].map(function (role) { return '<option value="' + role + '"' + (s.role === role ? ' selected' : '') + '>' + esc(roleName(role)) + '</option>'; }).join('') + '</select></td><td>' + (s.role === 'pengurus' ? '<select data-prnu="' + esc(s.email) + '"><option value="">Pilih ranting</option>' + RT.map(function (n, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '"' + (s.prnu === String(i + 1).padStart(2, '0') ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' : '—') + '</td><td class="a"><button class="act d" data-rm="' + esc(s.email) + '">Hapus</button></td></tr>'; }).join('') +
-    '</tbody></table></div><form class="panel form" id="sf" style="margin-top:16px"><h3>Tambah pengelola</h3><div class="fld"><label for="se">Email Google</label><input type="text" id="se" placeholder="nama@gmail.com"></div><div class="fld"><label for="sn">Nama</label><input type="text" id="sn"></div><div class="fld"><label for="sr">Peran</label><select id="sr"><option value="pengurus">Pengurus / Editor</option><option value="jurnalis">Jurnalis (Literasi &amp; Opini)</option><option value="ustadz">Ustadz (Tanya Jawab)</option><option value="super_admin">Super Admin</option></select></div><div class="fld" id="sprnu-w"><label for="sprnu">Ranting untuk verifikasi</label><select id="sprnu"><option value="">Pilih ranting</option>' + RT.map(function (n, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '">' + esc(n) + '</option>'; }).join('') + '</select><small>Wajib untuk peran Pengurus / Editor.</small></div><div class="foot"><button class="btn g" type="submit">Tambah</button></div></form>');
+  var r = await sb.from('staff').select('email,role,nama,prnu,konsultasi_role').order('created_at', { ascending: true }); if (r.error) return toast(errMsg(r.error), 1); S.staff = r.data || [];
+  shell('Pengelola', 'staff', '<div class="note ok">Peran: <b>Super Admin</b> mengelola seluruh situs dan pengelola; <b>Pengurus / Editor</b> mengelola berita umum, agenda, video, galeri, kegiatan pilihan, dan majelis; <b>Jurnalis</b> membuat usulan Jurnal Literasi dan Opini, yang perlu ditinjau Pengurus sebelum terbit; <b>Ustadz</b> mengelola Tanya Jawab Agama. Pengurus ranting hanya dapat memverifikasi anggota di ranting yang ditetapkan lewat kolom <code>staff.prnu</code>. Kolom <b>Akses Konsultasi</b> adalah job kedua yang terpisah dari peran CMS: akun Jurnalis, Pengurus, dan lainnya dapat sekaligus menjadi konsultan/reviewer/admin Konsultasi Agama.</div><div class="panel"><table><thead><tr><th>Email</th><th>Nama</th><th>Peran CMS</th><th>Akses Konsultasi</th><th>Ranting verifikasi</th><th></th></tr></thead><tbody>' +
+    S.staff.map(function (s) { var known = ['super_admin','pengurus','jurnalis','ustadz'].indexOf(s.role) >= 0; var kr = s.konsultasi_role || ''; var krKnown = KONSUL_ROLES.some(function (o) { return o[0] === kr; }); return '<tr><td>' + esc(s.email) + '</td><td>' + esc(s.nama || '') + '</td><td><select data-role="' + esc(s.email) + '">' + (known ? '' : '<option value="" selected>' + esc(roleName(s.role)) + ' (peran tidak dikenal)</option>') + ['super_admin','pengurus','jurnalis','ustadz'].map(function (role) { return '<option value="' + role + '"' + (s.role === role ? ' selected' : '') + '>' + esc(roleName(role)) + '</option>'; }).join('') + '</select></td><td><select data-konsul="' + esc(s.email) + '" aria-label="Akses Konsultasi ' + esc(s.email) + '">' + (krKnown ? '' : '<option value="' + esc(kr) + '" selected>' + esc(kr) + ' (tidak dikenal)</option>') + KONSUL_ROLES.map(function (o) { return '<option value="' + o[0] + '"' + (kr === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></td><td>' + (s.role === 'pengurus' ? '<select data-prnu="' + esc(s.email) + '"><option value="">Pilih ranting</option>' + RT.map(function (n, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '"' + (s.prnu === String(i + 1).padStart(2, '0') ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' : '—') + '</td><td class="a"><button class="act d" data-rm="' + esc(s.email) + '">Hapus</button></td></tr>'; }).join('') +
+    '</tbody></table></div><form class="panel form" id="sf" style="margin-top:16px"><h3>Tambah pengelola</h3><div class="fld"><label for="se">Email Google</label><input type="text" id="se" placeholder="nama@gmail.com"></div><div class="fld"><label for="sn">Nama</label><input type="text" id="sn"></div><div class="fld"><label for="sr">Peran CMS</label><select id="sr"><option value="pengurus">Pengurus / Editor</option><option value="jurnalis">Jurnalis (Literasi &amp; Opini)</option><option value="ustadz">Ustadz (Tanya Jawab)</option><option value="super_admin">Super Admin</option></select></div><div class="fld"><label for="sk">Akses Konsultasi (opsional)</label><select id="sk">' + KONSUL_ROLES.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('') + '</select><small>Job kedua selain peran CMS. Kosongkan bila akun tidak menjadi penjawab Konsultasi.</small></div><div class="fld" id="sprnu-w"><label for="sprnu">Ranting untuk verifikasi</label><select id="sprnu"><option value="">Pilih ranting</option>' + RT.map(function (n, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '">' + esc(n) + '</option>'; }).join('') + '</select><small>Wajib untuk peran Pengurus / Editor.</small></div><div class="foot"><button class="btn g" type="submit">Tambah</button></div></form>');
   $('#sr').onchange = function () { $('#sprnu-w').hidden = this.value !== 'pengurus'; };
   $('#sprnu-w').hidden = $('#sr').value !== 'pengurus';
   $$('[data-prnu]').forEach(function (s) { s.onchange = async function () { try { var r2 = await sb.from('staff').update({ prnu: s.value || null }).eq('email', s.getAttribute('data-prnu')).select('email').single(); if (r2.error) throw r2.error; toast('Wilayah verifikasi disimpan.'); } catch (er) { toast(errMsg(er), 1); } }; });
   $$('[data-role]').forEach(function (s) { s.onchange = async function () { try { var email = s.getAttribute('data-role'), person = S.staff.filter(function (x) { return x.email === email; })[0]; if (person && person.role === 'super_admin' && s.value !== 'super_admin') { toast('Promosikan Super Admin lain sebelum menurunkan peran ini.', 1); return viewStaff(); } if (s.value === 'pengurus' && !(person && person.prnu)) { toast('Pilih dan simpan ranting verifikasi sebelum menjadikan akun ini Pengurus.', 1); return viewStaff(); } var r2 = await sb.from('staff').update({ role: s.value }).eq('email', email).select('email').single(); if (r2.error) throw r2.error; toast('Peran diubah.'); viewStaff(); } catch (er) { toast(errMsg(er), 1); } }; });
-  $('#sf').onsubmit = async function (e) { e.preventDefault(); var em = $('#se').value.trim().toLowerCase(), role = $('#sr').value, prnu = $('#sprnu').value; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Email tidak valid.', 1); if (role === 'pengurus' && !prnu) return toast('Pilih ranting yang menjadi wilayah verifikasi.', 1); try { var r2 = await sb.from('staff').insert({ email: em, nama: $('#sn').value.trim(), role: role, prnu: role === 'pengurus' ? prnu : null }).select('email').single(); if (r2.error) throw r2.error; toast('Pengelola ditambahkan.'); viewStaff(); } catch (er) { toast(errMsg(er), 1); } };
+  /* Job kedua: akses Konsultasi. Peran CMS tidak disentuh, sehingga akun
+     Jurnalis/Pengurus dapat dirangkap sebagai penjawab Konsultasi. */
+  $$('[data-konsul]').forEach(function (s) { s.onchange = async function () { try { var email = s.getAttribute('data-konsul'), v = s.value || null; var r2 = await sb.from('staff').update({ konsultasi_role: v }).eq('email', email).select('email').single(); if (r2.error) throw r2.error; toast(v ? 'Akses Konsultasi disimpan: ' + konsulName(v) + '.' : 'Akses Konsultasi dilepas.'); viewStaff(); } catch (er) { toast(errMsg(er), 1); } }; });
+  $('#sf').onsubmit = async function (e) { e.preventDefault(); var em = $('#se').value.trim().toLowerCase(), role = $('#sr').value, prnu = $('#sprnu').value, konsul = $('#sk').value || null; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Email tidak valid.', 1); if (role === 'pengurus' && !prnu) return toast('Pilih ranting yang menjadi wilayah verifikasi.', 1); try { var r2 = await sb.from('staff').insert({ email: em, nama: $('#sn').value.trim(), role: role, prnu: role === 'pengurus' ? prnu : null, konsultasi_role: konsul }).select('email').single(); if (r2.error) throw r2.error; toast('Pengelola ditambahkan' + (konsul ? ' dengan akses Konsultasi.' : '.')); viewStaff(); } catch (er) { toast(errMsg(er), 1); } };
   $$('[data-rm]').forEach(function (b) { b.onclick = async function () { if (!confirm('Hapus pengelola ' + b.getAttribute('data-rm') + '?')) return; var email = b.getAttribute('data-rm'), person = S.staff.filter(function (x) { return x.email === email; })[0]; if (person && person.role === 'super_admin' && S.staff.filter(function (x) { return x.role === 'super_admin'; }).length < 2) { toast('Super Admin terakhir tidak dapat dihapus.', 1); return; } try { var r2 = await sb.from('staff').delete().eq('email', email); if (r2.error) throw r2.error; toast('Dihapus.'); viewStaff(); } catch (er) { toast(errMsg(er), 1); } }; });
 }
 async function viewMembers(status) {

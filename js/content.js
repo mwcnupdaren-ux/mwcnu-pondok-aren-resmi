@@ -102,16 +102,37 @@
     function inline(value) {
       /* Penanda gaya dikenali sebelum escaping (lihat articleInlineHTML). */
       var marks = [];
-      function mark(open, body) { var i = marks.length; marks.push(open); return '\u0001' + i + '\u0001' + body + '\u0002'; }
-      var raw = String(value == null ? '' : value).replace(/<(size=(\d{2})|align=(left|center|right))>(.*?)<\/(?:size|align)>/g, function (all, attr, px, al, body) {
-        if (px) { var n = +px; return n >= 12 && n <= 72 ? mark('<span data-fs="' + n + '">', body) : body; }
-        return mark('<span data-al="' + al + '">', body);
+      var raw = String(value == null ? '' : value), token = /<(size=(\d{2})|align=(left|center|right))>|<\/(size|align)>/g, pairs = [], badCloses = [], stack = [], match;
+      while ((match = token.exec(raw))) {
+        var opening = match[1] != null, type = opening ? (match[1].indexOf('size=') === 0 ? 'size' : 'align') : match[4];
+        var valid = opening && (type === 'size' ? (+match[2] >= 12 && +match[2] <= 72) : true);
+        if (opening && valid) stack.push({ type: type, start: match.index, end: token.lastIndex, value: type === 'size' ? +match[2] : match[3] });
+        else if (!opening) {
+          if (stack.length && stack[stack.length - 1].type === type) pairs.push({ open: stack.pop(), start: match.index, end: token.lastIndex });
+          else badCloses.push({ start: match.index, end: token.lastIndex });
+        }
+      }
+      var repl = [];
+      pairs.forEach(function (pair) {
+        var op = pair.open;
+        marks.push(op.type === 'size' ? '<span data-fs="' + op.value + '">' : '<span data-al="' + op.value + '">');
+        repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+        repl.push({ start: pair.start, end: pair.end, text: '\u0002' });
       });
+      stack.forEach(function (op) {
+        marks.push(op.type === 'size' ? '<span data-fs="' + op.value + '">' : '<span data-al="' + op.value + '">');
+        repl.push({ start: op.start, end: op.end, text: '\u0001' + (marks.length - 1) + '\u0001' });
+      });
+      badCloses.forEach(function (close) { repl.push({ start: close.start, end: close.end, text: '' }); });
+      if (stack.length) repl.push({ start: raw.length, end: raw.length, text: new Array(stack.length + 1).join('\u0002') });
+      repl.sort(function (a, b) { return b.start - a.start; }).forEach(function (r) { raw = raw.slice(0, r.start) + r.text + raw.slice(r.end); });
       return M.esc(raw)
+        .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, '<span class="arabic-text" lang="ar" dir="rtl">$&</span>')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, label, url) { return '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>'; })
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/~~(.+?)~~/g, '<s>$1</s>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br>')
         .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
         .replace(/\u0002/g, '</span>');
     }
@@ -122,8 +143,8 @@
       if (tbl) return tbl;
       if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
       if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
-      if (lines.every(function (line) { return /^\s*>\s?/.test(line); })) return '<blockquote><p>' + lines.map(function (line) { return inline(line.replace(/^\s*>\s?/, '')); }).join('<br>') + '</p></blockquote>';
-      return '<p>' + lines.map(inline).join('<br>') + '</p>';
+      if (lines.every(function (line) { return /^\s*>\s?/.test(line); })) return '<blockquote><p>' + inline(lines.map(function (line) { return line.replace(/^\s*>\s?/, ''); }).join('\n')) + '</p></blockquote>';
+      return '<p>' + inline(lines.join('\n')) + '</p>';
     }).join('');
   };
   M.set = function (k) { var D = M.D; return D && D.set ? D.set[k] || null : null; };
@@ -225,7 +246,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=92' : '/js/app.js?v=92');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=95' : '/js/app.js?v=95');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }

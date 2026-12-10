@@ -18,6 +18,14 @@ alter table public.staff drop constraint if exists staff_role_allowed;
 update public.staff set role = case role when 'admin' then 'super_admin' when 'editor' then 'pengurus' else role end;
 alter table public.staff add constraint staff_role_allowed check (role in ('super_admin','pengurus','jurnalis','ustadz'));
 
+-- Job kedua (terpisah dari peran CMS): akses Konsultasi Agama. Nama kolom ini
+-- juga ditambahkan oleh patch-2026-12-07-peran-ganda-konsultasi.sql dan
+-- disinkronkan ke consultation_staff_roles oleh trigger staff_sync_konsultasi.
+alter table public.staff add column if not exists konsultasi_role text;
+alter table public.staff drop constraint if exists staff_konsultasi_role_allowed;
+alter table public.staff add constraint staff_konsultasi_role_allowed
+  check (konsultasi_role is null or konsultasi_role in ('konsultan','reviewer','admin_konsultasi'));
+
 -- Peran pengguna yang sedang login (berdasarkan email akun Google-nya)
 create or replace function public.staff_role() returns text
 language sql stable security definer set search_path = public as $$

@@ -6,6 +6,11 @@
 -- RLS & hak akses diatur di 003_security (jalankan segera setelah file ini).
 -- ============================================================================
 
+-- Struktur `consultation_staff_roles` di dokumen ini tetap satu baris per email
+-- (peran konsultasi tunggal). Akses Konsultasi untuk akun yang sudah punya peran
+-- CMS dikelola lewat `staff.konsultasi_role` — lihat
+-- supabase/patch-2026-12-07-peran-ganda-konsultasi.sql.
+
 -- ==========================================================================
 -- A. REFERENSI & HAK AKSES
 -- ==========================================================================

@@ -4,15 +4,39 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wvfcifqolohfipvepxss.s
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_ZFDHQDhZfHmKeH7elEOv7g_UV83GXR7';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function inline(text){
+  let raw=String(text==null?'':text),marks=[],token=/<(size=(\d{2})|align=(left|center|right))>|<\/(size|align)>/g,stack=[],pairs=[],badCloses=[],match;
+  while((match=token.exec(raw))){
+    const opening=match[1]!=null,type=opening?(match[1].startsWith('size=')?'size':'align'):match[4];
+    const valid=opening&&(type==='size'?(+match[2]>=12&&+match[2]<=72):true);
+    if(opening&&valid)stack.push({type,start:match.index,end:token.lastIndex,value:type==='size'?+match[2]:match[3]});
+    else if(!opening){
+      if(stack.length&&stack[stack.length-1].type===type)pairs.push({open:stack.pop(),start:match.index,end:token.lastIndex});
+      else badCloses.push({start:match.index,end:token.lastIndex});
+    }
+  }
+  const repl=[];
+  pairs.forEach(pair=>{
+    const op=pair.open,tag=op.type==='size'?`<span data-fs="${op.value}" style="font-size:${op.value}px">`:`<span data-al="${op.value}" style="display:block;text-align:${op.value}">`;
+    marks.push(tag);repl.push({start:op.start,end:op.end,text:`\u0001${marks.length-1}\u0001`},{start:pair.start,end:pair.end,text:'\u0002'});
+  });
+  stack.forEach(op=>{
+    const tag=op.type==='size'?`<span data-fs="${op.value}" style="font-size:${op.value}px">`:`<span data-al="${op.value}" style="display:block;text-align:${op.value}">`;
+    marks.push(tag);repl.push({start:op.start,end:op.end,text:`\u0001${marks.length-1}\u0001`});
+  });
+  badCloses.forEach(close=>repl.push({start:close.start,end:close.end,text:''}));
+  if(stack.length)repl.push({start:raw.length,end:raw.length,text:new Array(stack.length+1).join('\u0002')});
+  repl.sort((a,b)=>b.start-a.start).forEach(r=>{raw=raw.slice(0,r.start)+r.text+raw.slice(r.end)});
+  return esc(raw).replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g,'<span class="arabic-text" lang="ar" dir="rtl">$&</span>')
+    .replace(/\*\*([\s\S]+?)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/\n/g,'<br>')
+    .replace(/\u0001(\d+)\u0001/g,(_,i)=>marks[+i]||'').replace(/\u0002/g,'</span>');
+}
 function rich(text){
-  let t = esc(text||'');
-  t = t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
-  t = t.replace(/\*([^*]+)\*/g,'<em>$1</em>');
-  return t.split(/\n\s*\n/).filter(b=>b.trim()).map(b=>{
+  return String(text||'').replace(/\r/g,'').split(/\n\s*\n/).filter(b=>b.trim()).map(b=>{
     const lines=b.split('\n');
-    if(lines.every(l=>/^\s*[-*]\s+/.test(l))) return '<ul>'+lines.map(l=>'<li>'+l.replace(/^\s*[-*]\s+/,'')+'</li>').join('')+'</ul>';
-    if(lines.every(l=>/^\s*\d+[.)]\s+/.test(l))) return '<ol>'+lines.map(l=>'<li>'+l.replace(/^\s*\d+[.)]\s+/,'')+'</li>').join('')+'</ol>';
-    return '<p>'+lines.join('<br>')+'</p>';
+    if(lines.every(l=>/^\s*[-*]\s+/.test(l)))return '<ul>'+lines.map(l=>'<li>'+inline(l.replace(/^\s*[-*]\s+/,''))+'</li>').join('')+'</ul>';
+    if(lines.every(l=>/^\s*\d+[.)]\s+/.test(l)))return '<ol>'+lines.map(l=>'<li>'+inline(l.replace(/^\s*\d+[.)]\s+/,''))+'</li>').join('')+'</ol>';
+    return '<p>'+inline(lines.join('\n'))+'</p>';
   }).join('');
 }
 function validSlug(s){ return typeof s==='string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) && s.length<=100; }
