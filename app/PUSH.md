@@ -5,9 +5,9 @@ untuk pemberitahuan **postingan baru**, **komentar**, **suka**, dan kabar resmi.
 
 > **Status proyek ini (10 Des 2026):** fungsi `push-notify` sudah di-deploy ke
 > proyek `wvfcifqolohfipvepxss` dengan `--no-verify-jwt`, empat rahasia FCM
-> sudah diset, dan pengiriman uji berhasil diterima perangkat
-> (`{"sent":1,"failed":0}`). Yang masih tersisa: membuat empat Database Webhook
-> di langkah 5.
+> sudah diset, empat trigger webhook database sudah dibuat, dan pengiriman uji
+> berhasil diterima perangkat (`{"sent":1,"failed":0}`). Jalur webhook juga
+> sudah diuji: `pg_net` menerima respons `200` dari Edge Function.
 
 > **Penting:** tanpa langkah di bawah, aplikasi tetap berjalan normal dengan
 > notifikasi lokal (pengumuman, kabar terbaru, balasan konsultasi, pengingat
@@ -111,26 +111,50 @@ npx supabase secrets set "WEBHOOK_SECRET=$secret" `
 
 ---
 
-## 5. Pasang Database Webhook
+## 5. Pasang webhook database
 
-Supabase Dashboard → **Database** → **Webhooks** → **Create a new hook**.
-Buat empat webhook dengan header yang sama:
+Webhook **tidak** memakai menu Dashboard. Di proyek ini dipakai trigger
+database + `pg_net`, karena skema `supabase_functions` belum tersedia. Jalankan
+`supabase/social_002_push_webhooks.sql` di **Supabase → SQL Editor** (atau lewat
+Management API). Skrip itu membuat:
 
-| Nama | Tabel | Kejadian | Tipe |
-|---|---|---|---|
-| `push-posts` | `public.posts` | Insert | HTTP Request |
-| `push-comments` | `public.post_comments` | Insert | HTTP Request |
-| `push-likes` | `public.post_likes` | Insert | HTTP Request |
-| `push-kabar` | `public.content_items` | Insert | HTTP Request |
+| Trigger | Tabel | Kejadian |
+|---|---|---|
+| `push_posts` | `public.posts` | Insert |
+| `push_comments` | `public.post_comments` | Insert |
+| `push_likes` | `public.post_likes` | Insert |
+| `push_kabar` | `public.content_items` | Insert |
 
-Untuk keempatnya:
+Sebelum trigger aktif, simpan rahasia sekali saja di **Supabase Vault**:
 
-- **URL:** `https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify`
-- **Method:** `POST`
-- **Headers:**
-  - `Content-Type`: `application/json`
-  - `x-webhook-secret`: sama dengan `WEBHOOK_SECRET`
-- **Body:** payload bawaan Supabase (whole record).
+```sql
+select vault.create_secret(
+  '<WEBHOOK_SECRET>',
+  'push_webhook_secret',
+  'Header x-webhook-secret untuk Edge Function push-notify'
+);
+```
+
+Trigger `public.push_notify_hook()` membaca rahasia itu saat runtime, menyusun
+payload `type`/`table`/`schema`/`record`/`old_record`, lalu memanggil
+`net.http_post` ke:
+
+`https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify`
+
+Rahasia **tidak** ditulis di kode aplikasi maupun di repo. File
+`supabase/social_002_push_webhooks.sql` hanya berisi placeholder.
+
+Periksa trigger dan respons pengiriman:
+
+```sql
+select tgname, tgrelid::regclass as tabel, tgenabled
+from pg_trigger
+where tgname in ('push_posts','push_comments','push_likes','push_kabar');
+
+select id, status_code, left(content, 300), error_msg, created
+from net._http_response
+order by id desc limit 5;
+```
 
 Webhook `post_likes` dan `post_comments` hanya memberi tahu pemilik postingan.
 Webhook `posts` memberi tahu semua pengguna lain yang mengaktifkan
@@ -171,6 +195,8 @@ curl -X POST "https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify"
   `post`, `berita`, `komentar`, `suka`.
 - Saat pengguna keluar, token perangkat dihapus dari database.
 - Service account Firebase **hanya** berada di Edge Function (secret).
+- Rahasia webhook disimpan di Supabase Vault (`push_webhook_secret`) dan
+  dibaca oleh trigger `public.push_notify_hook()`.
 - Edge Function menolak permintaan tanpa `x-webhook-secret`.
 - Token yang ditolak FCM (`UNREGISTERED`/`NOT_FOUND`) dibersihkan otomatis.
 - Bucket `komunitas` hanya mengizinkan unggah ke folder `<uid>/` pemilik.
@@ -187,6 +213,8 @@ curl -X POST "https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify"
 | Token tidak tersimpan | Pengguna belum masuk, izin ditolak, atau migrasi `push_tokens` belum dijalankan |
 | `401` dari fungsi | Header `x-webhook-secret` berbeda dengan secret |
 | `500 Kredensial FCM belum diatur` | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` belum diset |
+| Trigger ada tetapi tidak ada push | Periksa `select * from net._http_response order by id desc limit 5;`; rahasia Vault harus sama dengan `WEBHOOK_SECRET` |
+| `schema "supabase_functions" does not exist` | Proyek ini memakai trigger `pg_net` (lihat langkah 5), bukan Webhook Dashboard |
 | Notifikasi tidak berbunyi | Kanal Android dimatikan pengguna; cek pengaturan kanal `linimasa`/`aktivitas` |
 | Ketuk notifikasi tidak membuka halaman | Data `url` harus berupa path internal, mis. `/beranda` |
 
@@ -194,7 +222,15 @@ curl -X POST "https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify"
 
 ## 9. Rollback
 
-1. Nonaktifkan webhook di Dashboard.
+1. Hapus trigger dan fungsi webhook:
+   ```sql
+   drop trigger if exists push_posts on public.posts;
+   drop trigger if exists push_comments on public.post_comments;
+   drop trigger if exists push_likes on public.post_likes;
+   drop trigger if exists push_kabar on public.content_items;
+   drop function if exists public.push_notify_hook();
+   delete from vault.secrets where name = 'push_webhook_secret';
+   ```
 2. Set `pushEnabled: false` di `app/www/js/config.js` lalu build ulang.
 3. (Opsional) Hapus tabel `post_likes`, `post_comments`, `posts`,
    `push_tokens` dan bucket `komunitas` **hanya bila** data linimasa memang
