@@ -3,6 +3,12 @@
 Panduan ini menghubungkan aplikasi Android dengan Firebase Cloud Messaging (FCM)
 untuk pemberitahuan **postingan baru**, **komentar**, **suka**, dan kabar resmi.
 
+> **Status proyek ini (10 Des 2026):** fungsi `push-notify` sudah di-deploy ke
+> proyek `wvfcifqolohfipvepxss` dengan `--no-verify-jwt`, empat rahasia FCM
+> sudah diset, dan pengiriman uji berhasil diterima perangkat
+> (`{"sent":1,"failed":0}`). Yang masih tersisa: membuat empat Database Webhook
+> di langkah 5.
+
 > **Penting:** tanpa langkah di bawah, aplikasi tetap berjalan normal dengan
 > notifikasi lokal (pengumuman, kabar terbaru, balasan konsultasi, pengingat
 > agenda/kas). Fitur push hanya tambahan, bukan syarat aplikasi berjalan.
@@ -72,6 +78,11 @@ supabase login
 supabase link --project-ref wvfcifqolohfipvepxss
 supabase functions deploy push-notify --no-verify-jwt
 ```
+
+Catatan CLI v3.5+: `supabase/config.toml` memakai `[local_smtp]`, bukan
+`[inbucket]`; nilai lama membuat perintah `secrets set` gagal. Perintah
+`secrets set` dan `functions deploy` juga meminta konfirmasi tambahan saat
+dijalankan oleh agen, jadi tambahkan `--yes`.
 
 Atur rahasia (ganti nilainya dengan milik Anda):
 
@@ -144,7 +155,12 @@ curl -X POST "https://wvfcifqolohfipvepxss.supabase.co/functions/v1/push-notify"
 ```
 
 5. Buat postingan dari akun lain; akun pertama harus menerima notifikasi.
-6. Ketuk notifikasi → aplikasi terbuka di Beranda (linimasa).
+6. Ketuk notifikasi → aplikasi terbuka di **Linimasa** untuk postingan,
+   komentar, dan suka; **Beranda** untuk pesan uji; dan halaman berita untuk
+   kabar baru.
+7. Ikon status bar memakai `ic_stat_mwc` (siluet masjid). Jika diganti, ubah
+   juga `android.notification.icon` di `supabase/functions/push-notify/index.ts`
+   lalu deploy ulang.
 
 ---
 

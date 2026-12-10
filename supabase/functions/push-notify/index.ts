@@ -263,7 +263,7 @@ Deno.serve(async (req) => {
       data,
       android: {
         priority: 'HIGH',
-        notification: { channel_id: kanal, color: '#168250' },
+        notification: { channel_id: kanal, color: '#168250', icon: 'ic_stat_mwc' },
       },
     }).then((r) => ({ ...r, token: String(row.token) })).catch(() => ({
       ok: false, status: 0, token: String(row.token), text: '',
