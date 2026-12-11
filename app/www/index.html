@@ -44,6 +44,24 @@
   </div>
 </div>
 
+<script>
+/* Sampul harus bisa ditutup sejak awal, sebelum js/app.js selesai dimuat.
+   Tanpa ini, ketukan pertama pada peluncuran dingin tampak tidak merespons. */
+(function () {
+  function tutup() {
+    var c = document.getElementById('cover');
+    if (!c || c.hidden || c.classList.contains('out')) return;
+    c.classList.add('out');
+    document.body.classList.remove('cover-open');
+    setTimeout(function () { if (c) c.hidden = true; }, 560);
+  }
+  var a = document.getElementById('cover-enter');
+  var b = document.getElementById('cover-skip');
+  if (a) a.addEventListener('click', tutup);
+  if (b) b.addEventListener('click', tutup);
+})();
+</script>
+
 <div class="app" id="app" aria-live="polite">
   <div class="boot">
     <img src="assets/logo.png" alt="" width="56" height="56">
