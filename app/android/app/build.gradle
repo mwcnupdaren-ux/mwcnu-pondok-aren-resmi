@@ -16,14 +16,25 @@ if (keystorePropertiesFile.exists()) {
 }
 def hasReleaseSigning = keystorePropertiesFile.exists() && keystoreProperties['storeFile']
 
+/* Nomor versi dibaca dari android/version.properties (satu sumber).
+   Naikkan versionCode setiap APK keluar dari komputer; versionName hanya label. */
+def versionProperties = new Properties()
+def versionPropertiesFile = rootProject.file('version.properties')
+if (!versionPropertiesFile.exists()) {
+    throw new GradleException('android/version.properties tidak ditemukan')
+}
+versionPropertiesFile.withInputStream { versionProperties.load(it) }
+def appVersionCode = (versionProperties['versionCode'] ?: '1').toInteger()
+def appVersionName = versionProperties['versionName'] ?: '1.0.0'
+
 android {
     namespace = "id.or.mwcnupondokaren.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "id.or.mwcnupondokaren.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
