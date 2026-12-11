@@ -434,6 +434,10 @@
 
   function menuPost(id) {
     U.sheet('Postingan', '<div class="list flat">' +
+      '<button type="button" class="row" data-act="edit-post">' +
+        '<span class="box tone-lay">' + U.ic('edit') + '</span>' +
+        '<span class="grow"><b>Edit postingan</b><small>Perbaiki teks yang sudah tayang</small></span>' +
+      '</button>' +
       '<button type="button" class="row" data-act="hapus-post">' +
         '<span class="box tone-dar">' + U.ic('trash') + '</span>' +
         '<span class="grow"><b>Hapus postingan</b><small>Hilangkan dari linimasa jamaah</small></span>' +
@@ -441,10 +445,83 @@
     var body = document.getElementById('sheet-body');
     if (!body) return;
     body.onclick = function (e) {
+      if (e.target.closest('[data-act="edit-post"]')) { U.closeSheet(); editPostingan(id); return; }
       if (!e.target.closest('[data-act="hapus-post"]')) return;
       U.closeSheet();
       hapusPostingan(id);
     };
+  }
+
+  /* Edit teks postingan yang sudah tayang. Foto dibiarkan apa adanya;
+     teks boleh dikosongkan hanya bila postingan masih punya foto. */
+  function editPostingan(id) {
+    var p = itemOf(id);
+    if (!p) return;
+    U.sheet('Edit postingan',
+      '<form id="edit-post-form" novalidate>' +
+        '<label class="fld"><span>Teks postingan</span>' +
+          '<textarea id="edit-post-body" rows="6" maxlength="2000" ' +
+            'placeholder="Tulis teks postingan…">' + U.esc(p.body || '') + '</textarea>' +
+        '</label>' +
+        '<p class="form-msg" id="edit-post-msg" role="status"></p>' +
+        '<div class="sheet-actions">' +
+          '<button type="button" class="btn out" data-act="edit-cancel">Batal</button>' +
+          '<button type="submit" class="btn" id="edit-post-save">Simpan</button>' +
+        '</div>' +
+      '</form>');
+    var body = document.getElementById('sheet-body');
+    if (!body) return;
+    var form = body.querySelector('#edit-post-form');
+    var ta = body.querySelector('#edit-post-body');
+    var msg = body.querySelector('#edit-post-msg');
+    body.onclick = function (e) {
+      if (e.target.closest('[data-act="edit-cancel"]')) U.closeSheet();
+    };
+    if (form) form.onsubmit = function (e) { e.preventDefault(); simpanEdit(id, ta, msg); };
+    if (ta) setTimeout(function () {
+      ta.focus();
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (err) {}
+    }, 120);
+  }
+
+  async function simpanEdit(id, ta, msg) {
+    var p = itemOf(id);
+    var teks = String((ta && ta.value) || '').trim();
+    function bad(t) { if (msg) { msg.textContent = t; msg.className = 'form-msg bad'; } }
+    if (!teks && !(p && p.image_url)) { bad('Tulis teks postingan terlebih dahulu.'); return; }
+    if (teks.length > 2000) { bad('Tulisan maksimal 2000 karakter.'); return; }
+    if (p && teks === String(p.body || '').trim()) { U.closeSheet(); return; }
+    var btn = document.getElementById('edit-post-save');
+    if (msg) { msg.textContent = 'Menyimpan…'; msg.className = 'form-msg'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+    try {
+      await MWC.api.editPost(id, teks);
+      if (p) p.body = teks;
+      U.closeSheet();
+      renderPost(id);
+      U.toast('Postingan diperbarui.');
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan'; }
+      var pesan = String((e && e.message) || '').toLowerCase();
+      if (pesan === 'session' || pesan.indexOf('jwt') > -1 || pesan.indexOf('401') > -1) {
+        bad('Sesi Anda berakhir. Masuk kembali untuk mengubah postingan.');
+      } else if (pesan.indexOf('row-level') > -1 || pesan.indexOf('permission') > -1) {
+        bad('Akun Anda tidak berhak mengubah postingan ini.');
+      } else {
+        bad('Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.');
+      }
+    }
+  }
+
+  /* Ganti hanya kartu postingan yang berubah; daftar lain tetap utuh. */
+  function renderPost(id) {
+    var p = itemOf(id);
+    var art = postEl(id);
+    if (!p || !art || !art.parentNode) return;
+    var wadah = document.createElement('div');
+    wadah.innerHTML = postHTML(p);
+    var baru = wadah.firstElementChild;
+    if (baru) art.parentNode.replaceChild(baru, art);
   }
 
   /* --------------------------------------------------------------- komposer */

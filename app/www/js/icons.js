@@ -232,6 +232,7 @@
       '<path d="M12 20.5S3.6 15.2 3.6 9.1A4.5 4.5 0 0 1 12 6.5a4.5 4.5 0 0 1 8.4 2.6c0 6.1-8.4 11.4-8.4 11.4z"/>',
     send: '<path d="M21 3.5 10.2 14.3M21 3.5l-7 17-3.8-6.2L4 10.5z"/>',
     dots: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    edit: '<path d="M4.5 19.5h4l10-10a2.83 2.83 0 0 0-4-4l-10 10z"/><path d="M13.5 6.5l4 4"/>',
     trash: '<path d="M4 7h16M9 7V5h6v2M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5"/>'
   };
 

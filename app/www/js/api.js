@@ -489,21 +489,31 @@
     });
   }
 
+  /* Hapus lunak lewat RPC: PATCH deleted_at ditolak RLS karena baris hasil
+     UPDATE tidak lagi lolos policy SELECT (deleted_at is null). RPC ini
+     memeriksa hak penulis lalu menulis deleted_at tanpa melewati RLS. */
   function deleteComment(id) {
-    return request('/rest/v1/post_comments?id=eq.' + encodeURIComponent(id), {
-      method: 'PATCH',
+    return request('/rest/v1/rpc/delete_comment', {
+      method: 'POST',
       auth: true,
-      prefer: 'return=minimal',
-      body: { deleted_at: new Date().toISOString() }
+      body: { p_id: id }
     });
   }
 
   function deletePost(id) {
+    return request('/rest/v1/rpc/delete_post', {
+      method: 'POST',
+      auth: true,
+      body: { p_id: id }
+    });
+  }
+
+  function editPost(id, body) {
     return request('/rest/v1/posts?id=eq.' + encodeURIComponent(id), {
       method: 'PATCH',
       auth: true,
       prefer: 'return=minimal',
-      body: { deleted_at: new Date().toISOString() }
+      body: { body: body }
     });
   }
 
@@ -725,6 +735,7 @@
     addComment: addComment,
     deleteComment: deleteComment,
     deletePost: deletePost,
+    editPost: editPost,
     sharePost: sharePost,
     uploadImage: uploadImage,
     deleteImage: deleteImage,

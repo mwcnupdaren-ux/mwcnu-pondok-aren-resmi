@@ -357,14 +357,74 @@ begin
 end;
 $$;
 
+-- Hapus lunak tidak bisa ditulis langsung lewat PATCH: baris hasil UPDATE harus
+-- tetap lolos policy SELECT (deleted_at is null), sehingga deleted_at justru
+-- ditolak. Kedua RPC ini memeriksa hak lalu menulis tanpa melewati RLS.
+create or replace function public.delete_post(p_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_author uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Harus masuk terlebih dahulu' using errcode = '28000';
+  end if;
+  select p.author_id into v_author from public.posts p where p.id = p_id;
+  if v_author is null then
+    return false;
+  end if;
+  if not coalesce(
+    v_author = auth.uid()
+    or public.is_admin()
+    or public.staff_role() in ('pengurus', 'editor'),
+    false
+  ) then
+    raise exception 'Tidak berhak menghapus postingan ini' using errcode = '42501';
+  end if;
+  update public.posts set deleted_at = now() where id = p_id and deleted_at is null;
+  return true;
+end;
+$$;
+
+create or replace function public.delete_comment(p_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_author uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Harus masuk terlebih dahulu' using errcode = '28000';
+  end if;
+  select c.author_id into v_author from public.post_comments c where c.id = p_id;
+  if v_author is null then
+    return false;
+  end if;
+  if v_author <> auth.uid() then
+    raise exception 'Tidak berhak menghapus komentar ini' using errcode = '42501';
+  end if;
+  update public.post_comments set deleted_at = now() where id = p_id and deleted_at is null;
+  return true;
+end;
+$$;
+
 revoke all on function public.feed_list(integer, timestamptz) from public, anon;
 revoke all on function public.feed_post(uuid) from public, anon;
 revoke all on function public.feed_comments(uuid) from public, anon;
 revoke all on function public.share_post(uuid) from public, anon;
+revoke all on function public.delete_post(uuid) from public, anon;
+revoke all on function public.delete_comment(uuid) from public, anon;
 grant execute on function public.feed_list(integer, timestamptz) to authenticated, service_role;
 grant execute on function public.feed_post(uuid) to authenticated, service_role;
 grant execute on function public.feed_comments(uuid) to authenticated, service_role;
 grant execute on function public.share_post(uuid) to authenticated, service_role;
+grant execute on function public.delete_post(uuid) to authenticated, service_role;
+grant execute on function public.delete_comment(uuid) to authenticated, service_role;
 
 -- ── 6) Ganti foto profil ───────────────────────────────────────────────
 -- Policy "own update" pada profiles hanya berlaku selama anggota belum

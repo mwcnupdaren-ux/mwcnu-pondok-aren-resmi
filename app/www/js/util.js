@@ -313,13 +313,17 @@
 
   /* ---------------------------------------------------------------- sheet */
   var sheetResolve = null;
+  var sheetTimer = null;
 
   function sheet(title, bodyHTML) {
     var wrap = document.getElementById('sheet');
     if (!wrap) return;
+    /* Batalkan pembersihan sheet sebelumnya: alur "tutup menu lalu buka
+       dialog lain" harus langsung tampil, bukan terhapus 220 ms kemudian. */
+    if (sheetTimer) { clearTimeout(sheetTimer); sheetTimer = null; }
+    wrap.hidden = false;
     document.getElementById('sheet-title').textContent = title || '';
     document.getElementById('sheet-body').innerHTML = bodyHTML || '';
-    wrap.hidden = false;
     document.body.classList.add('sheet-open');
     requestAnimationFrame(function () { wrap.classList.add('on'); });
     /* Fokus ke dialog, bukan ke tombol pertama: cincin fokus pada ubin
@@ -333,7 +337,9 @@
     if (!wrap || wrap.hidden) return;
     wrap.classList.remove('on');
     document.body.classList.remove('sheet-open');
-    setTimeout(function () {
+    if (sheetTimer) clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(function () {
+      sheetTimer = null;
       wrap.hidden = true;
       document.getElementById('sheet-body').innerHTML = '';
     }, 220);
