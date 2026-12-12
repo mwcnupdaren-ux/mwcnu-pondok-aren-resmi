@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya folder cache aplikasi yang dibagikan lewat FileProvider.
+     Jangan tambahkan external-path: aplikasi tidak pernah menulis ke
+     penyimpanan luar, dan path luas membuat berkas pengguna lain terbuka. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="cache" path="." />
 </paths>
