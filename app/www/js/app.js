@@ -42,9 +42,13 @@
   });
 
   function closeCover() {
-    if (!coverVisible()) return;
-    cover.classList.add('out');
-    document.body.classList.remove('cover-open');
+    if (!cover) return;
+    /* Skrip kecil di index.html bisa sudah menutup sampul lebih dulu.
+       Jangan berhenti di sini: status bar tetap harus diselaraskan. */
+    if (coverVisible()) {
+      cover.classList.add('out');
+      document.body.classList.remove('cover-open');
+    }
     setChrome(false);
     clearTimeout(coverTimer);
     coverTimer = setTimeout(function () { if (cover) cover.hidden = true; }, 560);
@@ -61,7 +65,7 @@
 
   if (cover) {
     cover.addEventListener('click', function (e) {
-      if (e.target.closest('#cover-enter, #cover-skip')) closeCover();
+      if (e.target.closest('#cover-enter')) closeCover();
     });
   }
   global.MWC_COVER = { show: showCover, close: closeCover };

@@ -16,13 +16,14 @@
     { id: 'kelola', label: 'Kelola', icon: 'bento', path: '/kelola', pengurus: true }
   ];
 
-  /* Anchor lama situs (#zis, #struktur, #daftar) bisa muncul di tautan artikel
-     atau konten CMS. Arahkan ke rute aplikasi yang setara agar tidak 404. */
+  /* Anchor lama situs (#zis, #struktur) bisa muncul di tautan artikel
+     atau konten CMS. Arahkan ke rute aplikasi yang setara agar tidak 404.
+     Catatan: /daftar sengaja tidak dialihkan karena rute itu dipakai
+     layar "Buat Akun" di aplikasi. */
   var ALIASES = {
     '/zis': '/zakat',
     '/struktur': '/pengurus',
     '/struktur-organisasi': '/pengurus',
-    '/daftar': '/kta',
     '/majelis/daftar': '/daftar-majelis',
     '/sejarah': '/halaman/sejarah',
     '/visi': '/halaman/visi'

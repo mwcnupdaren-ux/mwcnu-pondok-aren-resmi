@@ -31,7 +31,6 @@
 <div class="cover-screen" id="cover">
   <div class="cover-media" aria-hidden="true"></div>
   <div class="cover-shade" aria-hidden="true"></div>
-  <button type="button" class="cover-skip" id="cover-skip">Lewati</button>
   <div class="cover-panel">
     <span class="cover-badge">Aplikasi Resmi Jam’iyyah</span>
     <h1>MWCNU <em>Pondok Aren</em></h1>
@@ -40,7 +39,6 @@
     <button type="button" class="cover-enter" id="cover-enter">
       <span>Masuk Aplikasi</span><span class="cover-arrow" aria-hidden="true">&rarr;</span>
     </button>
-    <p class="cover-note">Kartu anggota digital · Kabar · Layanan warga</p>
   </div>
 </div>
 
@@ -56,9 +54,7 @@
     setTimeout(function () { if (c) c.hidden = true; }, 560);
   }
   var a = document.getElementById('cover-enter');
-  var b = document.getElementById('cover-skip');
   if (a) a.addEventListener('click', tutup);
-  if (b) b.addEventListener('click', tutup);
 })();
 </script>
 

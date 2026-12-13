@@ -10975,3 +10975,198 @@ header .rv,
 #kegiatan .kc>.kcard:nth-child(-n+2) .kbadge{top:10px!important;left:10px!important}
 @media(max-width:900px){#kegiatan .kc{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}#kegiatan .kc>.kcard{grid-column:auto!important}#kegiatan .kc>.kcard:nth-child(-n+2){display:flex!important;grid-column:auto!important;flex-direction:column!important}#kegiatan .kc>.kcard:nth-child(-n+2) .kph{height:auto!important;min-height:0!important;aspect-ratio:16/10!important}#kegiatan .kc>.kcard:nth-child(-n+2) .kb{padding:14px!important}}
 @media(max-width:620px){#kegiatan .kc{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}#kegiatan .kc>.kcard{grid-column:1!important}}
+
+/* ===============================================================
+   SAMBUTAN KETUA — potret berbingkai + tipografi editorial
+   Serif Cormorant Garamond untuk kutipan & penutup, Amiri untuk
+   salam pembuka, Inter/PJS untuk teks baca dan label.
+   =============================================================== */
+#sambutan{
+  background:
+    radial-gradient(760px 420px at 88% -120px,rgba(197,166,106,.12),transparent 62%),
+    radial-gradient(720px 400px at 6% 110%,rgba(0,107,60,.05),transparent 60%),
+    var(--bg-alt)!important;
+}
+:root:root[data-theme="dark"] #sambutan{
+  background:
+    radial-gradient(760px 420px at 88% -120px,rgba(197,166,106,.10),transparent 62%),
+    radial-gradient(720px 400px at 6% 110%,rgba(79,199,140,.05),transparent 60%),
+    var(--bg-alt)!important;
+}
+#sambutan .sam{
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)!important;
+  gap:clamp(44px,5.4vw,82px)!important;
+  align-items:center!important;
+}
+
+/* Foto: kartu berbingkai, nama di bawah foto */
+#sambutan .pf{
+  background:var(--surf)!important;
+  border:1px solid var(--line)!important;
+  border-radius:18px!important;
+  padding:10px 10px 0!important;
+  box-shadow:0 30px 64px -38px rgba(6,32,23,.42)!important;
+  overflow:hidden!important;
+}
+#sambutan .pf .pt{
+  aspect-ratio:4/5!important;
+  border-radius:11px!important;
+  background:#0A4A33!important;
+}
+#sambutan .pf .pt img{object-position:center 16%!important}
+#sambutan .pf .sig{
+  position:static!important;
+  left:auto!important;right:auto!important;bottom:auto!important;
+  margin:18px 8px 20px!important;
+  padding:0 4px!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  text-align:left!important;
+}
+#sambutan .pf .sig::before{
+  content:'';
+  display:block;
+  width:38px;height:2px;
+  margin-bottom:13px;
+  background:linear-gradient(90deg,var(--gold),rgba(197,166,106,.25));
+}
+#sambutan .pf .sig b{
+  font:600 1.5rem/1.12 'Cormorant Garamond',Georgia,serif!important;
+  letter-spacing:-.015em!important;
+  color:var(--ink)!important;
+}
+#sambutan .pf .sig span{
+  font:500 .8rem/1.55 var(--fz)!important;
+  color:var(--mut)!important;
+  margin-top:5px!important;
+}
+
+/* Label bagian */
+#sambutan .sm-k{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:12px!important;
+  padding:0!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  color:var(--acc-deep)!important;
+  font:700 .66rem/1 var(--fp)!important;
+  letter-spacing:.2em!important;
+  text-transform:uppercase!important;
+}
+#sambutan .sm-k::before{
+  content:""!important;
+  width:28px!important;height:1px!important;
+  border-radius:0!important;
+  background:var(--gold)!important;
+  opacity:1!important;
+}
+
+/* Salam */
+#sambutan .sm-salam{
+  display:flex!important;flex-wrap:wrap!important;align-items:baseline!important;
+  gap:4px 14px!important;margin-top:17px!important;
+}
+#sambutan .sm-salam span{
+  background:none!important;border:0!important;padding:0!important;
+  box-shadow:none!important;border-radius:0!important;
+}
+#sambutan .sm-salam span:first-child{
+  font:700 1.08rem/1.4 'Amiri',Georgia,serif!important;
+  letter-spacing:0!important;
+  color:var(--acc-deep)!important;
+}
+#sambutan .sm-salam span+span{
+  font:500 .84rem/1.5 var(--fz)!important;
+  color:var(--mut)!important;
+}
+#sambutan .sm-salam span+span::before{
+  content:""!important;
+  display:inline-block!important;
+  width:4px!important;height:4px!important;
+  border-radius:50%!important;
+  background:var(--gold)!important;
+  vertical-align:middle!important;
+  margin-right:12px!important;
+}
+
+/* Kutipan utama */
+#sambutan .sm-q{
+  font-family:'Cormorant Garamond',Georgia,serif!important;
+  font-weight:600!important;
+  font-size:clamp(2.1rem,3.65vw,2.95rem)!important;
+  line-height:1.08!important;
+  letter-spacing:-.018em!important;
+  color:var(--ink)!important;
+  margin:15px 0 22px!important;
+  max-width:19ch!important;
+}
+
+/* Isi sambutan */
+#sambutan .sm-body p{
+  max-width:56ch!important;
+  font:400 1.02rem/1.82 var(--fz)!important;
+  color:var(--ink)!important;
+}
+#sambutan .sm-body mark{
+  background:none!important;
+  box-shadow:inset 0 -.34em 0 rgba(197,166,106,.4)!important;
+  border-radius:0!important;
+  padding:0 2px!important;
+  font-weight:600!important;
+  color:var(--ink)!important;
+}
+
+/* Penutup */
+#sambutan .sm-end{
+  max-width:46ch!important;
+  margin-top:26px!important;
+  padding-top:19px!important;
+  border-top:1px solid rgba(197,166,106,.5)!important;
+  font:500 1.14rem/1.5 'Cormorant Garamond',Georgia,serif!important;
+  font-style:italic!important;
+  color:var(--mut)!important;
+}
+
+/* Tautan susunan pengurus */
+#sambutan .sm-link{
+  margin-top:26px!important;
+  padding:12px 21px!important;
+  background:var(--g1)!important;
+  border:0!important;
+  border-radius:999px!important;
+  color:#fff!important;
+  font:700 .82rem/1 var(--fp)!important;
+  letter-spacing:.01em!important;
+  box-shadow:0 14px 28px -16px rgba(6,32,23,.62)!important;
+}
+#sambutan .sm-link:hover{
+  background:var(--g1)!important;
+  border:0!important;
+  filter:brightness(1.16);
+  transform:translateY(-1px)!important;
+}
+#sambutan .sm-link span{display:inline-block;transition:transform .2s}
+#sambutan .sm-link:hover span{transform:translateX(4px)}
+
+@media(max-width:980px){
+  #sambutan .sam{grid-template-columns:1fr!important;gap:34px!important}
+  #sambutan .pf{max-width:430px!important;margin:0 auto!important}
+  #sambutan .sm-q{max-width:22ch!important}
+}
+@media(max-width:560px){
+  #sambutan{padding:52px 0 62px!important}
+  #sambutan .sm-q{font-size:clamp(2rem,9.4vw,2.5rem)!important;max-width:none!important}
+  #sambutan .sm-body p{font-size:.97rem!important;line-height:1.78!important}
+  #sambutan .sm-end{font-size:1.05rem!important}
+  #sambutan .sm-salam span+span::before{display:none!important}
+  #sambutan .sm-link{width:100%!important;justify-content:center!important}
+  #sambutan .pf .sig b{font-size:1.34rem!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #sambutan .sm-link span{transition:none}
+}

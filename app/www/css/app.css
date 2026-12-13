@@ -131,73 +131,72 @@ body.cover-open { overflow: hidden; }
 }
 @keyframes coverZoom { to { transform: scale(1); } }
 
+/* Teks dinaikkan ke ruang kosong di atas. Logo tetap terlihat, bagian
+   tengah diberi selubung tipis agar tipografi terbaca, dan wajah para
+   kiai di bagian bawah dibiarkan bersih. */
 .cover-shade {
   position: absolute; inset: 0;
   background:
-    linear-gradient(180deg, rgba(7, 39, 28, .30) 0%, rgba(7, 39, 28, 0) 20%, rgba(7, 39, 28, .08) 44%, rgba(7, 39, 28, .64) 66%, rgba(7, 39, 28, .94) 84%, #07271C 100%);
+    linear-gradient(180deg,
+      rgba(6, 34, 24, 0) 0%,
+      rgba(6, 34, 24, 0) 11%,
+      rgba(6, 34, 24, .60) 15%,
+      rgba(6, 34, 24, .64) 33%,
+      rgba(6, 34, 24, .42) 45%,
+      rgba(6, 34, 24, 0) 60%,
+      rgba(6, 34, 24, .06) 100%);
   pointer-events: none;
-}
-
-.cover-skip {
-  position: absolute; z-index: 2;
-  top: calc(12px + env(safe-area-inset-top));
-  right: 16px;
-  padding: 7px 13px; border-radius: 99px;
-  background: rgba(7, 39, 28, .42);
-  border: 1px solid rgba(255, 255, 255, .2);
-  color: #DCEBE3;
-  font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  backdrop-filter: blur(7px);
 }
 
 .cover-panel {
   position: relative; z-index: 1;
-  margin-top: auto;
-  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  margin-top: 0;
+  padding: calc(env(safe-area-inset-top) + max(16vh, 31vw)) 22px 0;
   text-align: center;
 }
 .cover-panel::before {
   content: '';
-  display: block; width: 46px; height: 3px; border-radius: 99px;
+  display: block; width: 56px; height: 2px; border-radius: 99px;
   margin: 0 auto 16px;
-  background: linear-gradient(90deg, transparent, #E3B84A, transparent);
+  background: linear-gradient(90deg, transparent, #E3B84A 40%, #E3B84A 60%, transparent);
 }
 .cover-badge {
   display: inline-flex; align-items: center;
   padding: 5px 11px; border-radius: 99px;
-  background: rgba(199, 154, 30, .16);
-  border: 1px solid rgba(199, 154, 30, .4);
-  color: #F0D48D;
-  font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  background: rgba(240, 212, 141, .13);
+  border: 1px solid rgba(240, 212, 141, .34);
+  color: #F3DCA2;
+  font-size: 9px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+  backdrop-filter: blur(6px);
 }
 .cover-panel h1 {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(28px, 8.4vw, 36px);
+  font-size: clamp(28px, 8.2vw, 34px);
   font-weight: 800; line-height: 1.06; letter-spacing: -.035em;
-  margin-top: 12px;
+  margin-top: 11px;
   text-shadow: 0 2px 18px rgba(0, 0, 0, .22);
 }
 .cover-panel h1 em { display: block; font-style: normal; color: #F0D48D; }
 .cover-tagline {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(13px, 3.6vw, 15px);
-  font-weight: 600; color: #DCEBE3;
-  margin-top: 10px; letter-spacing: -.01em;
+  font-size: 10px;
+  font-weight: 700; color: #E8CB84;
+  margin-top: 13px; letter-spacing: .2em; text-transform: uppercase;
 }
 .cover-lead {
-  max-width: 34ch; margin: 8px auto 0;
-  font-size: 11.5px; line-height: 1.6; color: #B9D2C5;
+  max-width: 32ch; margin: 7px auto 0;
+  font-size: 11.5px; line-height: 1.55; color: #C9E0D3;
 }
 .cover-enter {
-  width: 100%; max-width: 340px; height: 54px;
-  margin: 20px auto 0;
+  width: 100%; max-width: 320px; height: 50px;
+  margin: 17px auto 0;
   display: flex; align-items: center; gap: 10px;
   padding: 0 18px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: linear-gradient(135deg, #EBC65C 0%, #C79A1E 100%);
   color: #241A00;
   font-size: 14px; font-weight: 800; letter-spacing: -.01em;
-  box-shadow: 0 14px 30px rgba(199, 154, 30, .3), inset 0 1px 0 rgba(255, 255, 255, .4);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .4);
 }
 .cover-enter:active { transform: scale(.985); }
 .cover-arrow {
@@ -207,18 +206,12 @@ body.cover-open { overflow: hidden; }
   background: rgba(36, 26, 0, .12);
   font-size: 16px;
 }
-.cover-note {
-  margin-top: 12px;
-  font-size: 10px; font-weight: 600; letter-spacing: .04em; color: #8FB3A3;
-}
 
-@media (max-height: 640px) {
-  .cover-panel { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-  .cover-panel::before { margin-bottom: 10px; }
+@media (max-height: 700px) {
+  .cover-panel::before { margin-bottom: 12px; }
   .cover-panel h1 { font-size: 26px; }
   .cover-lead { display: none; }
-  .cover-enter { margin-top: 14px; height: 48px; }
-  .cover-note { margin-top: 8px; }
+  .cover-enter { height: 46px; margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cover-media { animation: none; transform: none; }
