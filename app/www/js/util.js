@@ -235,7 +235,7 @@
       .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
       .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
       .replace(/\u0002/g, '</span>')
-      .replace(/\*{2,}/g, '')
+      .replace(/\*/g, '')
       .replace(/\n/g, '<br>');
   }
 
@@ -276,23 +276,44 @@
       '</tbody></table></div>';
   }
 
+  function lineList(lines) {
+    var out = '', buf = [];
+    function flush() { if (buf.length) { out += '<p>' + inline(buf.join('\n')) + '</p>'; buf = []; } }
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], items;
+      if (/^\s*[-*•–—]\s+/.test(l)) {
+        flush(); items = [];
+        while (i < lines.length && /^\s*[-*•–—]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*•–—]\s+/, '')); i++; }
+        i--;
+        out += '<ul>' + items.map(function (t) { return '<li>' + inline(t) + '</li>'; }).join('') + '</ul>';
+      } else if (/^\s*\d+[.)]\s+/.test(l)) {
+        flush(); items = [];
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+        i--;
+        out += '<ol>' + items.map(function (t) { return '<li>' + inline(t) + '</li>'; }).join('') + '</ol>';
+      } else buf.push(l);
+    }
+    flush();
+    return out;
+  }
+
   function rich(src) {
     var blocks = String(src || '').replace(/\r/g, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); });
     return blocks.map(function (block) {
       var lines = block.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       if (!lines.length) return '';
+      /* Butir yang menempel di paragraf (termasuk "** ") tetap jadi daftar. */
+      lines = lines.map(function (l) { return l.replace(/^\*{2,}\s+/, '* '); });
       var m = lines[0].match(/^#{2,4}\s+(.+)$/);
-      if (m && lines.length === 1) return '<h3>' + inline(m[1]) + '</h3>';
+      if (m) return '<h3>' + inline(m[1]) + '</h3>' + (lines.length > 1 ? lineList(lines.slice(1)) : '');
       if (lines.length >= 2 && /^\|/.test(lines[0]) && /^\|?[\s:|-]+\|/.test(lines[1])) {
         var t = tableHTML(lines);
         if (t) return t;
       }
-      if (lines.every(function (l) { return /^([-*•]|\d+\.)\s+/.test(l); })) {
-        return '<ul>' + lines.map(function (l) {
-          return '<li>' + inline(l.replace(/^([-*•]|\d+\.)\s+/, '')) + '</li>';
-        }).join('') + '</ul>';
+      if (lines.every(function (l) { return /^\s*>\s?/.test(l); })) {
+        return '<blockquote><p>' + inline(lines.map(function (l) { return l.replace(/^\s*>\s?/, ''); }).join('\n')) + '</p></blockquote>';
       }
-      return '<p>' + inline(lines.join('\n')) + '</p>';
+      return lineList(lines);
     }).join('');
   }
 

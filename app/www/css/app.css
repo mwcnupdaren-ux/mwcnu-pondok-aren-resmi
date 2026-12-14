@@ -1298,7 +1298,9 @@ body.cover-open { overflow: hidden; }
 .to-top.on { opacity: 1; pointer-events: auto; transform: none; }
 .to-top .ic { width: 20px; height: 20px; transform: rotate(-90deg); }
 
-.prose { font-size: 16px; line-height: 1.75; color: #1E3328; margin-top: 14px; overflow-wrap: break-word; }
+.prose { font-family: 'Inter', 'Noto Naskh Arabic', 'Amiri', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.75; color: #1E3328; margin-top: 14px; overflow-wrap: break-word; }
+.prose.art-serif, .prose.art-serif p, .prose.art-serif li { font-family: Georgia, 'Times New Roman', 'Noto Naskh Arabic', 'Amiri', serif; }
+.prose.art-sans, .prose.art-sans p, .prose.art-sans li { font-family: 'Inter', 'Noto Naskh Arabic', 'Amiri', system-ui, sans-serif; }
 .prose p { margin-bottom: 12px; }
 .prose h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; line-height: 1.3; margin: 18px 0 8px; letter-spacing: -.015em; }
 .prose ul { margin: 0 0 12px; padding-left: 20px; }

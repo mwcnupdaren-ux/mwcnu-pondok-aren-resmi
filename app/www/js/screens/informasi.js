@@ -562,7 +562,14 @@
       return '<span class="art-tag">#' + U.esc(t) + '</span>';
     }).join('') + '</div>' : '';
     var bodySrc = String(n.isi || n.ringkasan || '');
-    var dropcap = /^[A-Z][a-z]/.test(bodySrc.trim()) ? ' dropcap' : '';
+    /* Tipografi mengikuti CMS: Sans/Serif per artikel + huruf awal besar
+       hanya bila opsi artikel/global diaktifkan. */
+    var fontCls = n.font_artikel === 'Sans' ? ' art-sans' : n.font_artikel === 'Serif' ? ' art-serif' : '';
+    var dropOn = n.dropcap_art === true || /^(true|1|ya|yes)$/i.test(String(n.dropcap_art == null ? '' : n.dropcap_art).trim()) ||
+      !!(ST.setting && ST.setting('tipografi') && ST.setting('tipografi').dropcap);
+    var dropcap = dropOn ? ' dropcap' : '';
+    var penulis = String(n.penulis || '').trim();
+    if (!penulis || /^admin$/i.test(penulis)) penulis = 'Redaksi MWCNU Pondok Aren';
     var related = ST.news().filter(function (x) { return x.slug !== n.slug; }).slice(0, 3);
 
     var html = '<div class="readbar" id="readbar" aria-hidden="true"><i></i></div>' +
@@ -570,15 +577,15 @@
         '<div class="art-body">' +
           '<h1>' + U.esc(n.judul || '') + '</h1>' +
           '<div class="art-byline">' +
-            '<span class="avatar">' + U.esc(U.initials(n.penulis || 'Redaksi MWCNU')) + '</span>' +
-            '<span class="grow"><b>' + U.esc(n.penulis || 'Redaksi MWCNU') + '</b>' +
+            '<span class="avatar">' + U.esc(U.initials(penulis)) + '</span>' +
+            '<span class="grow"><b>' + U.esc(penulis) + '</b>' +
               '<small>' + U.esc(U.fmtDate(n.tanggal)) + ' · ' + mins + ' menit baca</small></span>' +
             '<button type="button" class="sharebtn" data-act="share" aria-label="Bagikan artikel">' + U.ic('share') + '</button>' +
           '</div>' +
           (n.caption ? '<p class="art-caption">' + U.esc(n.caption) + '</p>' : '') +
           (n.lead ? '<p class="art-lead">' + U.esc(n.lead) + '</p>' : '') +
           info +
-          '<div class="prose' + dropcap + '">' + U.rich(bodySrc) + '</div>' +
+          '<div class="prose' + fontCls + dropcap + '">' + U.rich(bodySrc) + '</div>' +
           extra + tagHTML +
           '<div class="art-share"><b>Bagikan</b>' +
             '<div class="art-share-btns">' +

@@ -28,15 +28,77 @@ function inline(text){
   if(stack.length)repl.push({start:raw.length,end:raw.length,text:new Array(stack.length+1).join('\u0002')});
   repl.sort((a,b)=>b.start-a.start).forEach(r=>{raw=raw.slice(0,r.start)+r.text+raw.slice(r.end)});
   return esc(raw).replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g,'<span class="arabic-text" lang="ar" dir="rtl">$&</span>')
-    .replace(/\*\*([\s\S]+?)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/\n/g,'<br>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([\s\S]+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/~~([\s\S]+?)~~/g,'<s>$1</s>')
+    .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
+    .replace(/\*/g,'').replace(/~~/g,'')
+    .replace(/\n/g,'<br>')
     .replace(/\u0001(\d+)\u0001/g,(_,i)=>marks[+i]||'').replace(/\u0002/g,'</span>');
+}
+function splitTableRow(line){
+  let s=String(line||'').trim();
+  if(s.charAt(0)==='|')s=s.slice(1);
+  if(s.charAt(s.length-1)==='|')s=s.slice(0,-1);
+  const cells=[];let cur='',escaped=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s.charAt(i);
+    if(escaped){cur+=ch;escaped=false;}
+    else if(ch==='\\')escaped=true;
+    else if(ch==='|'){cells.push(cur.trim());cur='';}
+    else cur+=ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+function tableHTML(lines){
+  if(!lines||lines.length<2)return '';
+  const rows=lines.map(splitTableRow),width=rows[0].length;
+  if(width<2||!rows.every(r=>r.length===width))return '';
+  if(!rows[1].every(c=>/^:?-{3,}:?$/.test(c)))return '';
+  const aligns=rows[1].map(c=>{const t=String(c).trim(),l=t.charAt(0)===':',r=t.charAt(t.length-1)===':';return l&&r?'ta-c':r?'ta-r':l?'ta-l':'';});
+  const head=rows[0],bodyRows=rows.slice(2);
+  const cls=i=>aligns[i]?' class="'+aligns[i]+'"':'';
+  return '<div class="art-table-wrap" role="region" aria-label="Tabel artikel" tabindex="0"><table class="art-table"><thead><tr>'+
+    head.map((c,i)=>'<th scope="col"'+cls(i)+'>'+inline(c)+'</th>').join('')+
+    '</tr></thead><tbody>'+
+    bodyRows.map(r=>'<tr>'+r.map((c,i)=>'<td'+cls(i)+'>'+inline(c)+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></div>';
+}
+/* Paragraf, butir, dan kutipan bisa berbagi satu blok tanpa baris kosong.
+   Dulu hanya blok yang SEMUA barisnya butir yang jadi daftar, sehingga sisa
+   "* " atau "- " tampil sebagai kode mentah di artikel. */
+function renderLines(lines){
+  let out='',buf=[];
+  const flush=()=>{if(buf.length){out+='<p>'+inline(buf.join('\n'))+'</p>';buf=[];}};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(/^\s*[-*]\s+/.test(line)){
+      flush();
+      const items=[];
+      while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){items.push(lines[i].replace(/^\s*[-*]\s+/,''));i++;}
+      i--;
+      out+='<ul>'+items.map(t=>'<li>'+inline(t)+'</li>').join('')+'</ul>';
+    }else if(/^\s*\d+[.)]\s+/.test(line)){
+      flush();
+      const items=[];
+      while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){items.push(lines[i].replace(/^\s*\d+[.)]\s+/,''));i++;}
+      i--;
+      out+='<ol>'+items.map(t=>'<li>'+inline(t)+'</li>').join('')+'</ol>';
+    }else buf.push(line);
+  }
+  flush();
+  return out;
 }
 function rich(text){
   return String(text||'').replace(/\r/g,'').split(/\n\s*\n/).filter(b=>b.trim()).map(b=>{
-    const lines=b.split('\n');
-    if(lines.every(l=>/^\s*[-*]\s+/.test(l)))return '<ul>'+lines.map(l=>'<li>'+inline(l.replace(/^\s*[-*]\s+/,''))+'</li>').join('')+'</ul>';
-    if(lines.every(l=>/^\s*\d+[.)]\s+/.test(l)))return '<ol>'+lines.map(l=>'<li>'+inline(l.replace(/^\s*\d+[.)]\s+/,''))+'</li>').join('')+'</ol>';
-    return '<p>'+inline(lines.join('\n'))+'</p>';
+    const lines=b.split('\n').map(l=>l.replace(/^(\s*)\*{2,}\s+/,'$1* '));
+    const h=lines[0].trim().match(/^#{2,4}\s+(.+)$/);
+    if(h)return '<h3>'+inline(h[1])+'</h3>'+(lines.length>1?renderLines(lines.slice(1)):'');
+    const tbl=tableHTML(lines);
+    if(tbl)return tbl;
+    if(lines.every(l=>/^\s*>\s?/.test(l)))return '<blockquote><p>'+inline(lines.map(l=>l.replace(/^\s*>\s?/,'')).join('\n'))+'</p></blockquote>';
+    return renderLines(lines);
   }).join('');
 }
 function validSlug(s){ return typeof s==='string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) && s.length<=100; }
@@ -85,13 +147,17 @@ module.exports = async (req,res) => {
     } catch (e) {}
   }
   if (!authorName || /^admin$/i.test(authorName)) authorName = 'Redaksi MWCNU Pondok Aren';
+  /* Tipografi per artikel juga diterapkan di HTML server agar pembaca tanpa
+     JavaScript (dan crawler) melihat font/drop cap yang sama dengan app.js. */
+  const isOn = v => v === true || /^(true|1|ya|yes)$/i.test(String(v == null ? '' : v).trim());
+  const artClass = 'abody' + (d.font_artikel === 'Serif' ? ' art-serif' : d.font_artikel === 'Sans' ? ' art-sans' : '') + (isOn(d.dropcap_art) ? ' art-drop' : '');
   /* Cangkang artikel untuk pembaca tanpa JavaScript. Versi ini hanya berisi
      isi artikel; app.js tidak boleh menganggapnya final (lihat script di bawah). */
   const serverFirstRender = { slug };
   const arBody = `<article id="arBody" class="ar"${serverFirstRender.slug ? ' data-server-rendered="true"' : ''}>
   <div class="article-head"><div class="crumb"><a href="#berita">&larr; Kabar dan Berita</a></div><div class="kick">${esc(d.kategori||'Berita')}</div><h1 class="at">${esc(d.judul||title)}</h1><div class="article-byline"><span>${esc(authorName)}</span><i aria-hidden="true">·</i><span>${esc(date)}</span></div></div>
   ${img?`<figure class="af"><img class="ah" src="${esc(img)}" alt="${esc(d.judul||title)}">${d.caption?`<figcaption>${esc(d.caption)}</figcaption>`:''}</figure>`:''}
-  <div class="article-content"><div class="abody">${rich(body)}</div></div>
+  <div class="article-content"><div class="${artClass}">${rich(body)}</div></div>
   <div class="ashare" aria-label="Bagikan artikel"><b class="ashare-title">Bagikan Artikel</b><a class="share-btn share-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${title} ${canonical}`)}"><span>WhatsApp</span></a></div>
 </article>`;
   const articleSection = `<section id="baca" class="vw"><div class="wrap"><div class="ar-grid">${arBody}<aside class="ar-side nside" id="arSide" aria-label="Berita yang mungkin Anda suka"></aside></div></div></section>`;

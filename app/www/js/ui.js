@@ -34,6 +34,12 @@
       '</span>';
   }
 
+  /* "Admin" bukan nama penulis; tampilkan kredit redaksi di kartu berita. */
+  function credit(n) {
+    var p = String((n && n.penulis) || '').trim();
+    return (!p || /^admin$/i.test(p)) ? 'Redaksi MWCNU Pondok Aren' : p;
+  }
+
   function news(n, opts) {
     opts = opts || {};
     var kicker = n.kategori || (n.tag ? String(n.tag).split(',')[0] : 'Berita');
@@ -41,7 +47,7 @@
       thumb(n.foto) +
       '<span class="grow"><span class="kicker">' + U.esc(kicker) + '</span>' +
       '<b>' + U.esc(n.judul || '') + '</b>' +
-      '<small>' + U.esc(opts.meta || (U.fmtShort(n.tanggal) + ' · ' + (n.penulis || 'Redaksi'))) + '</small></span></button>';
+      '<small>' + U.esc(opts.meta || (U.fmtShort(n.tanggal) + ' · ' + credit(n))) + '</small></span></button>';
   }
 
   function featured(n) {
@@ -49,7 +55,7 @@
       '<span class="cover">' + (n.foto ? '<img src="' + U.attr(U.img(n.foto)) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
       '<span class="body"><span class="kicker">' + U.esc(n.kategori || 'Berita pilihan') + '</span>' +
       '<b>' + U.esc(n.judul || '') + '</b>' +
-      '<small>' + U.esc(U.fmtDate(n.tanggal) + ' · ' + (n.penulis || 'Redaksi')) + '</small></span></button>';
+      '<small>' + U.esc(U.fmtDate(n.tanggal) + ' · ' + credit(n)) + '</small></span></button>';
   }
 
   function agenda(a, opts) {

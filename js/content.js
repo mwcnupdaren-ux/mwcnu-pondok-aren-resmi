@@ -132,19 +132,40 @@
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/~~(.+?)~~/g, '<s>$1</s>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\*/g, '').replace(/~~/g, '')
         .replace(/\n/g, '<br>')
         .replace(/\u0001(\d+)\u0001/g, function (_, i) { return marks[+i] || ''; })
         .replace(/\u0002/g, '</span>');
     }
+    /* Satu blok bisa berisi paragraf + butir tanpa baris kosong; butir yang
+       menempel di paragraf tetap harus jadi daftar, bukan tanda "*" mentah. */
+    function renderLines(lines) {
+      var out = '', buf = [];
+      function flush() { if (buf.length) { out += '<p>' + inline(buf.join('\n')) + '</p>'; buf = []; } }
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i], items;
+        if (/^\s*[-*]\s+/.test(line)) {
+          flush(); items = [];
+          while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*]\s+/, '')); i++; }
+          i--;
+          out += '<ul>' + items.map(function (t) { return '<li>' + inline(t) + '</li>'; }).join('') + '</ul>';
+        } else if (/^\s*\d+[.)]\s+/.test(line)) {
+          flush(); items = [];
+          while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+          i--;
+          out += '<ol>' + items.map(function (t) { return '<li>' + inline(t) + '</li>'; }).join('') + '</ol>';
+        } else buf.push(line);
+      }
+      flush();
+      return out;
+    }
     return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).filter(function (b) { return b.trim(); }).map(function (block) {
-      var lines = block.split('\n'), first = lines[0].trim(), m;
-      if ((m = first.match(/^#{2,3}\s+(.+)$/))) return '<h3>' + inline(m[1]) + '</h3>';
+      var lines = block.split('\n').map(function (line) { return line.replace(/^(\s*)\*{2,}\s+/, '$1* '); }), first = lines[0].trim(), m;
+      if ((m = first.match(/^#{2,4}\s+(.+)$/))) return '<h3>' + inline(m[1]) + '</h3>' + (lines.length > 1 ? renderLines(lines.slice(1)) : '');
       var tbl = markdownTableHTML(lines, inline);
       if (tbl) return tbl;
-      if (lines.every(function (line) { return /^\s*[-*]\s+/.test(line); })) return '<ul>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
-      if (lines.every(function (line) { return /^\s*\d+[.)]\s+/.test(line); })) return '<ol>' + lines.map(function (line) { return '<li>' + inline(line.replace(/^\s*\d+[.)]\s+/, '')) + '</li>'; }).join('') + '</ol>';
       if (lines.every(function (line) { return /^\s*>\s?/.test(line); })) return '<blockquote><p>' + inline(lines.map(function (line) { return line.replace(/^\s*>\s?/, ''); }).join('\n')) + '</p></blockquote>';
-      return '<p>' + inline(lines.join('\n')) + '</p>';
+      return renderLines(lines);
     }).join('');
   };
   M.set = function (k) { var D = M.D; return D && D.set ? D.set[k] || null : null; };
