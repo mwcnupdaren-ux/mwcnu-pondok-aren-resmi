@@ -6686,14 +6686,35 @@ html.js-rv #konsultasi #ka-cats,html.js-rv #konsultasi #ka-cats .mt-f{opacity:1!
 #program .program-note span{flex:none}
 @media(max-width:820px){#program .pl{scroll-padding-inline:0 24px}#program .pl::after{content:"";flex:none;width:2px}#program .program-page{padding-bottom:calc(34px + env(safe-area-inset-bottom,0px))}}
 
-/* Slot iklan utama yang dikelola melalui CMS. */
+/* Slot iklan yang dikelola melalui CMS.
+   Posisi: atas, tengah artikel, samping (sidebar), bawah.
+   Ukuran mengikuti preset agar bahan iklan tidak dipaksa selebar halaman. */
 .mwc-ad-slot{display:block;position:relative;width:100%;min-width:0;max-width:100%;margin:0 0 24px;padding:10px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surf) 96%,var(--g2));overflow:hidden}
 .mwc-ad-label{display:block;margin:0 0 7px;color:var(--mut);font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-.mwc-ad-slot img{display:block;width:100%;height:auto;max-height:280px;object-fit:contain;border-radius:8px}
+.mwc-ad-slot img{display:block;width:100%;height:auto;max-height:280px;object-fit:contain;border-radius:8px;margin-inline:auto}
 .mwc-ad-slot>a{display:block;text-decoration:none}
-.mwc-ad-slot .adsbygoogle{min-height:90px;width:100%}
+.mwc-ad-slot .adsbygoogle{display:block;min-height:90px;width:100%}
 .mwc-ad-error{display:none}
-@media(max-width:600px){.mwc-ad-slot{margin-bottom:18px;padding:7px;border-radius:11px}.mwc-ad-slot img{max-height:220px}.mwc-ad-slot .adsbygoogle{min-height:100px}}
+.mwc-ad-slot.ads-inline{margin-block:22px}
+.mwc-ad-slot.ads-leaderboard{max-width:748px;margin-inline:auto}
+.mwc-ad-slot.ads-billboard{max-width:990px;margin-inline:auto}
+.mwc-ad-slot.ads-rectangle{max-width:322px;margin-inline:auto}
+.mwc-ad-slot.ads-halfpage{max-width:302px;margin-inline:auto;padding:8px}
+.mwc-ad-slot.ads-mobile{max-width:332px;margin-inline:auto;padding:6px}
+.mwc-ad-slot.ads-leaderboard img{max-height:130px}
+.mwc-ad-slot.ads-billboard img{max-height:290px}
+.mwc-ad-slot.ads-rectangle img{max-height:270px}
+.mwc-ad-slot.ads-halfpage img{max-height:620px}
+.mwc-ad-slot.ads-mobile img{max-height:120px}
+.mwc-ad-slot.ads-leaderboard .adsbygoogle{min-height:90px}
+.mwc-ad-slot.ads-billboard .adsbygoogle{min-height:250px}
+.mwc-ad-slot.ads-rectangle .adsbygoogle{min-height:250px}
+.mwc-ad-slot.ads-halfpage .adsbygoogle{min-height:600px}
+.mwc-ad-slot.ads-mobile .adsbygoogle{min-height:100px}
+/* Di sidebar, kartu iklan mengikuti kartu sidebar tanpa border ganda. */
+.nside>.mwc-ad-slot,.ar-side>.mwc-ad-slot{border:0;border-radius:0;background:none;padding:8px 0 4px;margin:0 0 6px}
+.nside>.mwc-ad-slot img,.ar-side>.mwc-ad-slot img{border-radius:10px}
+@media(max-width:600px){.mwc-ad-slot{margin-bottom:18px;padding:7px;border-radius:11px}.mwc-ad-slot img{max-height:220px}.mwc-ad-slot .adsbygoogle{min-height:100px}.mwc-ad-slot.ads-billboard img,.mwc-ad-slot.ads-halfpage img,.mwc-ad-slot.ads-rectangle img{max-height:300px}}
 
 /* ===== Halaman Badan Otonom (route #banom) ===== */
 #banom-page{padding:136px 0 88px!important}

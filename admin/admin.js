@@ -34,6 +34,15 @@ var AD_ROUTES = [
   {v:'galeri',l:'Galeri'}, {v:'layanan',l:'Layanan'}, {v:'majelis',l:'Majelis'}, {v:'konsultasi',l:'Konsultasi'},
   {v:'zis',l:'ZIS'}, {v:'kontak',l:'Kontak'}
 ];
+var AD_POS = [
+  {v:'top',l:'Atas (setelah judul halaman)'}, {v:'inline',l:'Tengah artikel'},
+  {v:'side',l:'Samping (sidebar)'}, {v:'bottom',l:'Bawah konten'}
+];
+var AD_SIZES = [
+  {v:'auto',l:'Otomatis (responsif)'}, {v:'leaderboard',l:'Leaderboard 728 × 90'},
+  {v:'billboard',l:'Billboard 970 × 250'}, {v:'rectangle',l:'Kotak 300 × 250'},
+  {v:'halfpage',l:'Setengah halaman 300 × 600'}, {v:'mobile',l:'Banner mobile 320 × 100'}
+];
 var T = function (k, l, o) { o = o || {}; o.k = k; o.l = l; o.t = o.t || 'text'; return o; };
 
 var COLS = {
@@ -97,13 +106,17 @@ var SETS = {
  zakat: { l: 'Zakat (Harga Emas)', F: [T('harga_emas','Harga emas per gram (Rp)',{t:'num',h:'Dipakai sebagai nilai awal kalkulator zakat. Nisab = 85 gram.'}), T('acuan','Keterangan acuan',{h:'Contoh: Antam (Logam Mulia) per 13 Okt 2026'})] },
  tipografi: { l: 'Tipografi & Bacaan', F: [T('font_judul','Font judul artikel',{t:'select',o:['Plus Jakarta Sans','Inter','Serif']}), T('font_isi','Font isi artikel',{t:'select',o:['Inter','Plus Jakarta Sans','Serif']}), T('ukuran_isi','Ukuran isi (px)',{t:'num',h:'Standar: 16. Rentang 14–20.'}), T('jarak_baris','Jarak baris',{t:'num',h:'Standar: 1.75. Rentang 1.4–2.2.'}), T('dropcap','Huruf awal besar (drop cap)',{t:'bool'})] },
  taksonomi: { l: 'Kategori & Subkategori', F: [T('subkategori','Daftar kategori & subkategori',{t:'repeat',sub:[T('kategori','Nama kategori',{h:'Contoh: Berita, Laporan, atau nama kategori baru. Maksimal 48 karakter. Baris kosong diabaikan saat menyimpan.'}),T('daftar','Subkategori',{t:'area',h:'Satu subkategori per baris. Boleh dikosongkan bila kategori ini tidak perlu subkategori.'})],h:'Satu baris satu kategori. Tambahkan baris untuk kategori baru, hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel.'})] },
- iklan: { l: 'Iklan & Slot Utama', F: [
+ iklan: { l: 'Iklan & Slot', F: [
   T('client','Publisher ID AdSense',{h:'Format ca-pub- diikuti 16 digit. Biarkan kosong jika hanya memakai gambar.'}),
-  T('slots','Slot utama per halaman',{t:'repeat',fixed:14,sub:[
-  T('page','Halaman',{t:'select',o:AD_ROUTES,req:1}), T('active','Tampilkan slot ini',{t:'bool'}),
-  T('mode','Jenis iklan',{t:'select',o:['Gambar','Google AdSense'],req:1}), T('image','Gambar iklan',{t:'image',f:'ads',max:1600}),
+  T('slots','Slot iklan',{t:'repeat',sub:[
+  T('page','Halaman',{t:'select',o:AD_ROUTES,req:1}),
+  T('pos','Posisi',{t:'select',o:AD_POS,req:1,h:'Samping hanya tampil di halaman Berita dan Baca berita; di layar kecil slot mengikuti di bawah konten.'}),
+  T('size','Ukuran',{t:'select',o:AD_SIZES,req:1,h:'Pilih ukuran sesuai bahan iklan. Gambar tidak dipotong dan tetap proporsional.'}),
+  T('active','Tampilkan slot ini',{t:'bool'}),
+  T('mode','Jenis iklan',{t:'select',o:['Gambar','Google AdSense'],req:1}),
+  T('image','Gambar iklan',{t:'image',f:'ads',max:1600}),
   T('alt','Teks alternatif gambar'), T('href','Tautan tujuan gambar',{t:'url',h:'Gunakan alamat HTTPS.'}), T('ad_slot','ID unit iklan AdSense',{h:'Diambil dari kode unit iklan AdSense; angka saja.'})
- ]})] }
+],h:'Satu halaman boleh memiliki beberapa slot selama posisinya berbeda. Tambahkan baris baru untuk menambah slot; hapus baris untuk menghapusnya.'})] }
 };
 var GROUPS = [['Konten', ['berita','agenda','video','galeri','kegiatan','majelis','tanya_jawab']], ['Beranda & layanan', ['layanan','program']], ['Organisasi', ['pengurus','ranting','banom','halaman']]];
 var S = { dirty: false, set: {}, items: {}, staff: [], me: null, memPage: 0 };
@@ -1210,12 +1223,15 @@ function saveSet(key, value) { return sb.from('site_settings').upsert({ key: key
 function viewSet(key) {
   var c = SETS[key]; if (!c) return viewHome(); if (!isAdmin()) return noAccess();
   var data = S.set[key] || {};
-  if (key === 'iklan') data = Object.assign({}, data, { slots: Array.isArray(data.slots) ? data.slots : AD_ROUTES.map(function (r) { return { page:r.v, active:false, mode:'Gambar' }; }) });
+  if (key === 'iklan') {
+    var adRows = Array.isArray(data.slots) ? data.slots : AD_ROUTES.map(function (r) { return { page: r.v, active: false, mode: 'Gambar' }; });
+    data = Object.assign({}, data, { slots: adRows.map(function (s) { return Object.assign({ pos: 'top', size: 'auto' }, s || {}); }) });
+  }
   /* Taksonomi: tampilkan daftar bawaan pada kunjungan pertama agar admin
      melihat contoh nyata yang tinggal diedit. Bila pengaturan sudah ada,
      isinya dipakai apa adanya (termasuk kategori kustom). */
   if (key === 'taksonomi') data = Object.assign({}, data, { subkategori: Array.isArray(data.subkategori) ? data.subkategori : KATEGORI.map(function (k) { return { kategori: k, daftar: SUBCAT_DEFAULT[k].join('\n') }; }) });
-  var intro = key === 'iklan' ? '<div class="note">Setiap halaman memiliki satu slot Utama. Pilih Gambar untuk mengunggah banner, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
+  var intro = key === 'iklan' ? '<div class="note">Atur lokasi dan ukuran iklan per halaman. Satu halaman boleh memiliki beberapa slot selama posisinya berbeda. Pilih Gambar untuk mengunggah bahan iklan, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
     : key === 'taksonomi' ? '<div class="note">Kategori dan subkategori artikel sepenuhnya dapat Anda atur sendiri. Tambahkan baris untuk kategori baru, isi subkategori satu per baris, dan hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel. Minimal satu kategori harus tersedia.</div>'
     : '';
   shell(c.l, 'set/' + key, intro + '<form class="form panel" id="form" novalidate>' + formHTML(c.F, data) + '<div class="foot"><button class="btn g" id="save" type="submit">Simpan</button></div></form>');
@@ -1236,17 +1252,24 @@ function viewSet(key) {
   form.addEventListener('submit', async function (e) {
     e.preventDefault(); var d = readForm(form, c.F); if (!isAdmin()) { toast('Hanya Super Admin dapat mengubah pengaturan situs.', 1); return; } if (!validate(form, c.F, d)) { toast('Periksa isian yang ditandai merah.', 1); return; }
     if (key === 'iklan') {
-      var used = {};
+      var used = {}, adRows = [];
       for (var i = 0; i < (d.slots || []).length; i++) {
         var slot = d.slots[i];
-        if (!slot.page || used[slot.page]) return toast('Setiap halaman hanya boleh memiliki satu slot Utama.', 1);
-        used[slot.page] = true;
-        if (slot.active && slot.mode === 'Gambar' && !slot.image) return toast('Unggah gambar untuk slot aktif di ' + (AD_ROUTES.filter(function (r) { return r.v === slot.page; })[0] || {}).l + '.', 1);
+        if (!slot || (!slot.active && !slot.image && !slot.ad_slot && !slot.href)) continue;
+        if (!slot.page) return toast('Pilih halaman untuk setiap slot iklan.', 1);
+        var pageLabel = (AD_ROUTES.filter(function (r) { return r.v === slot.page; })[0] || {}).l || slot.page;
+        var pos = slot.pos || 'top', useKey = slot.page + '|' + pos;
+        var posLabel = (AD_POS.filter(function (r) { return r.v === pos; })[0] || {}).l || pos;
+        if (used[useKey]) return toast('Posisi ' + posLabel + ' di halaman ' + pageLabel + ' sudah dipakai. Pilih posisi lain atau hapus baris ganda.', 1);
+        used[useKey] = true;
+        adRows.push(slot);
+        if (slot.active && slot.mode === 'Gambar' && !slot.image) return toast('Unggah gambar untuk slot aktif di ' + pageLabel + ' (' + posLabel + ').', 1);
         if (slot.active && slot.mode === 'Google AdSense' && !/^\d{4,20}$/.test(slot.ad_slot || '')) return toast('Isi ID unit AdSense berupa angka untuk setiap slot aktif.', 1);
         if (slot.href && !/^https:\/\//i.test(slot.href)) return toast('Tautan gambar iklan harus menggunakan HTTPS.', 1);
       }
+      d.slots = adRows;
       if (d.client && !/^ca-pub-\d{16}$/.test(d.client)) return toast('Publisher ID AdSense harus berformat ca-pub- diikuti 16 digit.', 1);
-      if ((d.slots || []).some(function (slot) { return slot.active && slot.mode === 'Google AdSense'; }) && !/^ca-pub-\d{16}$/.test(d.client || '')) return toast('Isi Publisher ID AdSense sebelum mengaktifkan slot AdSense.', 1);
+      if (adRows.some(function (slot) { return slot.active && slot.mode === 'Google AdSense'; }) && !/^ca-pub-\d{16}$/.test(d.client || '')) return toast('Isi Publisher ID AdSense sebelum mengaktifkan slot AdSense.', 1);
     }
     if (key === 'taksonomi') {
       var rows = (d.subkategori || []).filter(function (row) { return String((row && row.kategori) || '').trim() || String((row && row.daftar) || '').trim(); });
