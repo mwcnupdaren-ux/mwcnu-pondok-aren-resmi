@@ -583,7 +583,6 @@
             '<button type="button" class="sharebtn" data-act="share" aria-label="Bagikan artikel">' + U.ic('share') + '</button>' +
           '</div>' +
           (n.caption ? '<p class="art-caption">' + U.esc(n.caption) + '</p>' : '') +
-          (n.lead ? '<p class="art-lead">' + U.esc(n.lead) + '</p>' : '') +
           info +
           '<div class="prose' + fontCls + dropcap + '">' + U.rich(bodySrc) + '</div>' +
           extra + tagHTML +
