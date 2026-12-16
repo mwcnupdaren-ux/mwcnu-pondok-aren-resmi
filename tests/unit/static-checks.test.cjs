@@ -24,6 +24,16 @@ cek('versi aset sinkron (scripts/sync-version.js --check)', () => {
   assert.match(r.stdout, /sinkron/i);
 });
 
+cek('hash versi aset memakai isi LF sehingga sama di Windows dan CI Linux', () => {
+  const crypto = require('crypto');
+  const lfHash = (rel) => crypto.createHash('sha256')
+    .update(read(rel).replace(/\r\n/g, '\n'), 'utf8')
+    .digest('hex').slice(0, 10);
+  assert.ok(read('index.html').indexOf('/js/content.js?v=' + lfHash('js/content.js')) > -1, 'versi content.js di index.html tidak cocok hash LF');
+  assert.ok(read('js/content.js').indexOf('/js/app.js?v=' + lfHash('js/app.js')) > -1, 'versi app.js di content.js tidak cocok hash LF');
+  assert.ok(read('index.html').indexOf('/css/style.css?v=' + lfHash('css/style.css')) > -1, 'versi style.css di index.html tidak cocok hash LF');
+});
+
 cek('robots.txt melengkapi Disallow /admin, /v/, /api/ dan Sitemap', () => {
   const t = read('robots.txt');
   assert.match(t, /^User-agent:\s*\*/mi);

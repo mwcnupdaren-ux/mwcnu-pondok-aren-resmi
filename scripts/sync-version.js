@@ -21,11 +21,16 @@ const HTML_FILES = [
   'privasi.html'
 ];
 
-function hashBuffer(buf) {
-  return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
+/* Hash dihitung dari isi berakhiran LF. Git menyimpan blob dengan LF,
+   sedangkan checkout Windows dapat memakai CRLF; tanpa normalisasi ini
+   versi di mesin pengembang berbeda dari runner CI Linux. */
+function hashText(s) {
+  return crypto.createHash('sha256')
+    .update(String(s).replace(/\r\n/g, '\n'), 'utf8')
+    .digest('hex').slice(0, 10);
 }
 function hashFile(rel) {
-  return hashBuffer(fs.readFileSync(path.join(ROOT, rel)));
+  return hashText(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 }
 
 /* content.js memuat app.js lewat string, jadi perbarui dulu sebelum HTML
@@ -58,7 +63,7 @@ function updateHtml(rel, pendingHashes) {
 const contentTarget = updateContentJs();
 const pendingHashes = new Map();
 if (contentTarget.before !== contentTarget.after) {
-  pendingHashes.set(contentTarget.rel, hashBuffer(Buffer.from(contentTarget.after, 'utf8')));
+  pendingHashes.set(contentTarget.rel, hashText(contentTarget.after));
 }
 const targets = [contentTarget, ...HTML_FILES.map((rel) => updateHtml(rel, pendingHashes))];
 let stale = 0;
