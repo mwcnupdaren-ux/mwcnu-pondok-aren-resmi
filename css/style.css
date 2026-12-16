@@ -1262,9 +1262,30 @@ footer .fmedia .fmsoon {
 .qa summary::-webkit-details-marker { display: none; }
 .qa summary::after { content: '+'; color: var(--g2); font-weight: 700; font-size: 1.3rem; line-height: 1; }
 .qa[open] summary::after { content: '\2212'; }
-.qa-b { padding: 0 18px 16px; line-height: 1.8; white-space: pre-line; color: #334155; }
-.qa-m { padding: 0 18px 16px; }
+.qa-b { padding: 0 18px 16px; line-height: 1.8; white-space: normal; color: #334155; }
+.qa-b > :first-child { margin-top: 0; }
+.qa-b > :last-child { margin-bottom: 0; }
+.qa-b p { margin: 0 0 .75em; }
+.qa-b ul, .qa-b ol { margin: .35em 0 .85em; padding-left: 1.35em; }
+.qa-b li { margin: .2em 0; }
+.qa-b h3 { margin: .2em 0 .5em; font: 700 1.02rem/1.4 var(--fh); color: var(--ink); }
+.qa-b blockquote { margin: .35em 0 .85em; padding: .55em .95em; border-left: 3px solid var(--g2); background: #F4FAF6; border-radius: 0 8px 8px 0; color: #334155; }
+.qa-b blockquote p { margin: 0; }
+.qa-b .art-table-wrap { margin: .5em 0 .9em; }
+.qa-m { padding: 0 18px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .qa-m span { font: 600 .75rem var(--fz); padding: 4px 10px; border-radius: 6px; background: #EBF5F0; color: var(--g2); }
+.qa-link { font: 600 .75rem var(--fz); color: var(--g2); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--g2) 35%, transparent); }
+.qa-link:hover { border-bottom-color: var(--g2); }
+.ka-more { display: flex; justify-content: center; padding: 8px 0 4px; }
+.ka-det { padding: 6px 0 12px; max-width: 860px; }
+.ka-det-back { margin-bottom: 18px; }
+.ka-det-kicker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ka-det-kicker span { font: 700 .7rem var(--fz); letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border: 1px solid var(--hair); border-radius: 999px; color: var(--g2); }
+.ka-det-kicker small { color: var(--mut); font-size: .78rem; }
+.ka-det-q { margin: 0 0 16px; font: 700 1.45rem/1.35 var(--fh); color: var(--ink); letter-spacing: -.015em; }
+.ka-det .qa-b { padding: 0; font-size: .96rem; }
+.ka-det-foot { margin-top: 24px; }
+#konsultasi.mode-detail .wrap > :not(.pg-head):not(#ka-detail) { display: none !important; }
 .ka-cnt { text-align: right; font-weight: 400; font-size: .78rem; color: var(--mut); }
 
 /* ===== KOTAK PENCARIAN HERO ===== */
@@ -11191,3 +11212,5 @@ header .rv,
 @media(prefers-reduced-motion:reduce){
   #sambutan .sm-link span{transition:none}
 }
+
+#konsultasi.mode-detail .ka-det .qa-b{padding:0!important}#konsultasi.mode-detail .ka-det .qa-m{padding:0!important}

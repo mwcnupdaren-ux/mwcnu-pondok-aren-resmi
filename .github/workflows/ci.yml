@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pasang dependensi
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Pastikan Chrome tersedia untuk uji browser
+        run: |
+          if [ -x /usr/bin/google-chrome ] || [ -x /usr/bin/google-chrome-stable ] \
+            || [ -x /usr/bin/chromium ] || [ -x /usr/bin/chromium-browser ]; then
+            echo "Chrome sistem tersedia."
+          else
+            npx --yes puppeteer browsers install chrome
+          fi
+
+      - name: Periksa versi aset (?v=) tetap sinkron
+        run: npm run version:check
+
+      - name: Jalankan uji unit dan browser
+        run: npm test

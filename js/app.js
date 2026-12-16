@@ -18,7 +18,7 @@ var MW=window.MWC||{md:function(t,f,d){return d},set:function(){return null},grp
 function esc(s){return window.mwcEsc(s)}
 function safeURL(s){s=String(s||'').trim();if(s.charAt(0)=='#'||(s.charAt(0)=='/'&&s.charAt(1)!='/'))return s;try{var u=new URL(s,location.href);if(u.protocol=='https:'||u.protocol=='http:'||u.protocol=='mailto:'||u.protocol=='tel:')return u.href}catch(e){}return '#'}
 function imgURL(s){s=String(s||'').trim();if(/^\/(?!\/)[^\\"'<>]*$/.test(s))return s;try{var u=new URL(s,location.href);if(u.protocol=='https:'&&u.origin!==location.origin)return u.href}catch(e){}return ''}
-function cleanHTML(html){var t=document.createElement('template'),tags='A ARTICLE B BR BUTTON CIRCLE DD DETAILS DIV DL DT EM FIGCAPTION FIGURE H1 H2 H3 H4 IFRAME IMG LI MARK OL OPTION P PATH POLYGON POLYLINE RECT SMALL SPAN STRONG SUMMARY SVG TABLE TBODY TD TFOOT TH THEAD TR UL'.split(' '),attrs='class id role tabindex scope aria-label aria-hidden aria-live aria-selected lang dir href src alt title target rel allowfullscreen viewbox d points cx cy r x y width height fill stroke-width stroke-linecap stroke-linejoin stroke-dasharray preserveaspectratio loading referrerpolicy style' .split(' ');t.innerHTML=String(html||'');[].forEach.call(t.content.querySelectorAll('*'),function(e){var tag=e.tagName.toUpperCase();if(tags.indexOf(tag)<0){e.replaceWith(document.createTextNode(e.textContent||''));return}if(tag=='IFRAME'&&!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}(?:[?#].*)?$/.test(e.getAttribute('src')||'')){e.remove();return}if(tag=='SVG'&&e.querySelector('script,foreignObject')){e.remove();return}/* Snapshot statis: e.attributes itu live — menghapus atribut saat iterasi menyusutkan koleksi dan forEach melompati atribut berikutnya (onerror bisa lolos). */[].forEach.call([].slice.call(e.attributes),function(a){var n=a.name.toLowerCase(),v=a.value.trim();if(attrs.indexOf(n)<0&& !/^data-[a-z0-9_-]+$/i.test(n)){e.removeAttribute(a.name);return}if(n.slice(0,2)=='on'||n=='srcdoc'||n=='formaction'){e.removeAttribute(a.name);return}if(n=='href'||n=='src'){var ok=n=='href'?/^(#|https?:\/|mailto:|tel:|\/(?!\/))/i.test(v)&&!/[\\\x00-\x1f]/.test(v):/^(https?:\/|\/[^/])/i.test(v);if(tag=='IFRAME')ok=n=='src'&&/^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}(?:[?#].*)?$/.test(v);if(ok&&n=='href')try{var u=new URL(v,location.href);ok=/^(https?:|mailto:|tel:)$/.test(u.protocol)||v.charAt(0)=='#'||v.charAt(0)=='/'&&v.charAt(1)!='/'}catch(ex){ok=false}if(!ok)e.removeAttribute(a.name)}if(n=='style'&&/(?:expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:|@import|[<>])/i.test(v))e.removeAttribute(a.name)});if(tag=='A'&&e.getAttribute('target')=='_blank')e.setAttribute('rel','noopener noreferrer');/* Hanya span penanda artikel (data-fs/data-al) yang gayanya dibatasi ke tipografi. Span lain (mis. .kph kartu kegiatan, --bc logo banom) memakai style yang sudah disaring di atas; dulu semua span kehilangan style sehingga gambar kartu tampil kosong. */if(tag=='SPAN'&&(e.hasAttribute('data-fs')||e.hasAttribute('data-al'))){var _st=artSpanStyle(e);if(_st)e.setAttribute('style',_st);else e.removeAttribute('style')}});return t.innerHTML}
+function cleanHTML(html){var t=document.createElement('template'),tags='A ARTICLE B BLOCKQUOTE BR BUTTON CIRCLE DD DETAILS DIV DL DT EM FIGCAPTION FIGURE H1 H2 H3 H4 IFRAME IMG LI MARK OL OPTION P PATH POLYGON POLYLINE RECT S SMALL SPAN STRONG SUMMARY SVG TABLE TBODY TD TFOOT TH THEAD TR UL'.split(' '),attrs='class id role tabindex disabled scope aria-label aria-hidden aria-live aria-selected lang dir href src alt title target rel allowfullscreen viewbox d points cx cy r x y width height fill stroke-width stroke-linecap stroke-linejoin stroke-dasharray preserveaspectratio loading referrerpolicy style' .split(' ');t.innerHTML=String(html||'');[].forEach.call(t.content.querySelectorAll('*'),function(e){var tag=e.tagName.toUpperCase();if(tags.indexOf(tag)<0){e.replaceWith(document.createTextNode(e.textContent||''));return}if(tag=='IFRAME'&&!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}(?:[?#].*)?$/.test(e.getAttribute('src')||'')){e.remove();return}if(tag=='SVG'&&e.querySelector('script,foreignObject')){e.remove();return}/* Snapshot statis: e.attributes itu live — menghapus atribut saat iterasi menyusutkan koleksi dan forEach melompati atribut berikutnya (onerror bisa lolos). */[].forEach.call([].slice.call(e.attributes),function(a){var n=a.name.toLowerCase(),v=a.value.trim();if(attrs.indexOf(n)<0&& !/^data-[a-z0-9_-]+$/i.test(n)){e.removeAttribute(a.name);return}if(n.slice(0,2)=='on'||n=='srcdoc'||n=='formaction'){e.removeAttribute(a.name);return}if(n=='href'||n=='src'){var ok=n=='href'?/^(#|https?:\/|mailto:|tel:|\/(?!\/))/i.test(v)&&!/[\\\x00-\x1f]/.test(v):/^(https?:\/|\/[^/])/i.test(v);if(tag=='IFRAME')ok=n=='src'&&/^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}(?:[?#].*)?$/.test(v);if(ok&&n=='href')try{var u=new URL(v,location.href);ok=/^(https?:|mailto:|tel:)$/.test(u.protocol)||v.charAt(0)=='#'||v.charAt(0)=='/'&&v.charAt(1)!='/'}catch(ex){ok=false}if(!ok)e.removeAttribute(a.name)}if(n=='style'&&/(?:expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:|@import|[<>])/i.test(v))e.removeAttribute(a.name)});if(tag=='A'&&e.getAttribute('target')=='_blank')e.setAttribute('rel','noopener noreferrer');/* Hanya span penanda artikel (data-fs/data-al) yang gayanya dibatasi ke tipografi. Span lain (mis. .kph kartu kegiatan, --bc logo banom) memakai style yang sudah disaring di atas; dulu semua span kehilangan style sehingga gambar kartu tampil kosong. */if(tag=='SPAN'&&(e.hasAttribute('data-fs')||e.hasAttribute('data-al'))){var _st=artSpanStyle(e);if(_st)e.setAttribute('style',_st);else e.removeAttribute('style')}});return t.innerHTML}
 function put(el,html){if(el)el.innerHTML=cleanHTML(html)}
 function fill(id,h){put(document.getElementById(id),h)}
 /* Helper UI global: modul-modul terpisah (Konsultasi, Majelis, Zakat) memakai
@@ -609,14 +609,14 @@ function pathDariRute(ref){
   var s=String(ref||'').replace(/^#/,'').replace(/^\/+/,'').replace(/\/+$/,'');
   if(!s)return'';
   if(RUTE_PATH[s])return RUTE_PATH[s];
-  var m=s.match(/^(banom|ranting|pengurus|berita)\/([A-Za-z0-9_-]+)$/);
+  var m=s.match(/^(banom|ranting|pengurus|berita|konsultasi)\/([A-Za-z0-9_-]+)$/);
   if(m){if(m[1]==='berita'&&/^\d+$/.test(m[2]))return'';return'/'+m[1]+'/'+m[2]}
   return'';
 }
 function ruteDikenal(p){
   p=String(p||'/').replace(/\/+$/,'')||'/';
   if(p==='/'||PATH_RUTE[p])return p;
-  return /^\/(?:banom|ranting|pengurus|berita)\/[A-Za-z0-9_-]+$/.test(p)?p:'';
+  return /^\/(?:banom|ranting|pengurus|berita|konsultasi)\/[A-Za-z0-9_-]+$/.test(p)?p:'';
 }
 function navigasi(url){
   if(!url)return;
@@ -658,12 +658,13 @@ try{
 }catch(e){}
 function route(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}
 /* "#rute" lama → "/rute": alamat dirapikan tanpa memuat ulang halaman. */
-if(h){var _rp=pathDariRute(h);if(_rp&&_rp!==location.pathname){try{history.replaceState(null,'',_rp)}catch(e){}}}
-var m='',anchorTarget=null,bIndex=-1;
+if(h){var _rp=pathDariRute(h);if(_rp){if(_rp!==location.pathname){try{history.replaceState(null,'',_rp)}catch(e){}}h=_rp.slice(1)}}
+var m='',anchorTarget=null,bIndex=-1,konsulSlug='';
 if(!h){var pn=location.pathname.replace(/\/+$/,'')||'/';
  if(PATH_RUTE[pn])h=PATH_RUTE[pn];
- else{var bmp=pn.match(/^\/(banom|ranting|pengurus|berita)\/([A-Za-z0-9_-]+)$/);if(bmp)h=bmp[1]+'/'+bmp[2]}
+ else{var kmp=pn.match(/^\/konsultasi\/([A-Za-z0-9_-]+)$/);if(kmp){h='konsultasi';konsulSlug=kmp[1]}else{var bmp=pn.match(/^\/(banom|ranting|pengurus|berita)\/([A-Za-z0-9_-]+)$/);if(bmp)h=bmp[1]+'/'+bmp[2]}}
 }
+var kmh=h&&h.match(/^konsultasi\/([A-Za-z0-9_-]+)$/);if(kmh){konsulSlug=kmh[1];h='konsultasi'}
 /* FASE T5: alias rute lama halaman banom statis → halaman direktori dinamis.
    Hash di URL diubah langsung agar tautan lama tetap berfungsi. */
 var LEGACY_BANOM={'banom-gpansor':'pac-gp-ansor-pondok-aren','banom-fatayat':'fatayat-nu','banom-ipnu':'ipnu','banom-ippnu':'ippnu'};
@@ -690,6 +691,7 @@ if(v=='visi')pgRenderVisi();
 if(v=='struktur')skStats();
 if(v=='program'){pshow(0,0);try{document.title='Program Khidmat | MWCNU Pondok Aren'}catch(e){}}
 if(window.MWCDIR)window.MWCDIR.route(v,dm?dm[1]:rm?rm[1]:'');
+try{if(window.__mwcKonsulDetail)window.__mwcKonsulDetail(v==='konsultasi'?konsulSlug:'')}catch(e){}
 /* Slot iklan dipasang setelah semua isi halaman dirender agar tidak terhapus
    oleh penulisan ulang konten (sejarah, visi, banom, ranting). */
 renderPrimaryAd(adPage);
@@ -877,7 +879,7 @@ function newsTileHTML(n){
 function renderArticleMissing(){
   var body=document.getElementById('arBody');
   if(!body)return;
-  put(body,'<div class="article-head"><div class="crumb"><a href="#berita">&larr; Kabar dan Berita</a></div><div class="kick">Berita</div><h1 class="at">Artikel tidak ditemukan</h1></div><div class="article-content"><div class="abody"><p>Artikel yang Anda cari tidak tersedia atau tautannya sudah berubah. Silakan kembali ke daftar berita untuk melihat kabar terbaru MWCNU Pondok Aren.</p><p><a class="btn o2" href="#berita">Kembali ke daftar berita</a></p></div></div>');
+  put(body,'<div class="article-head"><div class="crumb"><a href="/berita">&larr; Kabar dan Berita</a></div><div class="kick">Berita</div><h1 class="at">Artikel tidak ditemukan</h1></div><div class="article-content"><div class="abody"><p>Artikel yang Anda cari tidak tersedia atau tautannya sudah berubah. Silakan kembali ke daftar berita untuk melihat kabar terbaru MWCNU Pondok Aren.</p><p><a class="btn o2" href="/berita">Kembali ke daftar berita</a></p></div></div>');
   var side=document.getElementById('arSide');
   if(side){side.hidden=true;side.textContent=''}
   var arGrid=document.querySelector('#baca .ar-grid');
@@ -954,7 +956,7 @@ var hero=n[4]==null?'<div class="ah ah0"><span></span></div>':'<figure class="af
    - "Admin" bukan nama penulis; tampilkan "Redaksi MWCNU Pondok Aren".
    Data CMS tidak diubah di sini — ini hanya nama yang ditampilkan. */
 function bylineOf(x){var p=penulisOf(x);if(p&&p.nama)return p.nama;var a=String(x.author||'').trim();if(!a||/^admin$/i.test(a))return 'Redaksi MWCNU Pondok Aren';return a}
-var h='<div class="article-head"><div class="crumb"><a href="#berita">&larr; Kabar dan Berita</a></div><div class="kick">'+esc(n[0])+(x.sub?' &middot; '+esc(x.sub):'')+'</div><h1 class="at">'+esc(n[1])+'</h1><div class="article-byline"><span>'+esc(bylineOf(x))+'</span><i aria-hidden="true">·</i><span>'+esc(n[2])+'</span><i aria-hidden="true">·</i><span>'+rt+' menit baca</span></div></div>'+hero+'<div class="article-content"><div class="abody'+(x.fontA==='Serif'?' art-serif':x.fontA==='Sans'?' art-sans':'')+(x.drop?' art-drop':'')+'">';
+var h='<div class="article-head"><div class="crumb"><a href="/berita">&larr; Kabar dan Berita</a></div><div class="kick">'+esc(n[0])+(x.sub?' &middot; '+esc(x.sub):'')+'</div><h1 class="at">'+esc(n[1])+'</h1><div class="article-byline"><span>'+esc(bylineOf(x))+'</span><i aria-hidden="true">·</i><span>'+esc(n[2])+'</span><i aria-hidden="true">·</i><span>'+rt+' menit baca</span></div></div>'+hero+'<div class="article-content"><div class="abody'+(x.fontA==='Serif'?' art-serif':x.fontA==='Sans'?' art-sans':'')+(x.drop?' art-drop':'')+'">';
 var bodyHTML='';
 if(x.body&&MW.rich){
   bodyHTML='<div class="adl"><strong class="dl">Pondok Aren</strong></div>'+MW.rich(x.body);
@@ -1002,7 +1004,7 @@ if(side){
     put(side,'<div class="ar-side-card"><div class="ar-side-head"><span class="ar-side-kicker">Rekomendasi</span><h2 class="ns-h">Berita Terkait</h2></div><div class="ar-side-list">'+related.map(function(item){
       var thumb=item[4]==null?'<span class="nsph" aria-hidden="true"></span>':'<img class="nsth" loading="lazy" src="'+esc(safeURL(PH[item[4]]))+'" alt="'+esc(item[1])+'">';
       return '<a class="nsitem plain" href="'+newsHref(item)+'">'+thumb+'<div class="nst"><span class="ns-chip">'+esc(item[0])+'</span><b>'+esc(item[1])+'</b><em>'+esc(item[2])+'</em></div></a>';
-    }).join('')+'</div><a class="ar-side-more" href="#berita">Jelajahi Semua Berita <span aria-hidden="true">&rarr;</span></a></div>');
+    }).join('')+'</div><a class="ar-side-more" href="/berita">Jelajahi Semua Berita <span aria-hidden="true">&rarr;</span></a></div>');
   }
 }
 try{
@@ -1576,35 +1578,81 @@ var $=function(i){return document.getElementById(i)};if(!$('konsultasi'))return;
 var put=(window.MWCUI&&window.MWCUI.put)||function(el,html){if(el)el.innerHTML=html};
 var QA=window.MWC_QA||[];
 /* Tanya jawab hasil publikasi modul Konsultasi (consultation_publications).
-   Dimuat dari Edge Function consultation-public {action:'list'} — hanya
-   publikasi yang sudah lolos persetujuan pemohon, reviewer, dan admin yang
-   keluar dari RPC, jadi aman ditampilkan tanpa kredensial. Bentuk data
-   disamakan dengan QA CMS ({k,q,a}) agar satu renderer/filter dipakai. */
-var QAPUB=null,muatSiap=false;
+   Dimuat dari Edge Function consultation-public {action:'list'} dengan
+   paginasi (offset/limit); hanya publikasi yang sudah lolos persetujuan
+   pemohon, reviewer, dan admin yang keluar dari RPC, jadi aman ditampilkan
+   tanpa kredensial. Bentuk data disamakan dengan QA CMS ({k,q,a}) agar satu
+   renderer/filter dipakai. Detail permanen: /konsultasi/<slug>. */
+var QAPUB=[],QA_HAS_MORE=false,QA_LOADING=false,QA_TRIED=false,QA_OFFSET=0;
 var KCFG=window.MWC_CFG||{};
 var KFN=KCFG.supabaseUrl?String(KCFG.supabaseUrl).replace(/\/+$/,'')+'/functions/v1/':'';
-function muatQAPublik(){
-  if(!KFN||muatSiap)return;muatSiap=true;
+var KA_PAGE=12,DETAIL_CACHE={},kaDetailSlug='';
+function kaApi(body){
+  if(!KFN)return Promise.resolve(null);
   var h={'Content-Type':'application/json'};if(KCFG.supabaseKey)h.apikey=KCFG.supabaseKey;
-  fetch(KFN+'consultation-public',{method:'POST',cache:'no-store',headers:h,body:JSON.stringify({action:'list',limit:20})})
-  .then(function(r){return r.ok?r.json():null})
-  .then(function(j){
-    var items=(j&&j.data&&j.data.items)||[];QAPUB=[];
-    items.forEach(function(x){
-      var q=String((x&&x.pertanyaan)||'').trim(),a=String((x&&x.jawaban)||'').trim();
-      if(!q||!a)return;
-      QAPUB.push({k:'Konsultasi',q:q,a:a,slug:String((x&&x.slug)||'')});
-    });
-    if(QAPUB.length){
-      /* Filter topik diberi opsi "Konsultasi" agar hasil publikasi tetap bisa
-         disaring; opsi CMS lainnya tidak berubah. */
-      var sel=$('ka-fk');
-      if(sel){var ada=false;[].forEach.call(sel.options,function(o){if(o.value==='Konsultasi')ada=true});
-        if(!ada){var o=document.createElement('option');o.value='Konsultasi';o.textContent='Konsultasi';sel.appendChild(o)}}
-      QA=(window.MWC_QA||[]).concat(QAPUB);try{draw()}catch(e){}
-    }
-  })
-  .catch(function(){/* situs tetap memakai tanya jawab CMS bila fungsi tidak tersedia */});
+  return fetch(KFN+'consultation-public',{method:'POST',cache:'no-store',headers:h,body:JSON.stringify(body)})
+    .then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+}
+function kaNorm(x){
+  if(!x)return null;
+  var q=String(x.pertanyaan||'').trim(),a=String(x.jawaban||'').trim();
+  if(!q||!a)return null;
+  var k=String(x.kategori_nama||x.kategori||x.kategori_label||'Konsultasi').trim()||'Konsultasi';
+  return {k:k,q:q,a:a,slug:String(x.slug||'').trim(),t:String(x.published_at||'')};
+}
+function qaKey(x){return x.slug?'s:'+x.slug:'q:'+x.q+'\n'+x.a}
+function kaMerge(items,append){
+  var base=append?QAPUB.slice():[],seen={};
+  base.forEach(function(x){seen[qaKey(x)]=1});
+  (items||[]).forEach(function(x){
+    var n=kaNorm(x);if(!n)return;var key=qaKey(n);if(seen[key])return;seen[key]=1;base.push(n);
+  });
+  QAPUB=base;
+}
+function kaKat(k){
+  var sel=$('ka-fk');if(!sel||!k)return;
+  var ada=false;[].forEach.call(sel.options,function(o){if(o.value===k)ada=true});
+  if(!ada){var o=document.createElement('option');o.value=k;o.textContent=k;sel.appendChild(o)}
+}
+function kaFindPub(slug){
+  for(var i=0;i<QAPUB.length;i++)if(QAPUB[i].slug===slug)return QAPUB[i];
+  return null;
+}
+function qaRich(a){
+  try{if(window.MWC&&typeof window.MWC.rich==='function')return window.MWC.rich(a)}catch(e){}
+  return esc(a).replace(/\n/g,'<br>');
+}
+function kaTgl(t){
+  var s=String(t||'').slice(0,10);
+  try{if(s&&window.MWC&&typeof window.MWC.tgl==='function')return window.MWC.tgl(s)}catch(e){}
+  return s;
+}
+function refreshQa(){
+  QAPUB.forEach(function(x){kaKat(x.k)});
+  QA=(window.MWC_QA||[]).concat(QAPUB);
+  try{draw()}catch(e){}
+}
+function muatQAPublik(){
+  if(!KFN||QA_TRIED)return;QA_TRIED=true;
+  kaApi({action:'list',limit:KA_PAGE,offset:0}).then(function(j){
+    var items=(j&&j.data&&j.data.items)||[];
+    kaMerge(items,false);QA_OFFSET=items.length;
+    QA_HAS_MORE=items.length>=KA_PAGE;
+    refreshQa();
+  });
+}
+function muatLagi(){
+  if(QA_LOADING||!QA_HAS_MORE||!KFN)return;
+  QA_LOADING=true;draw();
+  kaApi({action:'list',limit:KA_PAGE,offset:QA_OFFSET}).then(function(j){
+    QA_LOADING=false;
+    if(!j){QA_HAS_MORE=false;draw();return}
+    var items=(j.data&&j.data.items)||[];
+    QA_OFFSET+=items.length;
+    kaMerge(items,true);
+    QA_HAS_MORE=items.length>=KA_PAGE;
+    refreshQa();
+  });
 }
 /* Isi QA dengan data nyata, contoh: {k:'Ibadah',q:'Pertanyaan ...',a:'Jawaban ...'} */
 var C=[['Ibadah','Shalat, puasa, zakat, haji'],['Akidah','Keyakinan dan keimanan'],['Akhlak & tasawuf','Adab dan pembinaan diri'],['Muamalah','Jual beli dan ekonomi syariah'],['Keluarga','Pernikahan dan rumah tangga'],['Waris & wasiat','Pembagian harta peninggalan'],['Amaliyah NU','Tahlil, maulid, ziarah, qunut'],['Lainnya','Pertanyaan di luar topik lain']];
@@ -1613,10 +1661,80 @@ put($('ka-cats'),C.map(function(c,i){return '<button type="button" class="mt-f" 
 [].forEach.call($('ka-cats').querySelectorAll('button'),function(b,i){b.setAttribute('data-i',i);b.setAttribute('aria-controls','ka-kat');b.setAttribute('aria-label','Pilih topik '+C[i][0])});
 $('ka-kat').textContent='';$('ka-fk').textContent='';[['ka-kat','Pilih topik'],['ka-fk','Semua topik']].forEach(function(x){var o=document.createElement('option');o.value='';o.textContent=x[1];$(x[0]).appendChild(o);C.forEach(function(c){var q=document.createElement('option');q.textContent=c[0];$(x[0]).appendChild(q)})});
 $('ka-cats').dataset.topicBound='1';$('ka-cats').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var cat=C[b.getAttribute('data-i')];if(!cat)return;var sel=$('ka-kat');sel.value=cat[0];sel.classList.remove('err');sel.dispatchEvent(new Event('change',{bubbles:true}));var form=$('ka-form'),qh=document.querySelector('header');if(qh)qh.classList.add('sc');form.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});setTimeout(function(){form.scrollIntoView({behavior:'auto',block:'start'});$('ka-q').focus({preventScroll:true})},650)});
-function draw(){var k=$('ka-fk').value,q=$('ka-q2').value.trim().toLowerCase(),L=QA.filter(function(x){return(!k||x.k==k)&&(!q||(x.q+' '+x.a).toLowerCase().indexOf(q)>-1)});
-put($('ka-list'),L.length?L.map(function(x){return '<details class="qa"><summary>'+esc(x.q)+'</summary><div class="qa-b">'+esc(x.a)+'</div>'+(x.k?'<div class="qa-m"><span>'+esc(x.k)+'</span></div>':'')+'</details>'}).join(''):'<div class="mt-e"><span>'+(QA.length?'Tidak ada tanya jawab yang cocok dengan pencarian Anda.':'Tanya jawab pilihan akan ditampilkan di sini. Ajukan pertanyaan Anda melalui formulir di bawah.')+'</span><button type="button" class="loc-btn" id="ka-go">Ajukan pertanyaan</button></div>');
-$('ka-n').textContent=QA.length?L.length+' tanya jawab':'';var g=$('ka-go');if(g)g.addEventListener('click',function(){$('ka-form').scrollIntoView({behavior:'smooth',block:'start'})})}
-$('ka-fk').addEventListener('change',draw);$('ka-q2').addEventListener('input',draw);draw();muatQAPublik();
+function qaHTML(x){
+  var slug=String(x.slug||'');
+  return '<details class="qa"><summary>'+esc(x.q)+'</summary><div class="qa-b">'+qaRich(x.a)+'</div><div class="qa-m">'+(x.k?'<span>'+esc(x.k)+'</span>':'')+(slug?'<a class="qa-link" href="/konsultasi/'+encodeURIComponent(slug)+'">Buka halaman</a>':'')+'</div></details>';
+}
+function draw(){
+  var k=$('ka-fk').value,q=$('ka-q2').value.trim().toLowerCase(),L=QA.filter(function(x){return(!k||x.k==k)&&(!q||(x.q+' '+x.a).toLowerCase().indexOf(q)>-1)});
+  var more='';
+  if(QA_HAS_MORE&&!q&&!k){more='<div class="ka-more"><button type="button" class="btn o2" data-ka-more'+(QA_LOADING?' disabled':'')+'>'+(QA_LOADING?'Memuat…':'Muat lebih banyak')+'</button></div>'}
+  put($('ka-list'),L.length?L.map(qaHTML).join('')+more:'<div class="mt-e"><span>'+(QA.length?'Tidak ada tanya jawab yang cocok dengan pencarian Anda.':'Tanya jawab pilihan akan ditampilkan di sini. Ajukan pertanyaan Anda melalui formulir di bawah.')+'</span><button type="button" class="loc-btn" id="ka-go">Ajukan pertanyaan</button></div>');
+  $('ka-n').textContent=QA.length?L.length+' tanya jawab':'';
+  var g=$('ka-go');if(g)g.addEventListener('click',function(){$('ka-form').scrollIntoView({behavior:'smooth',block:'start'})});
+}
+$('ka-fk').addEventListener('change',draw);$('ka-q2').addEventListener('input',draw);
+$('ka-list').addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-ka-more]'))muatLagi()});
+/* ---------- detail /konsultasi/<slug> ---------- */
+function kaSetMeta(slug,n){
+  var url='https://www.mwcnupondokaren.or.id/konsultasi/'+encodeURIComponent(slug);
+  var plain=String(n.a||'').replace(/\s+/g,' ').trim();
+  var desc=(n.q+(plain?' — '+plain:'')).slice(0,300);
+  try{document.title=n.q+' | Konsultasi MWCNU Pondok Aren'}catch(e){}
+  function set(sel,attr,val){var el=document.querySelector(sel);if(el)el.setAttribute(attr,val)}
+  set('link[rel="canonical"]','href',url);
+  set('meta[name="description"]','content',desc);
+  set('meta[property="og:title"]','content',n.q);
+  set('meta[property="og:description"]','content',desc);
+  set('meta[property="og:url"]','content',url);
+  set('meta[name="twitter:title"]','content',n.q);
+  set('meta[name="twitter:description"]','content',desc);
+}
+function kaDetailHTML(n){
+  var t=kaTgl(n.t);
+  return '<div class="ka-det">'+
+    '<div class="ka-det-back"><a class="btn o2" href="/konsultasi">&larr; Semua tanya jawab</a></div>'+
+    '<div class="ka-det-kicker"><span>'+esc(n.k||'Konsultasi')+'</span>'+(t?'<small>Diterbitkan '+esc(t)+'</small>':'')+'</div>'+
+    '<h2 class="ka-det-q">'+esc(n.q)+'</h2>'+
+    '<div class="qa-b">'+qaRich(n.a)+'</div>'+
+    '<div class="ka-det-foot"><a class="btn o2" href="/konsultasi">Lihat tanya jawab lain</a></div>'+
+  '</div>';
+}
+function kaRenderDetail(slug){
+  var detail=$('ka-detail');if(!detail)return;
+  var cached=DETAIL_CACHE[slug]||kaFindPub(slug);
+  if(cached){
+    DETAIL_CACHE[slug]=cached;
+    put(detail,kaDetailHTML(cached));
+    setTimeout(function(){if(kaDetailSlug===slug)kaSetMeta(slug,cached)},0);
+  }else{
+    put(detail,'<div class="ka-det"><div class="ka-det-back"><a class="btn o2" href="/konsultasi">&larr; Semua tanya jawab</a></div><div class="mt-e"><span>Memuat tanya jawab…</span></div></div>');
+  }
+  kaApi({action:'detail',slug:slug}).then(function(j){
+    if(kaDetailSlug!==slug)return;
+    var n=kaNorm(j&&j.data);
+    if(n){DETAIL_CACHE[slug]=n;put(detail,kaDetailHTML(n));kaSetMeta(slug,n);return}
+    if(cached)return;
+    put(detail,'<div class="ka-det"><div class="ka-det-back"><a class="btn o2" href="/konsultasi">&larr; Semua tanya jawab</a></div><div class="mt-e"><span>Tanya jawab tidak ditemukan atau belum dipublikasikan.</span></div><div class="ka-det-foot"><a class="btn o2" href="/konsultasi">Lihat semua tanya jawab</a></div></div>');
+  });
+}
+window.__mwcKonsulDetail=function(slug){
+  slug=String(slug||'').replace(/[^A-Za-z0-9_-]/g,'');
+  var sec=$('konsultasi'),detail=$('ka-detail');if(!sec||!detail)return;
+  kaDetailSlug=slug;
+  if(!slug){sec.classList.remove('mode-detail');detail.hidden=true;detail.textContent='';return}
+  sec.classList.add('mode-detail');detail.hidden=false;kaRenderDetail(slug);
+};
+draw();muatQAPublik();
+/* route() pertama berjalan sebelum modul ini selesai diurai (js/app.js
+   memanggilnya lebih awal), jadi detail yang dibuka lewat alamat langsung
+   belum sempat ditangani. Tanganinya di sini agar /konsultasi/<slug> tetap
+   tampil tanpa menunggu klik berikutnya. */
+try{
+  var _kpath=location.pathname.replace(/\/+$/,'');
+  var _kmatch=_kpath.match(/^\/konsultasi\/([A-Za-z0-9_-]+)$/);
+  if(_kmatch)window.__mwcKonsulDetail(_kmatch[1]);
+}catch(e){}
 $('ka-q').addEventListener('input',function(){$('ka-cnt').textContent=this.value.length+' / 1200'});
 $('ka-anon').addEventListener('change',function(){var n=$('ka-nama');n.disabled=this.checked;if(this.checked)n.value='';n.placeholder=this.checked?'Hamba Allah':''});
 ['ka-kat','ka-q','ka-hp'].forEach(function(i){$(i).addEventListener('input',function(){this.classList.remove('err')});$(i).addEventListener('change',function(){this.classList.remove('err')})});

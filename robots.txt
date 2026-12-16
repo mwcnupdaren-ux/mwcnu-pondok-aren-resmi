@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /v/
-Disallow: /admin/
+Disallow: /admin
+Disallow: /api/
 
 Sitemap: https://www.mwcnupondokaren.or.id/sitemap.xml

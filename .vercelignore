@@ -7,3 +7,5 @@ docs/
 *.md
 _qa-*
 _qa-*.png
+tests/
+scripts/

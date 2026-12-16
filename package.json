@@ -4,7 +4,10 @@
   "private": true,
   "description": "Situs resmi MWCNU Pondok Aren (statis) dengan Kartu Anggota",
   "scripts": {
-    "dev": "npx --yes serve -s . -l 8080"
+    "dev": "npx --yes serve -s . -l 8080",
+    "version:sync": "node scripts/sync-version.js",
+    "version:check": "node scripts/sync-version.js --check",
+    "test": "node tests/run.cjs"
   },
   "dependencies": {
     "patchright": "^1.64.3",

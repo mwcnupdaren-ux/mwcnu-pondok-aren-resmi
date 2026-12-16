@@ -1,0 +1,111 @@
+/* Pemeriksaan statis: sinkronisasi versi aset, SEO, rewrite, dan konfigurasi CI. */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+let failed = 0;
+function cek(label, fn) {
+  try {
+    fn();
+    console.log('OK   ' + label);
+  } catch (e) {
+    failed++;
+    console.log('GAGAL ' + label + ' -> ' + e.message);
+  }
+}
+function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
+function json(rel) { return JSON.parse(read(rel)); }
+
+cek('versi aset sinkron (scripts/sync-version.js --check)', () => {
+  const r = spawnSync(process.execPath, ['scripts/sync-version.js', '--check'], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, (r.stdout || '') + (r.stderr || ''));
+  assert.match(r.stdout, /sinkron/i);
+});
+
+cek('robots.txt melengkapi Disallow /admin, /v/, /api/ dan Sitemap', () => {
+  const t = read('robots.txt');
+  assert.match(t, /^User-agent:\s*\*/mi);
+  assert.match(t, /^Disallow:\s*\/admin\s*$/mi);
+  assert.match(t, /^Disallow:\s*\/v\/\s*$/mi);
+  assert.match(t, /^Disallow:\s*\/api\/\s*$/mi);
+  assert.match(t, /^Sitemap:\s*https:\/\/www\.mwcnupondokaren\.or\.id\/sitemap\.xml\s*$/mi);
+});
+
+cek('vercel.json: sitemap dinamis, detail konsultasi, dan cache immutable aset berversi', () => {
+  const v = json('vercel.json');
+  const find = (src) => (v.rewrites || []).find((r) => r.source === src);
+  assert.deepStrictEqual(find('/sitemap.xml'), { source: '/sitemap.xml', destination: '/api/sitemap' });
+  assert.deepStrictEqual(find('/konsultasi/:slug'), { source: '/konsultasi/:slug', destination: '/' });
+  assert.deepStrictEqual(find('/konsultasi'), { source: '/konsultasi', destination: '/' });
+  assert.deepStrictEqual(find('/berita/:slug'), { source: '/berita/:slug', destination: '/api/article-meta?slug=:slug' });
+  for (const src of ['/js/(.*)', '/css/(.*)']) {
+    const h = (v.headers || []).find((x) => x.source === src);
+    assert.ok(h, 'header tidak ada: ' + src);
+    const cc = h.headers.find((x) => x.key === 'Cache-Control');
+    assert.ok(cc && /immutable/.test(cc.value) && /max-age=31536000/.test(cc.value), 'Cache-Control salah: ' + src);
+  }
+  /* Semua aset lokal di HTML harus memakai ?v= */
+  for (const rel of ['index.html', 'admin/index.html', 'konsultasi-staf.html', 'verifikasi.html', 'privasi.html']) {
+    const html = read(rel);
+    const re = /(?:src|href)=["'](\/(?:js|css|admin)\/[^"'?#]+\.(?:js|css))(?:\?v=[^"'#]*)?["']/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      const local = m[1].replace(/^\/+/, '');
+      if (!fs.existsSync(path.join(ROOT, local))) continue;
+      assert.match(m[0], /\?v=[A-Za-z0-9._-]+/, rel + ' memuat aset tanpa versi: ' + m[1]);
+    }
+  }
+});
+
+cek('sitemap.xml statis sudah diganti api/sitemap.js', () => {
+  assert.strictEqual(fs.existsSync(path.join(ROOT, 'sitemap.xml')), false);
+  assert.strictEqual(fs.existsSync(path.join(ROOT, 'api', 'sitemap.js')), true);
+});
+
+cek('crumb berita di jalur SSR dan SPA memakai /berita (bukan #berita)', () => {
+  for (const rel of ['api/article-meta.js', 'js/app.js']) {
+    const t = read(rel);
+    assert.ok(t.indexOf('href="#berita"') === -1, rel + ' masih memuat href="#berita"');
+    assert.ok(t.indexOf('href="/berita"') > -1, rel + ' tidak memuat href="/berita"');
+  }
+});
+
+cek('detail konsultasi dan mode tampilan tersedia di index.html, js/app.js, css/style.css', () => {
+  assert.ok(read('index.html').indexOf('id="ka-detail"') > -1);
+  const app = read('js/app.js');
+  assert.ok(app.indexOf('konsultasi/:slug') > -1 || app.indexOf('konsultasi\\/([A-Za-z0-9_-]+)') > -1 || app.indexOf('konsultasi\\/') > -1);
+  assert.ok(app.indexOf('__mwcKonsulDetail') > -1);
+  assert.ok(app.indexOf('data-ka-more') > -1);
+  assert.ok(app.indexOf('konsultasi/') > -1);
+  const css = read('css/style.css');
+  assert.ok(css.indexOf('mode-detail') > -1);
+});
+
+cek('tidak ada tautan rute berbasis "#" di sumber HTML utama', () => {
+  const html = read('index.html');
+  /* Anchor dalam halaman (mis. #ka-online, #mt-dir) boleh; rute utama tidak. */
+  const routeHashes = /href="#(?:program|banom|struktur|struktur-organisasi|pengurus|ranting|agenda|berita|baca|galeri|video|sejarah|visi|visi-misi|layanan|majelis|konsultasi|kontak|ambulans|zis|daftar|profil)"/g;
+  const m = html.match(routeHashes) || [];
+  assert.deepStrictEqual(m, []);
+});
+
+cek('.vercelignore mengecualikan tests/ dan scripts/', () => {
+  const t = read('.vercelignore');
+  assert.match(t, /^tests\/\s*$/m);
+  assert.match(t, /^scripts\/\s*$/m);
+});
+
+cek('package.json punya skrip test dan version:check; workflow CI menjalankan keduanya', () => {
+  const pkg = json('package.json');
+  assert.ok(pkg.scripts && /node tests\/run\.cjs/.test(pkg.scripts.test || ''));
+  assert.ok(/sync-version\.js --check/.test(pkg.scripts['version:check'] || ''));
+  const wf = read('.github/workflows/ci.yml');
+  assert.match(wf, /npm ci/);
+  assert.match(wf, /npm run version:check/);
+  assert.match(wf, /npm test/);
+});
+
+if (failed) process.exit(1);
+console.log('\nSEMUA UJI STATIS LULUS');

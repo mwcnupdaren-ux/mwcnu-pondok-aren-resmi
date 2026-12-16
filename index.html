@@ -36,7 +36,7 @@
      masih dimuat. app.js menimpa variabel ini dengan cover terbaru dari CMS. -->
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkj0e742sr6.webp" media="(min-width:901px)" fetchpriority="high">
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkizgtfve0b.webp" media="(max-width:900px)" fetchpriority="high">
-<link rel="stylesheet" href="/css/style.css?v=94">
+<link rel="stylesheet" href="/css/style.css?v=d1b81131d6">
 <script>
 /* Latar hero dipasang sebelum paint pertama. Cache CMS dipakai bila ada;
    jika belum ada, gambar cadangan di atas yang tampil. Data CMS tetap
@@ -347,6 +347,7 @@
 <div class="mt-list" id="mt-list"></div>
 <div class="rq" id="mt-undang" hidden><div class="rq-l"><span class="sm-k"><i></i>Formulir</span><h3>Undang ustadz / penceramah</h3><p>Ajukan permintaan penceramah untuk pengajian, peringatan hari besar, haul, atau acara keagamaan lain di ranting Anda.</p><ol class="stp"><li>Isi data pada formulir</li><li>Tekan tombol kirim, WhatsApp terbuka dengan pesan yang sudah tersusun</li><li>Pesan diterima sekretariat MWCNU Pondok Aren</li></ol></div><div class="rq-r"><label class="fld"><span>Nama pengundang *</span><input type="text" name="nama" placeholder="Nama Anda" required autocomplete="off"></label><label class="fld"><span>Nomor HP / WhatsApp *</span><input type="tel" name="hp" placeholder="08xx-xxxx-xxxx" required autocomplete="off"></label><label class="fld"><span>Ranting / kelurahan *</span><select name="ranting" data-rt required></select></label><label class="fld"><span>Jenis acara *</span><select name="acara" required><option value="">Pilih jenis acara</option><option>Pengajian rutin</option><option>Peringatan hari besar Islam</option><option>Maulid</option><option>Haul</option><option>Tahlil / Yasin</option><option>Lainnya</option></select></label><label class="fld"><span>Tanggal rencana *</span><input type="date" name="tgl" placeholder="" required autocomplete="off"></label><label class="fld"><span>Tempat / alamat acara *</span><input type="text" name="tempat" placeholder="Masjid / musholla / alamat" required autocomplete="off"></label><label class="fld"><span>Tema yang diinginkan</span><input type="text" name="tema" placeholder="Opsional" autocomplete="off"></label><label class="fld"><span>Catatan</span><input type="text" name="cat" placeholder="Opsional" autocomplete="off"></label><button type="button" class="btn wa">Kirim permintaan lewat WhatsApp</button><p class="fm-msg" role="status"></p><p class="fm-note">Data hanya dikirim lewat WhatsApp ke sekretariat dan tidak disimpan di situs ini.</p></div></div><div style="height:26px"></div><div class="rq" id="mt-daftar" hidden><div class="rq-l"><span class="sm-k"><i></i>Formulir</span><h3>Daftarkan majelis taklim</h3><p>Pengasuh atau pengurus ranting dapat mendaftarkan majelis taklim agar tercatat di MWCNU Pondok Aren.</p><ol class="stp"><li>Isi data pada formulir</li><li>Tekan tombol kirim, WhatsApp terbuka dengan pesan yang sudah tersusun</li><li>Pesan diterima sekretariat MWCNU Pondok Aren</li></ol></div><div class="rq-r"><label class="fld"><span>Nama majelis taklim *</span><input type="text" name="nama" placeholder="Nama majelis" required autocomplete="off"></label><label class="fld"><span>Pengasuh / ustadz *</span><input type="text" name="asuh" placeholder="Nama pengasuh" required autocomplete="off"></label><label class="fld"><span>Ranting / kelurahan *</span><select name="ranting" data-rt required></select></label><label class="fld"><span>Alamat / tempat pengajian *</span><input type="text" name="tempat" placeholder="Masjid / musholla / alamat" required autocomplete="off"></label><label class="fld"><span>Hari pengajian *</span><select name="hari" required><option value="">Pilih hari</option><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Ahad</option><option>Beberapa hari dalam sepekan</option></select></label><label class="fld"><span>Jam</span><input type="time" name="jam" placeholder="" autocomplete="off"></label><label class="fld"><span>Perkiraan jumlah jamaah</span><input type="number" name="jml" placeholder="Opsional" autocomplete="off"></label><label class="fld"><span>Nomor HP kontak *</span><input type="tel" name="hp" placeholder="08xx-xxxx-xxxx" required autocomplete="off"></label><label class="fld"><span>Catatan</span><input type="text" name="cat" placeholder="Opsional" autocomplete="off"></label><button type="button" class="btn wa">Kirim pendaftaran lewat WhatsApp</button><p class="fm-msg" role="status"></p><p class="fm-note">Data hanya dikirim lewat WhatsApp ke sekretariat dan tidak disimpan di situs ini.</p></div></div></div></section><section id="konsultasi" class="vw" hidden><div class="wrap">
 <div class="pg-head pg-service-head"><span class="sec-kicker">Tanya &amp; bimbingan</span><h1>Konsultasi Agama</h1><p class="lead">Sampaikan pertanyaan keagamaan kepada MWCNU Pondok Aren. Pertanyaan dikirim lewat WhatsApp ke sekretariat; Anda boleh bertanya sebagai Hamba Allah.</p><div class="pg-head-actions"><a class="btn" href="#ka-online">Konsultasi online</a><a class="btn o2" href="#ka-tiket">Cek status tiket</a><a class="btn o2" href="#ka-dir">Lihat tanya jawab</a></div></div>
+<div id="ka-detail" hidden></div>
 <h3 class="mt-h">Pilih topik pertanyaan</h3>
 <div class="mt-fs" id="ka-cats"></div>
 <h3 class="mt-h" id="ka-dir">Tanya jawab pilihan <small id="ka-n"></small></h3>
@@ -590,11 +591,11 @@
 <div class="copy"><span>© <span id="yr"></span> MWCNU Pondok Aren. Masa khidmat 2025 sampai 2030.</span><a href="/privasi">Kebijakan privasi</a><a href="/">Kembali ke atas</a></div>
 </div></footer>
 
-<script src="/js/vendor/qrcode.js?v=20"></script>
-<script src="/js/config.js?v=22"></script>
-<script src="/js/direktori.js?v=5"></script>
-<script src="/js/content.js?v=65"></script>
-<script src="/js/konsultasi.js?v=1"></script>
+<script src="/js/vendor/qrcode.js?v=2bf7fc730f"></script>
+<script src="/js/config.js?v=a7d53e415b"></script>
+<script src="/js/direktori.js?v=d6d47fb8b4"></script>
+<script src="/js/content.js?v=690b4d46a9"></script>
+<script src="/js/konsultasi.js?v=cdf316ba3c"></script>
 <div id="gSearch" hidden role="dialog" aria-modal="true" aria-label="Cari dalam situs">
 <div class="gs-back" id="gsBack"></div>
 <div class="gs-panel" role="document">
