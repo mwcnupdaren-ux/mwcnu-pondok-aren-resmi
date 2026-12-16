@@ -68,6 +68,42 @@
     {
       "source": "/banom/:slug",
       "destination": "/"
+    },
+    {
+      "source": "/struktur-organisasi",
+      "destination": "/"
+    },
+    {
+      "source": "/pengurus",
+      "destination": "/"
+    },
+    {
+      "source": "/pengurus/:slug",
+      "destination": "/"
+    },
+    {
+      "source": "/ranting/:slug",
+      "destination": "/"
+    },
+    {
+      "source": "/agenda",
+      "destination": "/"
+    },
+    {
+      "source": "/ambulans",
+      "destination": "/"
+    },
+    {
+      "source": "/daftar",
+      "destination": "/"
+    },
+    {
+      "source": "/profil",
+      "destination": "/"
+    },
+    {
+      "source": "/video",
+      "destination": "/"
     }
   ],
   "headers": [

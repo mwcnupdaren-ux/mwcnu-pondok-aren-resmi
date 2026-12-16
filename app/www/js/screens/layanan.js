@@ -440,6 +440,18 @@
 
   /* ------------------------------------------------------------------ tanya */
   function tanyaScreen() {
+    /* Hasil publikasi modul Konsultasi (consultation_publications) dimuat dari
+       Edge Function consultation-public. RPC hanya mengeluarkan publikasi yang
+       sudah disetujui pemohon, reviewer, dan admin — aman ditampilkan publik.
+       Konten CMS `tanya_jawab` tetap sumber utama; hasil publikasi digabung
+       setelahnya agar tanya jawab lama tidak hilang. */
+    var PUB = [], pubState = 0;
+
+    function semuaQa() {
+      var rows = ST.items('tanya_jawab').slice();
+      return PUB.length ? rows.concat(PUB) : rows;
+    }
+
     /* Semua isi dibangun saat render, bukan saat modul dimuat: konten dari
        server belum tentu selesai diambil ketika berkas ini dieksekusi. */
     function body() {
@@ -453,7 +465,7 @@
     /* Daftar dibaca ulang setiap kali, bukan disimpan saat modul dimuat —
        saat itu konten dari server belum tentu selesai diambil. */
     function qaList(q) {
-      var rows = ST.items('tanya_jawab');
+      var rows = semuaQa();
       var arr = rows.filter(function (r) {
         if (!q) return true;
         return ((r.q || '') + ' ' + (r.a || '') + ' ' + (r.k || '')).toLowerCase().indexOf(q.toLowerCase()) > -1;
@@ -470,11 +482,35 @@
       }).join('') + '</div>';
     }
 
+    function muatPublikasi(el) {
+      if (pubState) return;
+      pubState = 1;
+      var cfg = window.MWC_APP || {};
+      if (!cfg.supabaseUrl || !window.fetch) return;
+      window.fetch(cfg.supabaseUrl + '/functions/v1/consultation-public', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey },
+        body: JSON.stringify({ action: 'list', limit: 50 })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        var items = (j && j.data && j.data.items) || [];
+        PUB = items.filter(function (x) { return x && x.pertanyaan && x.jawaban; })
+          .map(function (x) {
+            return { k: 'Konsultasi', q: String(x.pertanyaan).trim(), a: String(x.jawaban).trim() };
+          })
+          .filter(function (x) { return x.q && x.a; });
+        if (!PUB.length) return;
+        var box = el.querySelector('#qa-list'), input = el.querySelector('#qa-q');
+        if (box) box.innerHTML = qaList(input ? input.value : '');
+      }).catch(function () { /* tanpa jaringan, tanya jawab CMS tetap tampil */ });
+    }
+
     function mount(el) {
       el.addEventListener('input', U.debounce(function (e) {
         if (e.target.id !== 'qa-q') return;
         el.querySelector('#qa-list').innerHTML = qaList(e.target.value);
       }, 160));
+      muatPublikasi(el);
     }
 
     return { render: function () {

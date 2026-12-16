@@ -14,6 +14,13 @@
   var F = { tab: '', q: '', jab: '', unit: '', rt: '' };
   var WA = '6285161033689'; /* sekretariat MWCNU Pondok Aren */
 
+  /* Navigasi memakai helper rute bersih dari js/app.js bila tersedia, supaya
+     alamat tetap "/struktur" (tanpa "#") dan halaman tidak dimuat ulang. */
+  function nav(ref) {
+    if (window.MWC_RUTE && window.MWC_RUTE.goto) { window.MWC_RUTE.goto(ref); return; }
+    location.hash = String(ref).charAt(0) === '#' ? ref : '#' + ref;
+  }
+
   /* ---------- util ---------- */
   function get(path) {
     return fetch(CFG.supabaseUrl + '/rest/v1/' + path, {
@@ -251,7 +258,7 @@
         renderTabs(); renderFilters(); renderPanel(); return;
       }
       var c = e.target.closest('[data-slug]');
-      if (c) location.hash = '#pengurus/' + c.getAttribute('data-slug');
+      if (c) nav('pengurus/' + c.getAttribute('data-slug'));
     });
     renderTabs(); renderFilters(); renderPanel(); renderStats();
     var head = document.querySelector('.struktur-directory-head p');
@@ -295,7 +302,7 @@
         var b = e.target.closest('[data-org]');
         if (!b) return;
         F.tab = b.getAttribute('data-org'); F.q = ''; F.jab = ''; F.rt = '';
-        location.hash = '#struktur';
+        nav('struktur');
         setTimeout(function () { renderTabs(); renderFilters(); renderPanel(); }, 60);
       });
     }
@@ -340,7 +347,7 @@
       box.addEventListener('click', function (e) {
         var b = e.target.closest('[data-prnu]');
         if (!b) return;
-        location.hash = '#ranting/' + b.getAttribute('data-prnu');
+        nav('ranting/' + b.getAttribute('data-prnu'));
       });
     }
   }
@@ -350,12 +357,12 @@
     var box = document.getElementById('dir-ranting-detail');
     if (!box) return;
     if (!D.ok) {
-      box.innerHTML = '<div class="empty-sk"><b>Direktori belum tersedia</b><p>Data unit organisasi belum dapat dimuat. Silakan coba lagi atau hubungi sekretariat.</p><a class="btn o2" href="#ranting">Buka direktori ranting</a></div>';
+      box.innerHTML = '<div class="empty-sk"><b>Direktori belum tersedia</b><p>Data unit organisasi belum dapat dimuat. Silakan coba lagi atau hubungi sekretariat.</p><a class="btn o2" href="/ranting">Buka direktori ranting</a></div>';
       return;
     }
     var u = (D.units || []).filter(function (x) { return x.prnu_code === key || x.code === key; })[0];
     if (!u) {
-      box.innerHTML = '<div class="empty-sk"><b>Ranting tidak ditemukan</b><p>Kode ranting tidak dikenal. Kembali ke direktori untuk memilih PRNU.</p><a class="btn o2" href="#ranting">Buka direktori ranting</a></div>';
+      box.innerHTML = '<div class="empty-sk"><b>Ranting tidak ditemukan</b><p>Kode ranting tidak dikenal. Kembali ke direktori untuk memilih PRNU.</p><a class="btn o2" href="/ranting">Buka direktori ranting</a></div>';
       return;
     }
     var seen = {}, list = [];
@@ -379,7 +386,7 @@
     if (list.length) {
       h += '<h2 class="pg-sub">Pengurus</h2><ul class="pg-pos prnu-people">';
       list.forEach(function (r) {
-        h += '<li><a href="#pengurus/' + esc(r.slug) + '"><b>' + esc(r.full_name) + '</b></a>'
+        h += '<li><a href="/pengurus/' + esc(r.slug) + '"><b>' + esc(r.full_name) + '</b></a>'
           + '<span>' + esc(r.position_name) + '</span>'
           + '<small>' + esc(r.term_label || '') + (r.is_current ? ' · aktif' : '') + '</small></li>';
       });
@@ -401,7 +408,7 @@
         var b = e.target.closest('[data-rt-jump]');
         if (!b) return;
         F.rt = b.getAttribute('data-rt-jump'); F.tab = ''; F.q = ''; F.jab = '';
-        location.hash = '#struktur';
+        nav('struktur');
         setTimeout(function () { renderTabs(); renderFilters(); renderPanel(); }, 60);
       });
     }
@@ -412,12 +419,12 @@
     var box = document.getElementById('dir-detail');
     if (!box) return;
     if (!D.ok) {
-      box.innerHTML = '<div class="empty-sk"><b>Direktori belum tersedia</b><p>Data direktori belum dapat dimuat. Silakan coba lagi atau hubungi sekretariat.</p><a class="btn o2" href="#struktur">Buka direktori pengurus</a></div>';
+      box.innerHTML = '<div class="empty-sk"><b>Direktori belum tersedia</b><p>Data direktori belum dapat dimuat. Silakan coba lagi atau hubungi sekretariat.</p><a class="btn o2" href="/struktur">Buka direktori pengurus</a></div>';
       return;
     }
     var p = people().filter(function (x) { return x.slug === slug; })[0];
     if (!p) {
-      box.innerHTML = '<div class="empty-sk"><b>Pengurus tidak ditemukan</b><p>Data mungkin sudah diperbarui. Kembali ke direktori untuk melihat daftar terbaru.</p><a class="btn o2" href="#struktur">Buka direktori pengurus</a></div>';
+      box.innerHTML = '<div class="empty-sk"><b>Pengurus tidak ditemukan</b><p>Data mungkin sudah diperbarui. Kembali ke direktori untuk melihat daftar terbaru.</p><a class="btn o2" href="/struktur">Buka direktori pengurus</a></div>';
       return;
     }
     var main = primary(p);
@@ -435,7 +442,7 @@
         + '<small>' + esc(r.term_label || '') + (r.is_current ? ' · aktif' : '') + '</small></li>';
     });
     h += '</ul>';
-    h += '<div class="pd-act"><a class="btn" href="#kontak">Hubungi sekretariat</a><a class="btn o2" href="#struktur">Kembali ke direktori</a></div>';
+    h += '<div class="pd-act"><a class="btn" href="/kontak">Hubungi sekretariat</a><a class="btn o2" href="/struktur">Kembali ke direktori</a></div>';
     h += '<p class="pd-note">Data direktori MWCNU Pondok Aren. Perubahan data dilakukan oleh pengurus melalui sekretariat.</p>';
     box.innerHTML = h;
     try { document.title = p.name + ' — Direktori MWCNU Pondok Aren'; } catch (e) {}
@@ -457,7 +464,10 @@
     load().then(function () {
       if (D.ok) takeover();
       else if (window.console) console.info('[direktori] data DB belum tersedia, memakai daftar bawaan.');
-      var h = (location.hash || '').replace(/^#/, '');
+      /* Rute bersih: "/pengurus/<slug>" tidak punya hash. Utamakan pathname,
+         lalu jatuh ke hash untuk tautan lama ("#pengurus/<slug>"). */
+      var ph = String(location.pathname || '').replace(/^\/+|\/+$/g, '');
+      var h = ph || (location.hash || '').replace(/^#/, '');
       var m = h.match(/^pengurus\/([a-z0-9-]+)$/);
       var rm = h.match(/^ranting\/([a-z0-9-]+)$/);
       route(m ? 'pengurus' : rm ? 'ranting-detail' : h.split('/')[0], m ? m[1] : rm ? rm[1] : '');
