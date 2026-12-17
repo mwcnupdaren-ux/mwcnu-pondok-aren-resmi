@@ -150,6 +150,17 @@ cek('PWA: manifest, ikon, service worker, dan pendaftaran tersedia', () => {
   assert.ok(read('js/app.js').indexOf("serviceWorker.register('/sw.js'") > -1);
 });
 
+cek('kinerja: app.js dipraload dan skrip bawah memakai defer', () => {
+  const html = read('index.html');
+  assert.match(html, /<link rel="preload" as="script" href="\/js\/app\.js\?v=[a-f0-9]{10}">/);
+  for (const f of ['vendor/qrcode.js', 'config.js', 'direktori.js', 'content.js', 'konsultasi.js']) {
+    assert.ok(html.indexOf('<script defer src="/js/' + f + '?v=') > -1, 'skrip tanpa defer: ' + f);
+  }
+  const app = read('js/app.js');
+  assert.ok(app.indexOf('window.MWC_KARTU={draw:draw}') > -1, 'pratinjau kartu tidak deferred');
+  assert.ok(app.indexOf('function initGal()') > -1, 'grid galeri tidak deferred');
+});
+
 cek('vercel.json: sw.js no-cache dan manifest ber-content-type benar', () => {
   const v = json('vercel.json');
   const find = (src) => (v.headers || []).find((x) => x.source === src);

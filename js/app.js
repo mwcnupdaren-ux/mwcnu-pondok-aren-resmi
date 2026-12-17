@@ -375,7 +375,7 @@ fill('kc',KC.map(function(k){
 /* fill(cats) dihapus — seksi #jelajahi tidak lagi ada di beranda (T7) */
 function go(h){if(!h)return;var p=pathDariRute(h);if(p){navigasi(p);return}if(location.hash==h)route();else location.hash=h}
 document.getElementById('sb').onclick=function(){var r=document.getElementById('rq').value.trim(),sv=document.getElementById('rs').value;
-if(r){q.value=r;draw();go('#ranting')}else if(sv.indexOf('|')>-1){var pp=sv.split('|');drawG(pp[1]);go(pp[0])}else go(sv)};
+if(r){q.value=r;draw();go('#ranting')}else if(sv.indexOf('|')>-1){var pp=sv.split('|');initGal();drawG(pp[1]);go(pp[0])}else go(sv)};
 document.getElementById('rq').onkeydown=function(e){if(e.key=='Enter')document.getElementById('sb').click()};
 document.getElementById('nb').onclick=function(){var t=document.getElementById('nm').value.trim();window.open('https://wa.me/6285161033689'+(t?'?text='+encodeURIComponent(t):''),'_blank','noopener')};
 var VW=['program','banom-page','banom-profile','struktur','struktur-organisasi','pengurus','ranting','ranting-detail','agenda','berita','baca','galeri','sejarah','visi','layanan','majelis','konsultasi','kontak','ambulans','zis','daftar','profil','banom-gpansor','banom-fatayat','banom-ipnu','banom-ippnu'];
@@ -757,6 +757,8 @@ if(v=='sejarah')pgRenderSejarah();
 if(v=='visi')pgRenderVisi();
 if(v=='struktur')skStats();
 if(v=='program')pshow(0,0);
+if(v=='daftar'&&window.MWC_KARTU)window.MWC_KARTU.draw();
+if(v=='galeri')initGal();
 if(window.MWCDIR)window.MWCDIR.route(v,dm?dm[1]:rm?rm[1]:'');
 try{if(window.__mwcKonsulDetail)window.__mwcKonsulDetail(v==='konsultasi'?konsulSlug:'')}catch(e){}
 /* Slot iklan dipasang setelah semua isi halaman dirender agar tidak terhapus
@@ -1176,9 +1178,10 @@ gcur.forEach(function(g,i){var b=document.createElement('button');b.setAttribute
 put(b,'<em>'+esc(g[2])+'</em><span>'+esc(g[0])+'</span>');
 b.style.background='linear-gradient(transparent 45%,rgba(4,20,14,.82)),url('+PH[g[1]]+') center/cover';
 b.onclick=function(){lbShow(i);lb.showModal()};gl.appendChild(b)})}
-GE.forEach(function(e){var b=document.createElement('button');b.textContent=e;b.setAttribute('role','tab');b.onclick=function(){drawG(e)};gt.appendChild(b)});
-drawG('Semua');
-var gmd=document.getElementById('gmode');[['Foto',G.length],['Video',V.length]].forEach(function(x){var b=document.createElement('button');b.dataset.k=x[0];b.setAttribute('role','tab');put(b,esc(x[0])+'<small>'+x[1]+'</small>');b.onclick=function(){setG(x[0])};gmd.appendChild(b)});setG(GM);
+/* Grid galeri (foto berukuran besar) baru dirender saat rute /galeri dibuka. */
+var gInit=false;
+function initGal(){if(gInit||!GE)return;gInit=true;GE.forEach(function(e){var b=document.createElement('button');b.textContent=e;b.setAttribute('role','tab');b.onclick=function(){drawG(e)};gt.appendChild(b)});drawG('Semua')}
+var gmd=document.getElementById('gmode');[['Foto',G.length],['Video',V.length]].forEach(function(x){var b=document.createElement('button');b.dataset.k=x[0];b.setAttribute('role','tab');put(b,esc(x[0])+'<small>'+x[1]+'</small>');b.onclick=function(){setG(x[0])};gmd.appendChild(b)});setG(GM);if(document.getElementById('galeri')&&!document.getElementById('galeri').hidden)initGal();
 document.getElementById('lbp').onclick=function(){lbShow(li-1)};
 document.getElementById('lbn').onclick=function(){lbShow(li+1)};
 document.getElementById('lbx').onclick=function(){lb.close()};
@@ -1515,7 +1518,11 @@ $('k-a4').addEventListener('click',function(){job('PDF A4',async function(){var 
 var pgs=[{imgs:[{b:a,w:W,h:H,x:x1,y:y,mw:cw,mh:ch},{b:b,w:W,h:H,x:x2,y:y,mw:cw,mh:ch}],lines:L,texts:[{t:'Kartu Anggota MWCNU Pondok Aren',x:13.4,y:22,s:14,g:0.1},{t:'Cetak pada ukuran 100% (jangan pilih Fit to Page), lalu potong mengikuti tanda sudut.',x:13.4,y:30,s:8},{t:'DEPAN',x:x1+4,y:y-7,s:7},{t:'BELAKANG',x:x2+4,y:y-7,s:7},{t:CFG.web,x:13.4,y:285,s:7}]}];return save('kartu-anggota-'+slug()+'-A4.pdf',pdf(pgs,210,297))})});
 $('k-png').addEventListener('click',function(){job('gambar kartu',async function(){var cv=document.createElement('canvas');cv.width=W;cv.height=H*2+40;var c=cv.getContext('2d');c.fillStyle='#FFFFFF';c.fillRect(0,0,cv.width,cv.height);c.drawImage($('k-front'),0,0);c.drawImage($('k-back'),0,H+40);return save('kartu-anggota-'+slug()+'.png',await blob(cv,'image/png'))})});
 $('k-wa').addEventListener('click',async function(){if(!sesGet()||!sesGet().user){authMsg('Masuk dulu untuk membuat kartu.',1);toggleAuth();return}if(!valid())return;msg('Menyimpan data\u2026');if(!await simpanKartu())return;var d=info(),t='Assalamualaikum, saya mendaftar sebagai anggota MWCNU Pondok Aren.\n\nNama: '+d.nama+'\nJenis kelamin: '+d.jk+'\nTempat, tgl lahir: '+d.tmp+', '+d.tgl+'\nAlamat: '+d.alamat+'\nTingkat/wilayah: '+d.wilayah+'\nPekerjaan: '+(d.kerja||'-')+'\nWadah khidmah: '+d.wadah+'\nNo. HP: '+d.hp+'\nNomor induk: '+(d.nia||'(belum diterbitkan)')+'\n\nMohon verifikasi keanggotaan saya. Saya akan melampirkan foto pada chat ini bila diperlukan. Terima kasih.';msg('Membuka WhatsApp\u2026');window.open('https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(t),'_blank','noopener')});
-window.addEventListener('load',function(){toggleAuth();profFetch().then(function(){toggleAuth()});draw()});if(document.readyState==='complete'){toggleAuth();profFetch().then(function(){toggleAuth()});draw()}
+/* Pratinjau kartu (kanvas, font, stempel) baru digambar saat halaman
+   /daftar benar-benar dibuka, bukan saat beranda dimuat. */
+window.MWC_KARTU={draw:draw};
+function initKartu(){toggleAuth();profFetch().then(function(){toggleAuth()});var dk=$('daftar');if(dk&&!dk.hidden)draw()}
+if(document.readyState==='complete')initKartu();else window.addEventListener('load',initKartu);
 
 /* ===== HALAMAN PROFIL (pemilik akun: Jama'ah & Pengurus) =====
    Data ditampilkan dari server (profFetch) dengan cache localStorage.
@@ -1885,9 +1892,12 @@ $('dn-anon').addEventListener('change',function(){var n=$('dn-nama');n.disabled=
 $('zk-pay-btn').addEventListener('click',function(){if(Z<=0)return;$('dn-seg').children[0].click();$('dn-zjenis').value=ZK;$('dn-nom').value=dot(Z);go('zk-pay')});
 var box=$('pay-box'),hb='';
 (PAY.banks||[]).forEach(function(b){var bank=esc(b.bank),norek=esc(b.norek),an=esc(b.an);hb+='<div class="bank"><div><b>'+bank+'</b><span>'+norek+'</span><small>a.n. '+an+'</small></div><button type="button" class="loc-btn" data-copy="'+norek+'">Salin</button></div>'});
-var qris=imgURL(PAY.qris);if(qris)hb+='<div class="qr"><img src="'+esc(qris)+'" alt="QRIS MWCNU Pondok Aren"></div>';
-if(!hb)hb='<div class="pay-empty"><div>Rekening dan QRIS resmi MWCNU Pondok Aren akan ditampilkan di sini. Untuk saat ini, mintalah nomor rekening atau QRIS resmi lewat WhatsApp sekretariat.</div><a class="btn wa" href="https://wa.me/6285161033689?text=Assalamualaikum%2C%20saya%20ingin%20meminta%20nomor%20rekening%20%2F%20QRIS%20resmi%20MWCNU%20Pondok%20Aren%20untuk%20zakat%2Finfaq%2Fsedekah%2Fkas." target="_blank" rel="noopener">Minta rekening / QRIS</a></div>';
+var qris=imgURL(PAY.qris),qrisBank=!!hb||!!qris;
+if(!qrisBank)hb='<div class="pay-empty"><div>Rekening dan QRIS resmi MWCNU Pondok Aren akan ditampilkan di sini. Untuk saat ini, mintalah nomor rekening atau QRIS resmi lewat WhatsApp sekretariat.</div><a class="btn wa" href="https://wa.me/6285161033689?text=Assalamualaikum%2C%20saya%20ingin%20meminta%20nomor%20rekening%20%2F%20QRIS%20resmi%20MWCNU%20Pondok%20Aren%20untuk%20zakat%2Finfaq%2Fsedekah%2Fkas." target="_blank" rel="noopener">Minta rekening / QRIS</a></div>';
 put(box,hb);
+/* Gambar QRIS berukuran besar dimuat hanya saat bagian ZIS tampil. */
+function payQR(){if(box.querySelector('.qr'))return;var w=document.createElement('div');w.className='qr';var im=document.createElement('img');im.src=qris;im.alt='QRIS MWCNU Pondok Aren';im.loading='lazy';im.decoding='async';w.appendChild(im);box.appendChild(w)}
+if(qris){if(!('IntersectionObserver' in window)){payQR()}else{var qo=new IntersectionObserver(function(en){if(en.some(function(e){return e.isIntersecting})){qo.disconnect();payQR()}},{rootMargin:'200px'});qo.observe(box)}}
 box.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b)return;var t=b.getAttribute('data-copy'),ok=function(){b.textContent='Tersalin';setTimeout(function(){b.textContent='Salin'},1600)};try{navigator.clipboard.writeText(t).then(ok,function(){throw 0})}catch(x){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(y){}a.remove()}});
 $('dn-send').addEventListener('click',function(){var m=$('dn-msg'),n=dig(V('dn-nom')),an=$('dn-anon').checked,nm=an?'Hamba Allah':V('dn-nama').trim(),hp=V('dn-hp').trim(),bad=null;
 [['dn-nom',n>0],['dn-nama',an||nm],['dn-hp',hp]].forEach(function(x){var el=$(x[0]),bd=!x[1];(el.closest('.rp')||el).classList.toggle('err',bd);el.classList.toggle('err',bd);if(bd&&!bad)bad=el});
