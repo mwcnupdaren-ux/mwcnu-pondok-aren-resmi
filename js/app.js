@@ -2061,3 +2061,12 @@ if(window.MWCDIR)window.MWCDIR.init();
   }
   setTimeout(ensure,120);
 })();
+/* PWA: daftarkan service worker di konteks aman. Kegagalan pendaftaran
+   tidak boleh memengaruhi situs; navigasi dan data tetap berjalan normal. */
+(function(){
+  if(!('serviceWorker' in navigator))return;
+  if(location.protocol!=='https:'&&location.protocol!=='http:')return;
+  try{
+    navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(function(){});
+  }catch(e){}
+})();

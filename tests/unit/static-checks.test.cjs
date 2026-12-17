@@ -116,6 +116,53 @@ cek('aksesibilitas navigasi SPA: skip-link, live region, judul rute, aria-curren
   assert.ok(css.indexOf('.sr-only{') > -1);
 });
 
+cek('PWA: manifest, ikon, service worker, dan pendaftaran tersedia', () => {
+  const m = json('manifest.webmanifest');
+  assert.strictEqual(m.id, '/');
+  assert.strictEqual(m.start_url, '/');
+  assert.strictEqual(m.scope, '/');
+  assert.strictEqual(m.display, 'standalone');
+  assert.strictEqual(m.lang, 'id');
+  assert.match(m.theme_color, /^#[0-9A-Fa-f]{6}$/);
+  assert.match(m.background_color, /^#[0-9A-Fa-f]{6}$/);
+  assert.ok(Array.isArray(m.icons) && m.icons.some((i) => i.sizes === '192x192') && m.icons.some((i) => i.sizes === '512x512' && /maskable/.test(i.purpose || '')));
+  const pngSize = (rel) => {
+    const b = fs.readFileSync(path.join(ROOT, rel));
+    assert.strictEqual(b.slice(0, 8).toString('hex'), '89504e470d0a1a0a', 'bukan PNG valid: ' + rel);
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  };
+  for (const ic of m.icons) {
+    const rel = ic.src.replace(/^\//, '');
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), 'ikon tidak ada: ' + ic.src);
+    const dim = ic.sizes.split('x').map(Number);
+    assert.deepStrictEqual(pngSize(rel), { w: dim[0], h: dim[1] }, 'ukuran ikon salah: ' + ic.src);
+  }
+  const html = read('index.html');
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/assets\/img\/icon-192\.png">/);
+  const sw = read('sw.js');
+  assert.ok(sw.indexOf("OFFLINE_URL = '/offline.html'") > -1);
+  assert.ok(sw.indexOf("req.mode === 'navigate'") > -1);
+  assert.ok(sw.indexOf('url.origin !== self.location.origin') > -1);
+  assert.ok(sw.indexOf("pathname === '/admin'") > -1);
+  assert.ok(sw.indexOf("pathname === '/api'") > -1);
+  assert.ok(fs.existsSync(path.join(ROOT, 'offline.html')));
+  assert.ok(read('js/app.js').indexOf("serviceWorker.register('/sw.js'") > -1);
+});
+
+cek('vercel.json: sw.js no-cache dan manifest ber-content-type benar', () => {
+  const v = json('vercel.json');
+  const find = (src) => (v.headers || []).find((x) => x.source === src);
+  const sw = find('/sw.js');
+  assert.ok(sw, 'header /sw.js tidak ada');
+  const swCc = sw.headers.find((x) => x.key === 'Cache-Control');
+  assert.ok(swCc && /no-cache/.test(swCc.value), 'Cache-Control sw.js harus no-cache');
+  const mf = find('/manifest.webmanifest');
+  assert.ok(mf, 'header /manifest.webmanifest tidak ada');
+  const ct = mf.headers.find((x) => x.key === 'Content-Type');
+  assert.ok(ct && /application\/manifest\+json/.test(ct.value), 'Content-Type manifest salah');
+});
+
 cek('.vercelignore mengecualikan tests/ dan scripts/', () => {
   const t = read('.vercelignore');
   assert.match(t, /^tests\/\s*$/m);
