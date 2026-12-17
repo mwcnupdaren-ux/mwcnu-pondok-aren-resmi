@@ -36,7 +36,7 @@
      masih dimuat. app.js menimpa variabel ini dengan cover terbaru dari CMS. -->
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkj0e742sr6.webp" media="(min-width:901px)" fetchpriority="high">
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkizgtfve0b.webp" media="(max-width:900px)" fetchpriority="high">
-<link rel="stylesheet" href="/css/style.css?v=6acd3236c1">
+<link rel="stylesheet" href="/css/style.css?v=2476cc7fb0">
 <script>
 /* Latar hero dipasang sebelum paint pertama. Cache CMS dipakai bila ada;
    jika belum ada, gambar cadangan di atas yang tampil. Data CMS tetap
@@ -61,6 +61,7 @@
 <link rel="icon" type="image/png" href="/assets/img/favicon.png">
 </head>
 <body spellcheck="false">
+<a class="skip-link" href="#top">Lewati ke konten utama</a>
 <div id="bar" aria-hidden="true"></div>
 <div class="topbar"><div class="wrap topbar-inner">
   <div class="tb-left">
@@ -106,7 +107,7 @@
 </div>
 </header>
 
-<main id="top">
+<main id="top" tabindex="-1">
 <div class="hero2 ho"><div class="hbg"><div class="h-pattern"></div><div class="hph"></div><i class="bl l"></i><i class="bl r"></i><i class="bl b"></i></div>
 <div class="wrap h2t">
 <div class="hero-col hero-left">
@@ -559,6 +560,7 @@
 <div id="dir-ranting-detail"></div>
 </div></section>
 </main>
+<div id="route-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <dialog id="dlg" aria-label="Detail"><button class="x" id="dlgX" aria-label="Tutup">Tutup</button><div id="dlgBody"></div></dialog>
 <dialog id="kas-dialog" aria-labelledby="kas-dialog-title"><div class="kas-dialog-head"><h2 id="kas-dialog-title">Pembayaran Kas</h2><button type="button" id="kas-dialog-close" aria-label="Tutup">Tutup</button></div><div id="kas-dialog-body" class="kas-dialog-body"></div></dialog>
@@ -594,7 +596,7 @@
 <script src="/js/vendor/qrcode.js?v=5acc9afb7b"></script>
 <script src="/js/config.js?v=b48e3cddde"></script>
 <script src="/js/direktori.js?v=9fb95eec7b"></script>
-<script src="/js/content.js?v=aa9e9e7f15"></script>
+<script src="/js/content.js?v=d1f51df955"></script>
 <script src="/js/konsultasi.js?v=a8a8258ec9"></script>
 <div id="gSearch" hidden role="dialog" aria-modal="true" aria-label="Cari dalam situs">
 <div class="gs-back" id="gsBack"></div>

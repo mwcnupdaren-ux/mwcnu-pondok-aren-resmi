@@ -267,7 +267,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=93970af8cf' : '/js/app.js?v=93970af8cf');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=8b7e9b6efe' : '/js/app.js?v=8b7e9b6efe');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }

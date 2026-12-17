@@ -461,7 +461,9 @@ var bnmg=document.getElementById('banomgrid');if(bnmg){var h='';BANOM.forEach(fu
 var lys=document.getElementById('lyscroll');if(lys)put(lys,LSV.map(layananCard).join(''));
 var KG=['program','berita','agenda','galeri'],programDD=document.querySelector('#nav-program')&&document.querySelector('#nav-program').closest('.dd');
 function closeDD(){[].forEach.call(document.querySelectorAll('#nv .dd.open'),function(x){x.classList.remove('open');x.querySelector('.ddb').setAttribute('aria-expanded','false')})}
-function mark(c){[].forEach.call(document.querySelectorAll('#nv a'),function(a){a.classList.toggle('on',a.getAttribute('href')=='#'+c)});if(programDD)programDD.classList.toggle('on',KG.indexOf(c)>=0)}
+var NAV_PATH={top:'/',program:'/program',banom:'/banom',struktur:'/struktur','struktur-organisasi':'/struktur-organisasi',pengurus:'/struktur',ranting:'/ranting','ranting-detail':'/ranting',agenda:'/agenda',berita:'/berita',baca:'/berita',galeri:'/galeri',video:'/video',sejarah:'/sejarah',visi:'/visi-misi',layanan:'/layanan',majelis:'/majelis',konsultasi:'/konsultasi',kontak:'/kontak',ambulans:'/ambulans',zis:'/zis',daftar:'/daftar',profil:'/profil'};
+function navPathOf(href){var s=String(href||'');if(!s)return '';if(s.charAt(0)==='#')return pathDariRute(s)||'';if(s.indexOf('#')>-1)return '';return s.replace(/\?.*$/,'')||''}
+function mark(c){var target=typeof c==='string'&&c.charAt(0)==='/'?c:(NAV_PATH[c]||'');[].forEach.call(document.querySelectorAll('#nv a'),function(a){var on=!!target&&navPathOf(a.getAttribute('href'))===target;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(programDD)programDD.classList.toggle('on',KG.indexOf(c)>=0)}
 /* ── Halaman profil: Sejarah & Visi (interaktif) ───────────────── */
 function pgInline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}
 function pgParse(txt){
@@ -577,6 +579,68 @@ var SITE_TITLE=document.title;
 var SITE_META={};['description','og:title','og:description','og:image','og:url','twitter:title','twitter:description','twitter:image'].forEach(function(k){var e=document.querySelector(k.indexOf('og:')===0?'meta[property="'+k+'"]':'meta[name="'+k+'"]');if(e)SITE_META[k]=e.getAttribute('content')||''});
 var SITE_CANONICAL=document.querySelector('link[rel="canonical"]');var SITE_CANONICAL_URL=SITE_CANONICAL?SITE_CANONICAL.href:'';
 function restoreSiteMeta(){document.title=SITE_TITLE;Object.keys(SITE_META).forEach(function(k){var e=document.querySelector(k.indexOf('og:')===0?'meta[property="'+k+'"]':'meta[name="'+k+'"]');if(e)e.setAttribute('content',SITE_META[k])});var canonical=document.querySelector('link[rel="canonical"]');if(canonical&&SITE_CANONICAL_URL)canonical.href=SITE_CANONICAL_URL}
+var ROUTE_TITLES={
+  program:'Program Khidmat | MWCNU Pondok Aren',
+  'banom-page':'Badan Otonom NU | MWCNU Pondok Aren',
+  'banom-profile':'Profil Badan Otonom | MWCNU Pondok Aren',
+  struktur:'Struktur Pengurus | MWCNU Pondok Aren',
+  'struktur-organisasi':'Struktur Organisasi | MWCNU Pondok Aren',
+  pengurus:'Direktori Pengurus | MWCNU Pondok Aren',
+  ranting:'Direktori Ranting | MWCNU Pondok Aren',
+  'ranting-detail':'Direktori Ranting | MWCNU Pondok Aren',
+  agenda:'Agenda Kegiatan | MWCNU Pondok Aren',
+  berita:'Berita & Kabar | MWCNU Pondok Aren',
+  galeri:'Galeri Kegiatan | MWCNU Pondok Aren',
+  video:'TVNU Pondok Aren | MWCNU Pondok Aren',
+  sejarah:'Sejarah | MWCNU Pondok Aren',
+  visi:'Visi & Misi | MWCNU Pondok Aren',
+  layanan:"Layanan Jam'iyyah | MWCNU Pondok Aren",
+  majelis:'Majelis Taklim | MWCNU Pondok Aren',
+  konsultasi:'Konsultasi Agama & Tanya Jawab | MWCNU Pondok Aren',
+  kontak:'Kontak & Sekretariat | MWCNU Pondok Aren',
+  ambulans:'Layanan Ambulans | MWCNU Pondok Aren',
+  zis:'Zakat (UPZ) & Infaq | MWCNU Pondok Aren',
+  daftar:'Pendaftaran KTA | MWCNU Pondok Aren',
+  profil:'Profil Saya | MWCNU Pondok Aren'
+};
+var _a11yNav=false,_a11yLiveT=0;
+function setRouteTitle(v,kind){
+  if(!v){try{document.title=SITE_TITLE}catch(e){}return}
+  var key=kind||v;if(!ROUTE_TITLES[key])return;
+  try{document.title=ROUTE_TITLES[key]}catch(e){}
+}
+function routeAnnounceLabel(v){
+  if(!v)return 'Beranda';
+  var t=document.title||'';
+  return t.replace(/\s(?:[|—])\s+(?:MWCNU|Konsultasi|Badan Otonom|Direktori).*$/,'').trim()||'Halaman';
+}
+function a11yAfterRoute(v,h,anchorEl){
+  setTimeout(function(){
+    var root=null;
+    if(anchorEl&&anchorEl.isConnected&&!anchorEl.hidden)root=anchorEl;
+    if(!root&&h&&h!=='top'){var hashEl=document.getElementById(h);if(hashEl&&!hashEl.classList.contains('vw'))root=hashEl}
+    if(!root&&v)root=document.getElementById(v);
+    if(!root)root=document.getElementById('top');
+    if(root&&root.hidden)root=document.getElementById('top');
+    if(!root)return;
+    /* Jangan pindahkan fokus ke belakang dialog yang sedang terbuka. */
+    if(!document.querySelector('dialog[open]')){
+      var head=root.querySelector&&root.querySelector('h1,h2,h3');
+      var target=head||root;
+      if(target&&!/^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(target.tagName)){
+        if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');
+        try{target.focus({preventScroll:true})}catch(e){try{target.focus()}catch(_){}}
+      }
+    }
+    var live=document.getElementById('route-live');
+    if(live){
+      var msg='Halaman '+routeAnnounceLabel(v)+' ditampilkan.';
+      clearTimeout(_a11yLiveT);
+      if(live.textContent===msg)live.textContent='';
+      _a11yLiveT=setTimeout(function(){live.textContent=msg},60);
+    }
+  },0);
+}
 function renderRouteNews(currentIndex,opts){var section=document.getElementById('route-news'),grid=document.getElementById('route-news-grid');if(!section||!grid||!N||!N.length)return;opts=opts||{};var exclude=opts.exclude||[],cat=opts.category||'';function ok(i){return i!==currentIndex&&exclude.indexOf(i)<0}
 /* Hook "Berita pilihan" mengikuti berita TERBARU. Kandidat diambil dari
    seluruh daftar yang sudah diurutkan menurut tanggal ISO, bukan dari tiga
@@ -620,9 +684,9 @@ function ruteDikenal(p){
 }
 function navigasi(url){
   if(!url)return;
-  if(url===location.pathname+location.search+location.hash){route();return}
+  if(url===location.pathname+location.search+location.hash){_a11yNav=true;route();return}
   try{history.pushState(null,'',url)}catch(e){location.href=url;return}
-  route();
+  _a11yNav=true;route();
 }
 /* Rapikan tautan rute di DOM agar "salin tautan"/klik-kanan menghasilkan
    alamat bersih, bukan "#rute". Anchor dalam halaman (#ka-online dsb.) dibiarkan. */
@@ -656,7 +720,9 @@ try{
     }).observe(document.body,{childList:true,subtree:true});
   }
 }catch(e){}
-function route(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}
+function route(){var _focusNow=_a11yNav;_a11yNav=false;var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}
+/* "#top" adalah anchor konten utama, bukan rute: bersihkan hash agar halaman aktif tetap tampil. */
+if(h==='top'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}h=''}
 /* "#rute" lama → "/rute": alamat dirapikan tanpa memuat ulang halaman. */
 if(h){var _rp=pathDariRute(h);if(_rp){if(_rp!==location.pathname){try{history.replaceState(null,'',_rp)}catch(e){}}h=_rp.slice(1)}}
 var m='',anchorTarget=null,bIndex=-1,konsulSlug='';
@@ -672,36 +738,37 @@ if(LEGACY_BANOM[h]){h='banom/'+LEGACY_BANOM[h];try{history.replaceState(null,'',
 var bm=h.match(/^\/?banom(?:\/([^\/]+))?\/?$/);
 if(bm){var bslug=bm[1]||'';if(bslug)BANOM.forEach(function(b,i){if(bpSlug(b.name)===bslug)bIndex=i});h=bIndex>=0?'banom-profile':'banom-page'}
 var target=h&&document.getElementById(h),parent=target&&target.closest('.vw');if(parent&&target!==parent){if(parent.hidden){anchorTarget=target;h=parent.id}else{target.scrollIntoView({behavior:'smooth',block:'start'});mark(parent.id);closeDD();return}}
-if(h=='kontak'){var contact=document.getElementById('kontak');if(contact){var ft=document.getElementById('site-footer'),rn=document.getElementById('route-news');contact.hidden=false;if(rn){rn.hidden=false;rn.classList.remove('is-berita')}var rnt=document.getElementById('route-news-title');if(rnt)rnt.textContent='Berita pilihan';renderRouteNews(-1);[].forEach.call(document.querySelectorAll('.ho'),function(e){e.hidden=true});var ids=['program','banom-page','banom-profile','struktur','struktur-organisasi','pengurus','agenda','berita','baca','galeri','ranting','sejarah','visi','layanan','majelis','konsultasi','ambulans','zis','daftar','profil','banom-gpansor','banom-fatayat','banom-ipnu','banom-ippnu'];ids.forEach(function(id){var v0=document.getElementById(id);if(v0)v0.hidden=true});document.body.classList.add('inview');mark('kontak');closeDD();renderPrimaryAd('kontak');window.scrollTo(0,0);return}}
+if(h=='kontak'){try{restoreSiteMeta()}catch(e){}var contact=document.getElementById('kontak');if(contact){var ft=document.getElementById('site-footer'),rn=document.getElementById('route-news');contact.hidden=false;if(rn){rn.hidden=false;rn.classList.remove('is-berita')}var rnt=document.getElementById('route-news-title');if(rnt)rnt.textContent='Berita pilihan';renderRouteNews(-1);[].forEach.call(document.querySelectorAll('.ho'),function(e){e.hidden=true});var ids=['program','banom-page','banom-profile','struktur','struktur-organisasi','pengurus','agenda','berita','baca','galeri','ranting','sejarah','visi','layanan','majelis','konsultasi','ambulans','zis','daftar','profil','banom-gpansor','banom-fatayat','banom-ipnu','banom-ippnu'];ids.forEach(function(id){var v0=document.getElementById(id);if(v0)v0.hidden=true});document.body.classList.add('inview');mark('kontak');closeDD();renderPrimaryAd('kontak');window.scrollTo(0,0);try{setRouteTitle('kontak')}catch(e){}if(_focusNow)a11yAfterRoute('kontak','');return}}
 if(h=='video'){h='galeri';m='Video'}else if(h=='galeri')m='Foto';
 var mm=h.match(/^berita\/(\d+)$/),sm=mm?null:h.match(/^berita\/([A-Za-z0-9_-]+)$/);if(mm||sm)h='baca';else restoreSiteMeta();
 var dm=h.match(/^pengurus\/([a-z0-9-]+)$/);if(dm)h='pengurus';
 var rm=h.match(/^ranting\/([a-z0-9-]+)$/);if(rm)h='ranting-detail';
 var v=VW.indexOf(h)>=0?h:'';
+try{setRouteTitle(v,(v==='galeri'&&m==='Video')?'video':v)}catch(e){}
 var footer=document.getElementById('site-footer');if(footer)footer.hidden=false;
 var routeNews=document.getElementById('route-news');if(routeNews){routeNews.hidden=!v;routeNews.classList.toggle('is-berita',v==='berita')}
 var mobileNews=isMobileNews();
 var routeNewsTitle=document.getElementById('route-news-title');if(routeNewsTitle)routeNewsTitle.textContent=(v==='berita'&&mobileNews)?'Berita Rekomendasi':'Berita pilihan';
 VW.forEach(function(id){document.getElementById(id).hidden=id!=v});
 [].forEach.call(document.querySelectorAll('.ho'),function(e){e.hidden=!!v});document.body.classList.toggle('inview',!!v);
-if(m)setG(m);if(mm||sm){var _ref=mm?mm[1]:sm[1];if(articleByRef(_ref)){/* Render penuh dari data klien: SSR hanya cangkang awal/cadangan tanpa JS. */renderArticle(_ref)}else{var _sr=document.getElementById('arBody');if(!(_sr&&_sr.getAttribute('data-server-rendered')==='true'))renderArticleMissing()}}else if(v==='baca')renderArticleMissing();if(v){if(v==='berita')renderRouteNews(-1,{category:curCat,exclude:newsPickIdx});else renderRouteNews(articleIndex(mm?mm[1]:sm?sm[1]:-1))}var adPage=(v==='banom-page'||v==='banom-profile')?'banom':v==='ranting-detail'?'ranting':v;if(anchorTarget){window.scrollTo(0,0);requestAnimationFrame(function(){anchorTarget.scrollIntoView({behavior:'smooth',block:'start'})})}else if(h=='sambutan'){var sb=document.getElementById('sambutan');if(sb)sb.scrollIntoView()}else if(!v&&h&&h!='top'&&document.getElementById(h)){document.getElementById(h).scrollIntoView({behavior:'smooth',block:'start'})}else window.scrollTo(0,0);mark(v=='baca'?'berita':((v=='banom-page'||v=='banom-profile')?'banom':((v=='struktur-organisasi'||v=='pengurus')?'struktur':(v=='ranting-detail'?'ranting':(v||'top')))));closeDD();
+if(m)setG(m);if(mm||sm){var _ref=mm?mm[1]:sm[1];if(articleByRef(_ref)){/* Render penuh dari data klien: SSR hanya cangkang awal/cadangan tanpa JS. */renderArticle(_ref)}else{var _sr=document.getElementById('arBody');if(!(_sr&&_sr.getAttribute('data-server-rendered')==='true'))renderArticleMissing()}}else if(v==='baca')renderArticleMissing();if(v){if(v==='berita')renderRouteNews(-1,{category:curCat,exclude:newsPickIdx});else renderRouteNews(articleIndex(mm?mm[1]:sm?sm[1]:-1))}var adPage=(v==='banom-page'||v==='banom-profile')?'banom':v==='ranting-detail'?'ranting':v;if(anchorTarget){window.scrollTo(0,0);requestAnimationFrame(function(){anchorTarget.scrollIntoView({behavior:'smooth',block:'start'})})}else if(h=='sambutan'){var sb=document.getElementById('sambutan');if(sb)sb.scrollIntoView()}else if(!v&&h&&h!='top'&&document.getElementById(h)){document.getElementById(h).scrollIntoView({behavior:'smooth',block:'start'})}else window.scrollTo(0,0);mark(v=='baca'?'berita':((v=='banom-page'||v=='banom-profile')?'banom':(v=='struktur-organisasi'?'struktur-organisasi':(v=='pengurus'?'struktur':(v=='ranting-detail'?'ranting':((v=='galeri'&&m==='Video')?'video':(v||'top')))))));closeDD();
 if(v=='banom-profile')bpRender(bIndex);
 if(v=='sejarah')pgRenderSejarah();
 if(v=='visi')pgRenderVisi();
 if(v=='struktur')skStats();
-if(v=='program'){pshow(0,0);try{document.title='Program Khidmat | MWCNU Pondok Aren'}catch(e){}}
+if(v=='program')pshow(0,0);
 if(window.MWCDIR)window.MWCDIR.route(v,dm?dm[1]:rm?rm[1]:'');
 try{if(window.__mwcKonsulDetail)window.__mwcKonsulDetail(v==='konsultasi'?konsulSlug:'')}catch(e){}
 /* Slot iklan dipasang setelah semua isi halaman dirender agar tidak terhapus
    oleh penulisan ulang konten (sejarah, visi, banom, ranting). */
 renderPrimaryAd(adPage);
-if(v!='baca'&&v!='program'&&v!='banom-profile'&&v!='pengurus'&&v!='ranting-detail'&&document.title!==SITE_TITLE){try{document.title=SITE_TITLE}catch(e){}}
 /* Setelah isi halaman dirender: rapikan tautan rute di DOM, tutup menu
    seluler (navigasi kini tanpa muat ulang), dan segarkan bilah bawah. */
 try{rapikanTautan(document)}catch(e){}
 try{setMenu(false)}catch(e){}
 try{if(window.__mwcAct)window.__mwcAct()}catch(e){}
-try{if(window.__mwcProfil)window.__mwcProfil()}catch(e){}}
+try{if(window.__mwcProfil)window.__mwcProfil()}catch(e){}
+if(_focusNow)a11yAfterRoute(v,h,anchorTarget);}
 addEventListener('hashchange',route);
 /* Klik tautan rute memakai pushState: alamat bersih, tanpa muat ulang halaman.
    Ctrl/Cmd/Shift/tengah tetap membuka tab baru seperti biasa. */
@@ -717,7 +784,16 @@ var u;try{u=new URL(raw,location.href)}catch(err){return}
 if(u.origin!==location.origin||!ruteDikenal(u.pathname))return;
 e.preventDefault();navigasi(u.pathname+u.search+u.hash);
 });
-addEventListener('popstate',route);
+/* Skip-link: pindahkan fokus ke <main> tanpa mengubah rute/hash. */
+var _skipLink=document.querySelector('.skip-link');
+if(_skipLink)_skipLink.addEventListener('click',function(e){
+  var main=document.getElementById('top');if(!main)return;
+  e.preventDefault();
+  if(!main.hasAttribute('tabindex'))main.setAttribute('tabindex','-1');
+  try{main.focus({preventScroll:true})}catch(_){try{main.focus()}catch(__){}}
+  try{main.scrollIntoView({block:'start'})}catch(_){}
+});
+addEventListener('popstate',function(){_a11yNav=true;route()});
 /* FASE 16D: jangan panggil route() di sini. Data berita (N) baru didefinisikan
    di bawah; memanggil route() lebih awal membuat articleIndex() membaca
    N.length saat N masih undefined dan halaman detail menjadi kosong. */

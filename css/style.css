@@ -11214,3 +11214,10 @@ header .rv,
 }
 
 #konsultasi.mode-detail .ka-det .qa-b{padding:0!important}#konsultasi.mode-detail .ka-det .qa-m{padding:0!important}
+
+/* ===== AKSESIBILITAS NAVIGASI SPA ===== */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.skip-link{position:fixed;left:16px;top:12px;z-index:200;padding:10px 16px;border-radius:10px;background:var(--g1);color:#fff;font:700 .92rem/1.2 "Plus Jakarta Sans",system-ui,sans-serif;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.22);transform:translateY(-160%);transition:transform .18s ease}
+.skip-link:focus,.skip-link:focus-visible{transform:none;outline:3px solid var(--gold);outline-offset:3px;color:#fff}
+main:focus,section:focus,h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,h3[tabindex="-1"]:focus{outline:none}
+@media(prefers-reduced-motion:reduce){.skip-link{transition:none}}

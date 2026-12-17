@@ -101,6 +101,21 @@ cek('tidak ada tautan rute berbasis "#" di sumber HTML utama', () => {
   assert.deepStrictEqual(m, []);
 });
 
+cek('aksesibilitas navigasi SPA: skip-link, live region, judul rute, aria-current', () => {
+  const html = read('index.html');
+  assert.match(html, /<a class="skip-link" href="#top">/);
+  assert.ok(html.indexOf('<a class="skip-link"') < html.indexOf('<div class="topbar"'), 'skip-link harus menjadi elemen fokus pertama');
+  assert.match(html, /<main id="top" tabindex="-1">/);
+  assert.match(html, /id="route-live"[^>]*aria-live="polite"/);
+  const app = read('js/app.js');
+  assert.ok(app.indexOf('aria-current') > -1);
+  assert.ok(app.indexOf('function a11yAfterRoute') > -1);
+  assert.ok(app.indexOf('var ROUTE_TITLES=') > -1);
+  const css = read('css/style.css');
+  assert.ok(css.indexOf('.skip-link{') > -1);
+  assert.ok(css.indexOf('.sr-only{') > -1);
+});
+
 cek('.vercelignore mengecualikan tests/ dan scripts/', () => {
   const t = read('.vercelignore');
   assert.match(t, /^tests\/\s*$/m);
