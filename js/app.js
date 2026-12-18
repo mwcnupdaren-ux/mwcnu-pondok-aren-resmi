@@ -223,14 +223,33 @@ var AG=window.AG;
 var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 function agDate(x){var p=x.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
 function agFmt(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)}
+/* Berkas kalender .ics (pola sama dengan aplikasi Android MWC_ICS). */
+function icsEsc(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')}
+function icsEvent(a){var d=agDate(String(a&&a.d||''));if(isNaN(d.getTime()))return '';
+var e=new Date(d.getTime()+86400000),stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+var uid='agenda-'+agFmt(d)+'-'+String(a.t||'mwcnu').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,28)+'@mwcnupondokaren.or.id';
+var lines=['BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+agFmt(d),'DTEND;VALUE=DATE:'+agFmt(e),'SUMMARY:'+icsEsc(a.t||'Agenda MWCNU Pondok Aren')];
+if(a.loc)lines.push('LOCATION:'+icsEsc(a.loc));
+var desc=a.k?'Kategori: '+a.k:'';if(desc)lines.push('DESCRIPTION:'+icsEsc(desc));
+lines.push('END:VEVENT');return lines.join('\r\n')}
+function icsCalendar(list){var ev=(Array.isArray(list)?list:[]).map(icsEvent).filter(Boolean);if(!ev.length)return '';
+return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MWCNU Pondok Aren//Agenda//ID','CALSCALE:GREGORIAN','METHOD:PUBLISH'].concat(ev).concat(['END:VCALENDAR']).join('\r\n')+'\r\n'}
+function icsSave(name,text){try{var b=new Blob([text],{type:'text/calendar;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},1500);return true}catch(e){return false}}
+function icsBtn(a){return '<button type="button" class="ag-ics" data-ics-d="'+esc(a.d)+'" data-ics-t="'+esc(a.t)+'" data-ics-k="'+esc(a.k)+'" data-ics-loc="'+esc(a.loc)+'" aria-label="Unduh agenda '+esc(a.t)+' (.ics)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg><span>Unduh .ics</span></button>'}
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('.ag-ics'):null;if(!b)return;e.preventDefault();
+var a={d:b.getAttribute('data-ics-d')||'',t:b.getAttribute('data-ics-t')||'',k:b.getAttribute('data-ics-k')||'',loc:b.getAttribute('data-ics-loc')||''};
+var text=icsCalendar([a]);if(!text)return;
+var slug=String(a.t||'mwcnu').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'mwcnu';
+icsSave('agenda-'+slug+'-'+String(a.d||'').replace(/[^0-9-]/g,'')+'.ics',text)});
 function agCard(a,past){var d=agDate(a.d),e=new Date(d.getTime()+90000000);
 a={d:String(a.d||''),t:String(a.t||''),k:String(a.k||''),loc:String(a.loc||'')};var map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.loc+', Pondok Aren, Tangerang Selatan');
 var cal='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(a.t)+'&dates='+agFmt(d)+'/'+agFmt(e)+'&location='+encodeURIComponent(a.loc);
 var locBtn=a.loc?'<a class="ag-loc" href="'+esc(map)+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>Lihat lokasi</span></a>':'';
 var calBtn=past?'':'<a class="pr ag-cal" href="'+esc(cal)+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Tambah ke kalender</span></a>';
+var icsBtnHtml=past?'':icsBtn(a);
 var katChip=a.k?'<span class="chip ag-chip">'+esc(a.k)+'</span>':'';
 var locP=a.loc?'<p class="ag-loc-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>'+esc(a.loc)+'</span></p>':'';
-var actions=(locBtn||calBtn)?'<div class="aga">'+locBtn+calBtn+'</div>':'';
+var actions=(locBtn||calBtn||icsBtnHtml)?'<div class="aga">'+locBtn+calBtn+icsBtnHtml+'</div>':'';
 return '<article class="ag'+(past?' past':'')+'"><div class="agd" aria-label="'+d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear()+'"><b class="agd-num">'+d.getDate()+'</b><small class="agd-mon">'+BLN[d.getMonth()]+' '+d.getFullYear()+'</small></div><div class="agb">'+katChip+'<h3 class="ag-title">'+esc(a.t)+'</h3>'+locP+actions+'</div></article>'}
 function agDraw(){var t0=new Date();t0.setHours(0,0,0,0);
 var up=AG.filter(function(a){return agDate(a.d)>=t0}).sort(function(a,b){return agDate(a.d)-agDate(b.d)}),
@@ -245,9 +264,10 @@ var map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a.
 var cal='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(a.t)+'&dates='+agFmt(d)+'/'+agFmt(e)+'&location='+encodeURIComponent(a.loc);
 var locBtn=a.loc?'<a class="ag-loc" href="'+esc(map)+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>Lihat lokasi</span></a>':'';
 var calBtn=past?'':'<a class="pr ag-cal" href="'+esc(cal)+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Tambah ke kalender</span></a>';
+var icsBtnHtml=past?'':icsBtn(a);
 var katChip=a.k?'<span class="chip ag-chip">'+esc(a.k)+'</span>':'';
 var locP=a.loc?'<p class="ag-loc-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><span>'+esc(a.loc)+'</span></p>':'';
-var actions='<div class="aga">'+(locBtn||calBtn)+'<a class="ag-more-hint" href="#agenda">Buka agenda &rarr;</a></div>';
+var actions='<div class="aga">'+locBtn+calBtn+icsBtnHtml+'<a class="ag-more-hint" href="#agenda">Buka agenda &rarr;</a></div>';
 return '<article class="ag ag-clickable'+(past?' past':'')+'" data-nav="#agenda" tabindex="0" role="link" aria-label="'+esc(a.t)+', buka daftar agenda"><div class="agd" aria-label="'+d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear()+'"><b class="agd-num">'+d.getDate()+'</b><small class="agd-mon">'+BLN[d.getMonth()]+' '+d.getFullYear()+'</small></div><div class="agb">'+katChip+'<h3 class="ag-title"><a href="#agenda">'+esc(a.t)+'</a></h3>'+locP+actions+'</div></article>'}
 function homeAgendaDraw(){
   var today=new Date();today.setHours(0,0,0,0);
