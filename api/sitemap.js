@@ -26,6 +26,7 @@ const STATIC_ROUTES = [
   '/layanan',
   '/majelis',
   '/konsultasi',
+  '/unduh',
   '/kontak',
   '/ambulans',
   '/zis',

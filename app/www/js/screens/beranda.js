@@ -237,7 +237,7 @@
           '<em>' + U.esc(ST.setting('identitas', {}).slogan || 'Tradisi, Harmoni, Masa Depan') + '</em></span>' +
           U.ic('chevron', 'chev') + '</button>' +
       '</div>' +
-      '<div class="foot">MWCNU Pondok Aren · v' + U.esc((window.MWC_APP || {}).version || '') + '</div>' +
+      '<div class="foot">MWCNU Pondok Aren · <button type="button" class="foot-link" data-act="update" aria-label="Periksa pembaruan aplikasi">v' + U.esc((window.MWC_APP || {}).version || '') + '</button></div>' +
       '<div style="height:16px"></div></div>';
 
     return R.bar({
@@ -261,6 +261,10 @@
     FEED.mount(el);
 
     el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="update"]')) {
+        if (window.MWC_UPDATE) MWC_UPDATE.check();
+        return;
+      }
       var bell = e.target.closest('[data-act="kas-remind"]');
       if (!bell) return;
       e.preventDefault();

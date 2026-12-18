@@ -17,7 +17,8 @@
       '<div class="guest"><div class="box">' + U.ic('idcard') + '</div>' +
       '<h3>Masuk untuk melihat profil</h3><p>Data keanggotaan hanya dapat dibuka oleh pemilik akun.</p>' +
       '<div class="acts"><button type="button" class="btn block" data-go="/masuk">' + U.ic('login') + 'Masuk</button>' +
-      '<button type="button" class="btn out block" data-go="/daftar">Buat akun</button></div></div></div>';
+      '<button type="button" class="btn out block" data-go="/daftar">Buat akun</button></div>' +
+      '<button type="button" class="link" data-act="update">Cek pembaruan aplikasi · versi ' + U.esc((window.MWC_APP || {}).version || '') + '</button></div></div>';
   }
 
   function field(o) {
@@ -171,6 +172,10 @@
           '<span class="box tone-org">' + U.ic('star') + '</span>' +
           '<span class="grow"><b>Sampul Aplikasi</b><small>Tampilkan kembali halaman sampul</small></span>' +
           U.ic('chevron', 'chev') + '</button>' +
+        '<button type="button" class="row" data-act="update">' +
+          '<span class="box tone-sys">' + U.ic('download') + '</span>' +
+          '<span class="grow"><b>Pembaruan Aplikasi</b><small>Versi ' + U.esc((window.MWC_APP || {}).version || '') + ' · periksa versi terbaru</small></span>' +
+          U.ic('chevron', 'chev') + '</button>' +
       '</div>' +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Profil Saya', eyebrow: 'Data keanggotaan' }) + html;
@@ -273,6 +278,10 @@
     }
 
     el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="update"]')) {
+        if (window.MWC_UPDATE) MWC_UPDATE.check();
+        return;
+      }
       if (e.target.closest('[data-act="cover"]')) {
         if (window.MWC_COVER) window.MWC_COVER.show();
         return;

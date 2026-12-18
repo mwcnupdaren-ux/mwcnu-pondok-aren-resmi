@@ -82,17 +82,37 @@ Periksa tanda tangan:
   android\app\build\outputs\apk\release\app-release.apk
 ```
 
-## 6. Menaikkan versi
+## 6. Menaikkan versi dan pemeriksaan pembaruan
 
-Ubah `versionCode` dan `versionName` di
-`app/android/app/build.gradle`:
+Nomor versi Android berasal dari satu berkas, `app/android/version.properties`:
 
-```gradle
-versionCode 2
-versionName "1.0.1"
+```properties
+versionCode=9
+versionName=1.0.8
 ```
 
-`versionCode` wajib bertambah untuk setiap unggahan ke Play Store.
+`versionCode` wajib bertambah untuk setiap build APK yang keluar dari komputer
+ini (termasuk uji internal), bukan hanya saat unggah ke Play Store.
+
+Setelah mengubah `version.properties`, samakan juga:
+
+- `app/www/js/config.js`: `version` dan `versionCode` (dipakai APK untuk
+  membandingkan versi dengan manifest).
+- `app-version.json` di akar repositori: perbarui `versionName`,
+  `versionCode`, `releasedAt`, `sizeBytes`, `sha256`, dan `notes` sesuai APK
+  rilis yang benar-benar diunggah ke URL `downloadUrl`.
+- Halaman `/unduh` dan pemeriksaan pembaruan di aplikasi membaca manifest
+  tersebut; jangan menaikkan manifest sebelum berkas APK di URL unduhan
+  tersedia.
+
+Contoh rilis APK 1.0.8:
+
+1. Buat GitHub Release dengan tag `v1.0.8` di repositori resmi.
+2. Unggah `android/app/build/outputs/apk/release/app-release.apk` sebagai aset
+   bernama `mwcnu-pondok-aren-v1.0.8.apk`.
+3. Pastikan `downloadUrl` di `app-version.json` menunjuk ke aset tersebut,
+   lalu samakan `sizeBytes` dan `sha256` dengan berkas yang diunggah.
+4. Baru commit/push perubahan situs agar `/unduh` dan cek pembaruan APK aktif.
 
 ## 7. Checklist sebelum unggah
 

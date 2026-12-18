@@ -140,7 +140,24 @@ async function installMock(page, base, mock) {
   await page.setRequestInterception(true);
   page.on('request', (req) => {
     const url = req.url();
-    if (url.startsWith(base + '/')) { req.continue().catch(() => {}); return; }
+    if (url.startsWith(base + '/')) {
+      let localUrl = null;
+      try { localUrl = new URL(url); } catch (e) {}
+      if (localUrl && localUrl.pathname === '/app-version.json' && mock.appVersion !== undefined) {
+        let av = typeof mock.appVersion === 'function' ? mock.appVersion(req) : mock.appVersion;
+        if (av === 'abort') { req.abort().catch(() => {}); return; }
+        const status = av && av.__status ? av.__status : 200;
+        const body = av && av.__status ? av.body : av;
+        req.respond({
+          status,
+          contentType: 'application/json',
+          headers: { 'Cache-Control': 'no-store' },
+          body: JSON.stringify(body == null ? {} : body)
+        }).catch(() => {});
+        return;
+      }
+      req.continue().catch(() => {}); return;
+    }
     let u;
     try { u = new URL(url); } catch (e) { req.abort().catch(() => {}); return; }
     if (/(^|\.)supabase\.co$/i.test(u.hostname)) {

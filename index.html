@@ -36,8 +36,8 @@
      masih dimuat. app.js menimpa variabel ini dengan cover terbaru dari CMS. -->
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkj0e742sr6.webp" media="(min-width:901px)" fetchpriority="high">
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkizgtfve0b.webp" media="(max-width:900px)" fetchpriority="high">
-<link rel="stylesheet" href="/css/style.css?v=1606d1a89d">
-<link rel="preload" as="script" href="/js/app.js?v=b25a0dfeb8">
+<link rel="stylesheet" href="/css/style.css?v=8a29307d3c">
+<link rel="preload" as="script" href="/js/app.js?v=5329bb0c9b">
 <script>
 /* Latar hero dipasang sebelum paint pertama. Cache CMS dipakai bila ada;
    jika belum ada, gambar cadangan di atas yang tampil. Data CMS tetap
@@ -99,7 +99,7 @@
 <div class="dd"><button class="ddb" aria-expanded="false" aria-haspopup="true" aria-controls="nav-profil">Profil<i></i></button><div class="ddm" id="nav-profil"><a href="/#sambutan">Sambutan Ketua</a><a href="/sejarah">Sejarah</a><a href="/visi-misi">Visi & Misi</a><a href="/struktur">Struktur Pengurus</a><a href="/struktur-organisasi">Struktur Organisasi</a></div></div>
 <div class="dd"><button class="ddb" aria-expanded="false" aria-haspopup="true" aria-controls="nav-org">Organisasi<i></i></button><div class="ddm" id="nav-org"><a href="/ranting">Direktori Ranting</a><a href="/banom">Badan Otonom</a><a href="/program">Program Khidmat</a></div></div>
 <div class="dd"><button class="ddb" aria-expanded="false" aria-haspopup="true" aria-controls="nav-info">Informasi<i></i></button><div class="ddm" id="nav-info"><a href="/berita">Berita & Kabar</a><a href="/agenda">Agenda</a><a href="/galeri">Galeri</a><a href="/video">TVNU Pondok Aren</a></div></div>
-<div class="dd"><button class="ddb" aria-expanded="false" aria-haspopup="true" aria-controls="nav-layanan">Layanan<i></i></button><div class="ddm" id="nav-layanan"><a href="/layanan">Layanan Jam'iyyah</a><a href="/ambulans">Layanan Ambulans</a><a href="/majelis">Majelis Taklim</a><a href="/konsultasi">Konsultasi Agama</a><a href="/zis">Zakat (UPZ) & Infaq</a><a href="/kontak">Hubungi Sekretariat</a></div></div>
+<div class="dd"><button class="ddb" aria-expanded="false" aria-haspopup="true" aria-controls="nav-layanan">Layanan<i></i></button><div class="ddm" id="nav-layanan"><a href="/layanan">Layanan Jam'iyyah</a><a href="/ambulans">Layanan Ambulans</a><a href="/majelis">Majelis Taklim</a><a href="/konsultasi">Konsultasi Agama</a><a href="/zis">Zakat (UPZ) &amp; Infaq</a><a href="/kontak">Hubungi Sekretariat</a><a href="/unduh">Unduh Aplikasi Android</a></div></div>
 <a href="/profil" id="nav-pr" hidden>Profil Saya</a></nav>
 <div class="nav-actions">
   <button id="hbtn" aria-label="Cari dalam situs" title="Cari dalam situs (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
@@ -394,6 +394,11 @@
 </div></div>
 <div class="chips ka-guidance" style="margin-top:26px"><div class="rc"><b>Jelaskan konteks</b><small>Sertakan informasi yang cukup; hindari membagikan data sensitif.</small></div><div class="rc"><b>Privasi Anda</b><small>Pertanyaan boleh disampaikan sebagai Hamba Allah. Data hanya dibagikan lewat WhatsApp.</small></div><div class="rc"><b>Masalah khusus</b><small>Persoalan waris atau sengketa mungkin memerlukan konsultasi langsung dan dokumen pendukung.</small></div></div>
 </div></section>
+<section id="unduh" class="vw" hidden><div class="wrap">
+<div class="pg-head pg-service-head"><span class="sec-kicker">Aplikasi resmi</span><h1>Unduh Aplikasi Android</h1><p class="lead">Bawa layanan MWCNU Pondok Aren di ponsel Anda: berita, agenda, konsultasi agama, kartu anggota digital, dan pengingat kegiatan.</p><div class="pg-head-actions"><a class="btn o2" href="https://wa.me/6285161033689" target="_blank" rel="noopener">Bantuan sekretariat</a></div></div>
+<div id="dl-body" aria-live="polite"><p class="pg-lead">Memuat informasi versi aplikasi terbaru…</p><noscript><p>JavaScript diperlukan untuk menampilkan tautan unduhan terbaru. Silakan hubungi sekretariat melalui WhatsApp.</p></noscript></div>
+<p class="fm-note">Hanya unduh APK dari laman resmi ini. Berkas dirilis melalui kanal GitHub Releases resmi MWCNU Pondok Aren.</p>
+</div></section>
 <section id="kontak" class="vw" hidden><div class="wrap">
 
 <div class="pg-head pg-service-head"><span class="sec-kicker">Kami siap membantu</span><h1>Hubungi MWCNU Pondok Aren</h1><p class="lead">Untuk informasi kegiatan, layanan, kerja sama, atau menyampaikan kabar dari ranting, silakan hubungi sekretariat.</p></div>
@@ -593,14 +598,15 @@
 <a href="https://www.tiktok.com/@mwcnupdaren" target="_blank" rel="noopener" aria-label="TikTok MWCNU Pondok Aren" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.6 6.7a4.8 4.8 0 0 1-3.8-4.2V2h-3.4v13.7a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.4a6.3 6.3 0 1 0 5.4 6.2V8.9a8.2 8.2 0 0 0 4.8 1.5V7z"/></svg></a>
 </div></div>
 </div>
-<div class="copy"><span>© <span id="yr"></span> MWCNU Pondok Aren. Masa khidmat 2025 sampai 2030.</span><a href="/privasi">Kebijakan privasi</a><a href="/">Kembali ke atas</a></div>
+<div class="copy"><span>© <span id="yr"></span> MWCNU Pondok Aren. Masa khidmat 2025 sampai 2030.</span><a href="/privasi">Kebijakan privasi</a><a href="/unduh">Unduh Aplikasi Android</a><a href="/">Kembali ke atas</a></div>
 </div></footer>
 
 <script defer src="/js/vendor/qrcode.js?v=5acc9afb7b"></script>
 <script defer src="/js/config.js?v=b48e3cddde"></script>
 <script defer src="/js/direktori.js?v=9fb95eec7b"></script>
-<script defer src="/js/content.js?v=b7ca52d78c"></script>
+<script defer src="/js/content.js?v=f783cd738d"></script>
 <script defer src="/js/konsultasi.js?v=a8a8258ec9"></script>
+<script defer src="/js/unduh.js?v=e084f94052"></script>
 <div id="gSearch" hidden role="dialog" aria-modal="true" aria-label="Cari dalam situs">
 <div class="gs-back" id="gsBack"></div>
 <div class="gs-panel" role="document">

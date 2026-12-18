@@ -8,7 +8,7 @@ const RUTE = [
   ['/struktur-organisasi', 'struktur-organisasi'], ['/pengurus', 'pengurus'], ['/ranting', 'ranting'],
   ['/agenda', 'agenda'], ['/berita', 'berita'], ['/galeri', 'galeri'], ['/video', 'galeri'],
   ['/sejarah', 'sejarah'], ['/visi-misi', 'visi'], ['/layanan', 'layanan'], ['/majelis', 'majelis'],
-  ['/konsultasi', 'konsultasi'], ['/kontak', 'kontak'], ['/ambulans', 'ambulans'], ['/zis', 'zis'],
+  ['/konsultasi', 'konsultasi'], ['/unduh', 'unduh'], ['/kontak', 'kontak'], ['/ambulans', 'ambulans'], ['/zis', 'zis'],
   ['/daftar', 'daftar'], ['/profil', 'profil']
 ];
 
@@ -88,7 +88,7 @@ const RUTE = [
     const nav = await p2.evaluate(() => ({
       sisaHash: Array.from(document.querySelectorAll('a[href^="#"]')).map((a) => a.getAttribute('href'))
     }));
-    const routeHash = /^#(?:sejarah|visi|struktur|ranting|banom|program|berita|agenda|galeri|video|layanan|ambulans|majelis|konsultasi|zis|kontak|profil|daftar)$/;
+    const routeHash = /^#(?:sejarah|visi|struktur|ranting|banom|program|berita|agenda|galeri|video|layanan|ambulans|majelis|konsultasi|unduh|zis|kontak|profil|daftar)$/;
     rep.cek('tidak ada tautan rute "#" tersisa', nav.sisaHash.every((h) => !routeHash.test(h)), JSON.stringify(nav.sisaHash.slice(0, 20)));
 
     await p2.evaluate(() => { document.querySelector('#nav-layanan a[href="/konsultasi"]').click(); });

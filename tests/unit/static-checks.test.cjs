@@ -190,5 +190,37 @@ cek('package.json punya skrip test dan version:check; workflow CI menjalankan ke
   assert.match(wf, /npm test/);
 });
 
+cek('manifes rilis APK sinkron dengan config/version.properties dan jalur /unduh', () => {
+  const v = json('app-version.json');
+  const conf = read('app/www/js/config.js');
+  const props = read('app/android/version.properties');
+  const pkg = json('app/package.json');
+  const vm = props.match(/^versionCode=(\d+)\s*$/m);
+  const vn = props.match(/^versionName=([^\s]+)\s*$/m);
+  assert.ok(vm && vn, 'version.properties tidak lengkap');
+  assert.strictEqual(v.versionCode, Number(vm[1]));
+  assert.strictEqual(v.versionName, vn[1]);
+  assert.strictEqual(pkg.version, v.versionName);
+  assert.match(conf, new RegExp("version: '" + v.versionName.replace(/\./g, '\\.') + "'"));
+  assert.match(conf, new RegExp('versionCode:\\s*' + v.versionCode + '\\b'));
+  assert.match(v.downloadUrl, /^https:\/\/github\.com\/mwcnupdaren-ux\/mwcnu-pondok-aren-resmi\/releases\/download\/v[0-9.]+\/[a-z0-9.-]+\.apk$/);
+  assert.ok(v.downloadUrl.indexOf(v.versionName) > -1);
+  assert.ok(Number.isInteger(v.sizeBytes) && v.sizeBytes > 0);
+  assert.match(v.sha256, /^[a-f0-9]{64}$/);
+  assert.ok(Array.isArray(v.notes) && v.notes.length > 0);
+  const ver = json('vercel.json');
+  assert.ok((ver.rewrites || []).some((r) => r.source === '/unduh' && r.destination === '/'));
+  const avh = (ver.headers || []).find((x) => x.source === '/app-version.json');
+  assert.ok(avh && avh.headers.some((h) => h.key === 'Cache-Control' && /no-cache/.test(h.value)));
+  const html = read('index.html');
+  assert.match(html, /<section id="unduh"/);
+  assert.match(html, /<script defer src="\/js\/unduh\.js\?v=[a-f0-9]{10}"><\/script>/);
+  assert.match(html, /href="\/unduh"/);
+  const appHtml = read('app/www/index.html');
+  assert.ok(appHtml.indexOf('<script src="js/update.js"></script>') > -1);
+  assert.ok(read('js/app.js').indexOf("'unduh'") > -1);
+  assert.ok(read('js/unduh.js').indexOf('/app-version.json') > -1);
+});
+
 if (failed) process.exit(1);
 console.log('\nSEMUA UJI STATIS LULUS');
