@@ -19,6 +19,51 @@
     return m[String(name || '').toLowerCase()] || 'bell';
   }
 
+  /* ------------------------------------------------- pendaftaran layanan (server) */
+  var CFG = window.MWC_APP || {};
+  var FN = CFG.supabaseUrl ? String(CFG.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/' : '';
+
+  function acakRef() {
+    return 'and-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function bacaDaftar(r) {
+    return r.json().catch(function () { return null; }).then(function (j) {
+      if (r.status === 429) {
+        var d = (j && j.details) || {};
+        var t = Number(d.retry_after) || 60;
+        return { err: 'Terlalu banyak permintaan dari perangkat ini. Tunggu sekitar ' + t + ' detik, lalu coba lagi.' };
+      }
+      if (!r.ok) return { err: (j && j.message) || 'Permintaan tidak dapat diproses. Coba lagi beberapa saat.' };
+      return { ok: j && j.data ? j.data : j };
+    });
+  }
+
+  function kirimPendaftaran(body) {
+    if (!FN) return Promise.resolve({ err: 'Layanan pendaftaran belum tersambung. Periksa koneksi internet Anda.' });
+    return fetch(FN + 'service-registration', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey || '' },
+      body: JSON.stringify(body)
+    }).then(bacaDaftar).catch(function () {
+      return { err: 'Tidak dapat terhubung ke server. Periksa koneksi internet, atau gunakan tombol WhatsApp.' };
+    });
+  }
+
+  function tombolSibuk(btn, on, teks) {
+    if (!btn) return;
+    if (on) {
+      if (!btn.getAttribute('data-old')) btn.setAttribute('data-old', btn.innerHTML);
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span>' + (teks || 'Memproses...');
+    } else {
+      btn.disabled = false;
+      var old = btn.getAttribute('data-old');
+      if (old) btn.innerHTML = old;
+    }
+  }
+
   /* ------------------------------------------------------------------ utama */
   function render() {
     var list = ST.items('layanan').filter(function (x) { return x.tampil !== false; });
@@ -52,7 +97,7 @@
           path: layananMap(x.tautan)
         });
       }).join('') + '</div>' : UI.note('Daftar layanan belum tersedia.')) +
-      UI.note('Formulir layanan mengirim pesan lewat <b>WhatsApp sekretariat</b>. Data tidak disimpan di aplikasi, sama seperti di situs web.') +
+      UI.note('Formulir layanan dapat disimpan ke sekretariat atau dikirim lewat WhatsApp. Data pribadi hanya diproses untuk menindaklanjuti permintaan Anda.') +
       '<div style="height:16px"></div></div>';
 
     return R.bar({
@@ -97,10 +142,13 @@
         '<label class="fld"><span>Nomor HP *</span><input name="hp" type="tel" inputmode="tel" required autocomplete="tel" placeholder="08xxxxxxxxxx"></label>' +
         '<label class="fld"><span>Lokasi penjemputan *</span><textarea name="lokasi" rows="2" required placeholder="Alamat lengkap dan patokan"></textarea></label>' +
         '<label class="fld"><span>Kondisi / kebutuhan</span><textarea name="kondisi" rows="2" placeholder="Misalnya: pasien lansia, perlu oksigen"></textarea></label>' +
+        '<label class="kx-chk"><input type="checkbox" name="setuju" required> <span>Saya setuju data permintaan ambulans ini disimpan dan diproses MWCNU Pondok Aren untuk menindaklanjuti permintaan.</span></label>' +
+        '<div class="kx-trap" aria-hidden="true"><label>Biarkan kosong<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
         '<p class="form-msg" id="amb-msg" role="status"></p>' +
-        '<button type="submit" class="btn block">' + U.ic('chat') + 'Kirim lewat WhatsApp</button>' +
+        '<button type="submit" class="btn block">' + U.ic('check') + 'Simpan permintaan</button>' +
+        '<button type="button" class="btn out block" data-wa-kirim>' + U.ic('chat') + 'Kirim lewat WhatsApp</button>' +
       '</form>' +
-      UI.note('Pesan hanya berisi data yang Anda tulis dan dikirim ke WhatsApp sekretariat. Aplikasi tidak menyimpan data pasien.') +
+      UI.note('Permintaan yang Anda simpan tercatat di sekretariat MWCNU Pondok Aren untuk ditindaklanjuti petugas. Untuk kondisi mendesak, telepon atau WhatsApp langsung tetap diutamakan.') +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Ambulans', eyebrow: 'Layanan darurat' }) + html;
   }
@@ -120,15 +168,48 @@
     });
     var f = el.querySelector('#amb-form');
     if (!f) return;
+    var g = function (n) { var x = f.querySelector('[name=' + n + ']'); return x ? String(x.value || '').trim() : ''; };
+    var msg = el.querySelector('#amb-msg');
+    var setuju = f.querySelector('[name=setuju]');
+    var hpValid = function () { return /^\+?[0-9]{8,15}$/.test(g('hp').replace(/[\s().-]/g, '')); };
+    var lengkap = function () {
+      if (!g('nama') || !g('hp') || !g('lokasi') || !(setuju && setuju.checked)) {
+        msg.textContent = 'Nama, nomor HP, lokasi penjemputan wajib diisi dan persetujuan privasi dicentang.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      if (!hpValid()) {
+        msg.textContent = 'Nomor HP tidak valid. Contoh: 081234567890.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      return true;
+    };
+    f.addEventListener('input', function () { f._cref = ''; });
+    f.addEventListener('change', function () { f._cref = ''; });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var g = function (n) { return (f.querySelector('[name=' + n + ']').value || '').trim(); };
-      var msg = el.querySelector('#amb-msg');
-      if (!g('nama') || !g('hp') || !g('lokasi')) {
-        msg.textContent = 'Nama, nomor HP, dan lokasi penjemputan wajib diisi.';
-        msg.className = 'form-msg bad';
-        return;
-      }
+      if (!lengkap()) return;
+      var btn = f.querySelector('button[type=submit]');
+      tombolSibuk(btn, true, 'Menyimpan...');
+      msg.textContent = 'Menyimpan...';
+      msg.className = 'form-msg';
+      kirimPendaftaran({
+        action: 'ambulans', nama: g('nama'), hp: g('hp'), lokasi: g('lokasi'), kondisi: g('kondisi'),
+        sumber: 'android', persetujuan_privasi: true,
+        website: (f.querySelector('[name=website]') || {}).value || '',
+        client_ref: f._cref || (f._cref = acakRef())
+      }).then(function (res) {
+        tombolSibuk(btn, false);
+        if (res.err) { msg.textContent = res.err; msg.className = 'form-msg bad'; return; }
+        f._cref = '';
+        msg.textContent = (res.ok && res.ok.duplikat) ? 'Permintaan ini sudah tercatat sebelumnya. Petugas akan menindaklanjuti.' : 'Tersimpan. Petugas akan menindaklanjuti permintaan Anda.';
+        msg.className = 'form-msg';
+      });
+    });
+    var waBtn = f.querySelector('[data-wa-kirim]');
+    if (waBtn) waBtn.addEventListener('click', function () {
+      if (!lengkap()) return;
       var t = 'Assalamualaikum, saya meminta layanan ambulans MWCNU Pondok Aren.\n\n' +
         'Nama: ' + g('nama') + '\nNo. HP: ' + g('hp') + '\nLokasi: ' + g('lokasi') +
         (g('kondisi') ? '\nKondisi: ' + g('kondisi') : '') + '\n\nMohon segera dihubungi. Terima kasih.';
@@ -344,7 +425,7 @@
       '<div class="guest small"><div class="box">' + U.ic('clipboard') + '</div>' +
         '<h3>Daftarkan majelis taklim</h3>' +
         '<p>Pengasuh atau pengurus ranting dapat mendaftarkan majelis agar tercatat di MWCNU Pondok Aren. ' +
-        'Data dikirim lewat WhatsApp sekretariat, sama seperti di situs web.</p></div>' +
+        'Simpan pendaftaran agar tercatat di sekretariat, atau kirim lewat WhatsApp.</p></div>' +
       '<form class="form pad-x" id="dm-form" novalidate>' +
         '<label class="fld"><span>Nama majelis taklim *</span><input name="nama" required autocomplete="off" placeholder="Nama majelis"></label>' +
         '<label class="fld"><span>Pengasuh / ustadz *</span><input name="asuh" required autocomplete="off" placeholder="Nama pengasuh"></label>' +
@@ -359,10 +440,13 @@
         '<label class="fld"><span>Perkiraan jumlah jamaah</span><input name="jml" type="number" inputmode="numeric" placeholder="Opsional"></label>' +
         '<label class="fld"><span>Nomor HP kontak *</span><input name="hp" type="tel" inputmode="tel" required autocomplete="tel" value="' + U.attr(p.hp || '') + '" placeholder="08xxxxxxxxxx"></label>' +
         '<label class="fld"><span>Catatan</span><input name="cat" placeholder="Opsional"></label>' +
+        '<label class="kx-chk"><input type="checkbox" name="setuju" required> <span>Saya setuju data pendaftaran ini disimpan dan diproses MWCNU Pondok Aren untuk menindaklanjuti pendaftaran majelis.</span></label>' +
+        '<div class="kx-trap" aria-hidden="true"><label>Biarkan kosong<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
         '<p class="form-msg" id="dm-msg" role="status"></p>' +
-        '<button type="submit" class="btn block">' + U.ic('chat') + 'Kirim pendaftaran</button>' +
+        '<button type="submit" class="btn block">' + U.ic('check') + 'Simpan pendaftaran</button>' +
+        '<button type="button" class="btn out block" data-wa-kirim>' + U.ic('chat') + 'Kirim lewat WhatsApp</button>' +
       '</form>' +
-      UI.note('Data hanya dikirim lewat WhatsApp ke sekretariat dan tidak disimpan di aplikasi ini.') +
+      UI.note('Pendaftaran yang Anda simpan tercatat di sekretariat MWCNU Pondok Aren untuk ditindaklanjuti petugas. Tombol WhatsApp tetap tersedia sebagai cadangan.') +
       '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Daftar Majelis', eyebrow: 'Pendaftaran majelis taklim' }) + html;
   }
@@ -370,26 +454,61 @@
   function daftarMajelisMount(el) {
     var f = el.querySelector('#dm-form');
     if (!f) return;
-    f.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var g = function (n) {
-        var x = f.querySelector('[name=' + n + ']');
-        return x ? String(x.value || '').trim() : '';
-      };
-      var m = el.querySelector('#dm-msg');
+    var msg = el.querySelector('#dm-msg');
+    var setuju = f.querySelector('[name=setuju]');
+    var g = function (n) {
+      var x = f.querySelector('[name=' + n + ']');
+      return x ? String(x.value || '').trim() : '';
+    };
+    var hpValid = function () { return /^\+?[0-9]{8,15}$/.test(g('hp').replace(/[\s().-]/g, '')); };
+    var lengkap = function () {
       var wajib = ['nama', 'asuh', 'ranting', 'tempat', 'hari', 'hp'];
       var kurang = wajib.filter(function (n) { return !g(n); });
-      if (kurang.length) {
-        m.textContent = 'Mohon lengkapi kolom bertanda *: nama majelis, pengasuh, ranting, tempat, hari, dan nomor HP.';
-        m.className = 'form-msg bad';
-        return;
+      if (kurang.length || !(setuju && setuju.checked)) {
+        msg.textContent = 'Mohon lengkapi kolom bertanda * dan centang persetujuan privasi.';
+        msg.className = 'form-msg bad';
+        return false;
       }
+      if (!hpValid()) {
+        msg.textContent = 'Nomor HP tidak valid. Contoh: 081234567890.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      return true;
+    };
+    f.addEventListener('input', function () { f._cref = ''; });
+    f.addEventListener('change', function () { f._cref = ''; });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!lengkap()) return;
+      var btn = f.querySelector('button[type=submit]');
+      tombolSibuk(btn, true, 'Menyimpan...');
+      msg.textContent = 'Menyimpan...';
+      msg.className = 'form-msg';
+      kirimPendaftaran({
+        action: 'majelis', jenis: 'daftar', nama: g('nama'), hp: g('hp'),
+        asuh: g('asuh'), ranting: g('ranting'), tempat: g('tempat'), hari: g('hari'),
+        jam: g('jam'), jml: g('jml'), cat: g('cat'),
+        sumber: 'android', persetujuan_privasi: true,
+        website: (f.querySelector('[name=website]') || {}).value || '',
+        client_ref: f._cref || (f._cref = acakRef())
+      }).then(function (res) {
+        tombolSibuk(btn, false);
+        if (res.err) { msg.textContent = res.err; msg.className = 'form-msg bad'; return; }
+        f._cref = '';
+        msg.textContent = (res.ok && res.ok.duplikat) ? 'Pendaftaran ini sudah tercatat sebelumnya. Petugas akan menindaklanjuti.' : 'Tersimpan. Petugas akan menindaklanjuti pendaftaran majelis Anda.';
+        msg.className = 'form-msg';
+      });
+    });
+    var waBtn = f.querySelector('[data-wa-kirim]');
+    if (waBtn) waBtn.addEventListener('click', function () {
+      if (!lengkap()) return;
       var t = 'Assalamualaikum, saya ingin mendaftarkan majelis taklim ke MWCNU Pondok Aren.\n\n' +
         'Nama majelis: ' + g('nama') + '\nPengasuh / ustadz: ' + g('asuh') + '\nRanting: ' + g('ranting') +
         '\nAlamat / tempat: ' + g('tempat') + '\nJadwal: ' + g('hari') + (g('jam') ? ', pukul ' + g('jam') : '') +
         '\nPerkiraan jamaah: ' + (g('jml') || '-') + '\nKontak: ' + g('hp') + '\nCatatan: ' + (g('cat') || '-');
-      m.textContent = 'Membuka WhatsApp…';
-      m.className = 'form-msg';
+      msg.textContent = 'Membuka WhatsApp…';
+      msg.className = 'form-msg';
       U.openExternal(U.waSekretariat(t));
     });
   }
@@ -409,24 +528,71 @@
         '<label class="fld"><span>Tempat *</span><textarea name="tempat" rows="2" required placeholder="Alamat lengkap"></textarea></label>' +
         '<label class="fld"><span>Tema / topik</span><input name="tema" placeholder="Misalnya: Aswaja dan tantangan digital"></label>' +
         '<label class="fld"><span>Jumlah jamaah</span><input name="jumlah" inputmode="numeric" placeholder="Perkiraan hadirin"></label>' +
+        '<label class="kx-chk"><input type="checkbox" name="setuju" required> <span>Saya setuju data permintaan ini disimpan dan diproses MWCNU Pondok Aren untuk menindaklanjuti undangan.</span></label>' +
+        '<div class="kx-trap" aria-hidden="true"><label>Biarkan kosong<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
         '<p class="form-msg" id="und-msg" role="status"></p>' +
-        '<button type="submit" class="btn block">' + U.ic('chat') + 'Kirim permintaan</button>' +
-      '</form><div style="height:20px"></div></div>';
+        '<button type="submit" class="btn block">' + U.ic('check') + 'Simpan permintaan</button>' +
+        '<button type="button" class="btn out block" data-wa-kirim>' + U.ic('chat') + 'Kirim lewat WhatsApp</button>' +
+      '</form>' + UI.note('Permintaan yang Anda simpan tercatat di sekretariat MWCNU Pondok Aren untuk ditindaklanjuti petugas. Tombol WhatsApp tetap tersedia sebagai cadangan.') +
+      '<div style="height:20px"></div></div>';
     return R.bar({ back: true, title: 'Undang Ustadz', eyebrow: 'Permintaan penceramah' }) + html;
   }
 
   function undangMount(el) {
     var f = el.querySelector('#und-form');
     if (!f) return;
+    var msg = el.querySelector('#und-msg');
+    var setuju = f.querySelector('[name=setuju]');
+    var g = function (n) {
+      var x = f.querySelector('[name=' + n + ']');
+      return x ? String(x.value || '').trim() : '';
+    };
+    var hpValid = function () { return /^\+?[0-9]{8,15}$/.test(g('hp').replace(/[\s().-]/g, '')); };
+    var lengkap = function () {
+      if (!g('nama') || !g('hp') || !g('acara') || !g('tempat') || !(setuju && setuju.checked)) {
+        msg.textContent = 'Mohon lengkapi kolom bertanda * dan centang persetujuan privasi.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      if (!hpValid()) {
+        msg.textContent = 'Nomor HP tidak valid. Contoh: 081234567890.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      if (g('jumlah') && !/^[0-9]{1,6}$/.test(g('jumlah'))) {
+        msg.textContent = 'Jumlah jamaah harus berupa angka.';
+        msg.className = 'form-msg bad';
+        return false;
+      }
+      return true;
+    };
+    f.addEventListener('input', function () { f._cref = ''; });
+    f.addEventListener('change', function () { f._cref = ''; });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var g = function (n) { return (f.querySelector('[name=' + n + ']').value || '').trim(); };
-      var msg = el.querySelector('#und-msg');
-      if (!g('nama') || !g('hp') || !g('acara') || !g('tempat')) {
-        msg.textContent = 'Nama, nomor HP, nama kegiatan, dan tempat wajib diisi.';
-        msg.className = 'form-msg bad';
-        return;
-      }
+      if (!lengkap()) return;
+      var btn = f.querySelector('button[type=submit]');
+      tombolSibuk(btn, true, 'Menyimpan...');
+      msg.textContent = 'Menyimpan...';
+      msg.className = 'form-msg';
+      kirimPendaftaran({
+        action: 'majelis', jenis: 'undang', nama: g('nama'), hp: g('hp'),
+        acara: g('acara'), tgl: g('tanggal'), tempat: g('tempat'),
+        tema: g('tema'), cat: g('cat') || '',
+        sumber: 'android', persetujuan_privasi: true,
+        website: (f.querySelector('[name=website]') || {}).value || '',
+        client_ref: f._cref || (f._cref = acakRef())
+      }).then(function (res) {
+        tombolSibuk(btn, false);
+        if (res.err) { msg.textContent = res.err; msg.className = 'form-msg bad'; return; }
+        f._cref = '';
+        msg.textContent = (res.ok && res.ok.duplikat) ? 'Permintaan ini sudah tercatat sebelumnya. Petugas akan menindaklanjuti.' : 'Tersimpan. Petugas akan menindaklanjuti permintaan Anda.';
+        msg.className = 'form-msg';
+      });
+    });
+    var waBtn = f.querySelector('[data-wa-kirim]');
+    if (waBtn) waBtn.addEventListener('click', function () {
+      if (!lengkap()) return;
       var t = 'Assalamualaikum, saya ingin mengundang ustadz/penceramah MWCNU Pondok Aren.\n\n' +
         'Nama pemohon: ' + g('nama') + '\nNo. HP: ' + g('hp') + '\nKegiatan: ' + g('acara') +
         '\nTanggal: ' + (g('tanggal') || '-') + '\nWaktu: ' + (g('waktu') || '-') +

@@ -82,6 +82,15 @@ verify_jwt = false
 [functions.consultation-attachment]
 verify_jwt = false
 
+# Akun warga: Bearer JWT diverifikasi di dalam function (db.getUser);
+# verifikasi platform tidak dipakai agar sesi kedaluwarsa ditangani seragam.
+[functions.consultation-account]
+verify_jwt = false
+
+# Pendaftaran layanan publik (majelis taklim & ambulans) — tanpa login.
+[functions.service-registration]
+verify_jwt = false
+
 # Fungsi staf — wajib JWT
 [functions.consultation-admin]
 verify_jwt = true

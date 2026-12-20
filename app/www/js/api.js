@@ -706,6 +706,7 @@
   global.MWC = global.MWC || {};
   global.MWC.api = {
     session: session,
+    token: token,
     hasSession: hasSession,
     clearSession: clearSession,
     signIn: signIn,

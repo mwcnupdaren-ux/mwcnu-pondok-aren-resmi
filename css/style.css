@@ -1061,7 +1061,12 @@ footer .fmedia .fmsoon {
 }
 .btn.wa:hover { background: #166534 !important; }
 .fm-msg { min-height: 1.2em; margin: 10px 0 0; font-size: .88rem; font-weight: 600; color: var(--g2); }
+.fm-msg.bad { color: #A93A36; }
 .fm-note { margin: 4px 0 0; font-size: .8rem; color: var(--mut); }
+.hp-trap { position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.fm-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+.fm-actions .btn { flex: 1 1 180px; }
+.chk.err span { color: #A93A36; }
 .amb-h {
   display: flex;
   flex-wrap: wrap;

@@ -35,7 +35,7 @@
   var SELESAI = { selesai: 1, ditolak: 1 };
   var KRED_KEY = 'mwc_app_konsul_kred';
 
-  var S = { tab: 'baru', kred: null, data: null, cats: null, loadingCats: false, lastCreated: null };
+  var S = { tab: 'baru', kred: null, akun: null, akunList: [], data: null, cats: null, loadingCats: false, lastCreated: null };
   var alive = false;
 
   /* ------------------------------------------------------------- util lokal */
@@ -140,6 +140,137 @@
     return { ok: j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j };
   }
 
+  /* --------------------------------------------------------- akun warga */
+  function mwcApi() { return (global.MWC && global.MWC.api) || {}; }
+  function adaAkun() { return !!(mwcApi().hasSession && mwcApi().hasSession()); }
+  function sesiAkun() { try { return mwcApi().session ? mwcApi().session() : null; } catch (e) { return null; } }
+
+  function apiAkun(body) {
+    var api = mwcApi();
+    if (!adaAkun() || !api.token) {
+      return Promise.resolve({ err: 'Sesi akun diperlukan. Silakan masuk melalui menu Kartu Anggota.' });
+    }
+    return Promise.resolve(api.token()).then(function (tok) {
+      if (!tok) return { err: 'Sesi akun berakhir. Silakan masuk kembali melalui menu Kartu Anggota.' };
+      var h = headers(true);
+      h.Authorization = 'Bearer ' + tok;
+      return fetch(FN + 'consultation-account', {
+        method: 'POST', cache: 'no-store', headers: h, body: JSON.stringify(body)
+      });
+    }).then(function (r) {
+      if (r && r.err) return r;
+      return baca(r);
+    }).then(function (res) {
+      if (res && (res.err === 'Sesi akun diperlukan' || res.err === 'Sesi tidak valid atau kedaluwarsa')) {
+        res.err = 'Sesi akun berakhir. Silakan masuk kembali melalui menu Kartu Anggota.';
+      }
+      return res;
+    }).catch(function () { return { err: pesanUmum(0) }; });
+  }
+
+  function akunHTML() {
+    if (!adaAkun()) return '';
+    var s = sesiAkun() || {};
+    var email = s.user && s.user.email ? String(s.user.email) : '';
+    return '<div class="kx-acc" id="kx-akun-panel" style="margin-bottom:14px">' +
+      '<p class="fine">Masuk sebagai akun warga' + (email ? ' <b>' + U.esc(email) + '</b>' : '') +
+        '. Tiket yang tertaut ke akun Anda dapat dibuka tanpa kode akses.</p>' +
+      '<button type="button" class="btn block" id="kx-akun-muat">' + U.ic('ticket') + 'Lihat tiket akun saya</button>' +
+      '<div id="kx-akun-daftar"></div>' +
+      '<div style="margin-top:12px">' +
+        '<label class="fld"><span>Tautkan tiket lama ke akun</span><input id="kx-akun-nomor" placeholder="KON-000000-KODE" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>' +
+        '<label class="fld"><span>Kode akses tiket</span><input id="kx-akun-secret" placeholder="32 karakter, tanpa spasi" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>' +
+        '<button type="button" class="btn out block" id="kx-akun-tautkan">' + U.ic('ticket') + 'Tautkan ke akun</button>' +
+      '</div>' +
+      '<p class="form-msg" id="kx-akun-msg" role="status"></p>' +
+    '</div>';
+  }
+
+  function renderDaftarAkun(el) {
+    var box = el.querySelector('#kx-akun-daftar');
+    if (!box) return;
+    if (!S.akunList.length) {
+      box.innerHTML = '<p class="kx-kosong">Belum ada tiket yang tertaut ke akun ini. Tautkan tiket lama dengan nomor tiket dan kode akses di bawah.</p>';
+      return;
+    }
+    box.innerHTML = '<div class="kx-lamp">' + S.akunList.map(function (t) {
+      var st = STATUS_LABEL[t.status] || t.status || '-';
+      var cls = t.status === 'ditolak' ? 'bad' : (t.status === 'baru' ? '' : 'ok');
+      return '<div class="kx-lamp-row"><span class="grow"><b>' + U.esc(t.judul || t.nomor_tiket || 'Tiket') + '</b>' +
+        '<small>' + U.esc(t.nomor_tiket || '') + ' &middot; <span class="kx-badge ' + cls + '">' + U.esc(st) + '</span></small></span>' +
+        '<button type="button" class="btn sm out" data-akun-buka="' + U.attr(t.id) + '">Buka</button></div>';
+    }).join('') + '</div>';
+  }
+
+  function muatAkunTiket(el) {
+    var msg = el.querySelector('#kx-akun-msg');
+    var btn = el.querySelector('#kx-akun-muat');
+    setMsg(msg, '');
+    busy(btn, true, 'Memuat...');
+    apiAkun({ action: 'list' }).then(function (res) {
+      busy(btn, false);
+      if (!alive) return;
+      if (res.err) { setMsg(msg, res.err, true); return; }
+      S.akunList = (res.ok && res.ok.tiket) || [];
+      renderDaftarAkun(el);
+    });
+  }
+
+  function tautkanAkunTiket(el) {
+    var msg = el.querySelector('#kx-akun-msg');
+    var nEl = el.querySelector('#kx-akun-nomor');
+    var sEl = el.querySelector('#kx-akun-secret');
+    var btn = el.querySelector('#kx-akun-tautkan');
+    setMsg(msg, '');
+    if (nEl) nEl.classList.remove('err');
+    if (sEl) sEl.classList.remove('err');
+    var nomor = normNomor(nEl ? nEl.value : '');
+    var secret = normSecret(sEl ? sEl.value : '');
+    if (!NOMOR_RE.test(nomor)) {
+      if (nEl) { nEl.classList.add('err'); nEl.focus(); }
+      setMsg(msg, 'Nomor tiket tidak valid. Format: KON-000000-KODE.', true);
+      return;
+    }
+    if (!SECRET_RE.test(secret)) {
+      if (sEl) { sEl.classList.add('err'); sEl.focus(); }
+      setMsg(msg, 'Kode akses tidak valid (32 karakter, tanpa spasi).', true);
+      return;
+    }
+    busy(btn, true, 'Menautkan...');
+    apiAkun({ action: 'link', nomor: nomor, secret: secret }).then(function (res) {
+      busy(btn, false);
+      if (!alive) return;
+      if (res.err) { setMsg(msg, res.err, true); return; }
+      if (nEl) nEl.value = '';
+      if (sEl) sEl.value = '';
+      var d = res.ok || {};
+      setMsg(msg, d.sudah_tertaut ? 'Tiket tersebut sudah tertaut ke akun Anda.' : 'Tiket ' + nomor + ' berhasil ditautkan ke akun Anda.');
+      apiAkun({ action: 'list' }).then(function (r2) {
+        if (!alive || r2.err) return;
+        S.akunList = (r2.ok && r2.ok.tiket) || [];
+        renderDaftarAkun(el);
+      });
+    });
+  }
+
+  function bukaTiketAkun(el, id, btn) {
+    var msg = el.querySelector('#kx-akun-msg');
+    setMsg(msg, '');
+    if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return;
+    busy(btn, true, 'Memuat...');
+    apiAkun({ action: 'view', ticket: id }).then(function (res) {
+      busy(btn, false);
+      if (!alive) return;
+      if (res.err) { setMsg(msg, res.err, true); return; }
+      S.akun = { id: id };
+      S.kred = null;
+      S.data = res.ok;
+      renderTicket(el);
+      var slotT = el.querySelector('#kx-ticket');
+      if (slotT && slotT.scrollIntoView) { try { slotT.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) {} }
+    });
+  }
+
   /* -------------------------------------------------------------- kategori */
   function kategoriList() { return S.cats && S.cats.length ? S.cats : KAT_ST; }
 
@@ -219,7 +350,7 @@
     var tutup = !!SELESAI[t.status];
     var h = '<div class="kx-ticket">' +
       '<div class="kx-info">' +
-        '<div class="kx-row"><span>Nomor tiket</span><b>' + U.esc(t.nomor_tiket || kred.nomor) + '</b></div>' +
+        '<div class="kx-row"><span>Nomor tiket</span><b>' + U.esc(t.nomor_tiket || (kred && kred.nomor) || '') + '</b></div>' +
         '<div class="kx-row"><span>Judul</span><b>' + U.esc(t.judul || '-') + '</b></div>' +
         '<div class="kx-row"><span>Status</span><span class="kx-badge ' + stCls + '">' + U.esc(status) + '</span></div>' +
         '<div class="kx-row"><span>Dibuat</span><b>' + U.esc(fmtTgl(t.created_at)) + '</b></div>' +
@@ -259,10 +390,14 @@
       h += '<p class="kx-kosong">Belum ada lampiran.</p>';
     }
     if (!tutup) {
-      h += '<div class="form" style="margin-top:12px">' +
-        '<label class="fld"><span>Unggah lampiran (JPEG, PNG, WEBP, atau PDF - maks. 5 MB)</span>' +
-        '<input type="file" id="kx-file" accept=".jpg,.jpeg,.png,.webp,.pdf"></label>' +
-        '<button type="button" class="btn out" id="kx-up">' + U.ic('plus') + 'Unggah lampiran</button></div>';
+      if (kred && !S.akun) {
+        h += '<div class="form" style="margin-top:12px">' +
+          '<label class="fld"><span>Unggah lampiran (JPEG, PNG, WEBP, atau PDF - maks. 5 MB)</span>' +
+          '<input type="file" id="kx-file" accept=".jpg,.jpeg,.png,.webp,.pdf"></label>' +
+          '<button type="button" class="btn out" id="kx-up">' + U.ic('plus') + 'Unggah lampiran</button></div>';
+      } else {
+        h += '<p class="fine">Unggah lampiran tersedia saat membuka tiket dengan nomor tiket dan kode akses.</p>';
+      }
     }
 
     h += '<h3 class="kx-h">Tanya jawab publik</h3>';
@@ -319,7 +454,7 @@
         formHTML() +
       '</div>' +
       '<div data-kpane="tiket"' + (S.tab === 'tiket' ? '' : ' hidden') + '>' +
-        '<div id="kx-access-slot">' + accessHTML() + '</div>' +
+        '<div id="kx-access-slot">' + akunHTML() + accessHTML() + '</div>' +
         '<div id="kx-ticket"></div>' +
       '</div>' +
       '<div class="pad" style="margin-top:14px"><button type="button" class="btn out block" data-go="/tanya">' +
@@ -426,6 +561,7 @@
 
   function goTiket(el, kred) {
     S.kred = { nomor: kred.nomor, secret: kred.secret };
+    S.akun = null;
     S.tab = 'tiket';
     applyTab(el);
     openTicket(el);
@@ -465,6 +601,7 @@
           return;
         }
         S.kred = { nomor: nomor, secret: secret };
+        S.akun = null;
         if (el.querySelector('#kx-ingat').checked) simpanKred(S.kred); else hapusKred();
         S.data = res.ok;
         renderTicket(el);
@@ -478,7 +615,7 @@
     var slot = el.querySelector('#kx-ticket');
     var access = el.querySelector('#kx-access-slot');
     if (!slot) return;
-    if (!S.kred || !S.data) {
+    if ((!S.kred && !S.akun) || !S.data) {
       slot.innerHTML = '';
       if (access) access.hidden = false;
       return;
@@ -488,18 +625,20 @@
   }
 
   function refreshTicket(el, silent) {
-    if (!S.kred) return Promise.resolve();
+    if (!S.kred && !S.akun) return Promise.resolve();
     var msg = el.querySelector('#kx-tiket-msg');
     if (!silent) setMsg(msg, 'Memuat ulang...');
-    return api('consultation-ticket-access', { action: 'view', nomor: S.kred.nomor, secret: S.kred.secret })
-      .then(baca).then(function (res) {
-        if (!alive) return;
-        if (res.err) { setMsg(msg, 'Gagal memuat ulang: ' + res.err, true); return; }
-        S.data = res.ok;
-        renderTicket(el);
-      }).catch(function () {
-        if (alive) setMsg(el.querySelector('#kx-tiket-msg'), pesanUmum(0), true);
-      });
+    var req = S.akun
+      ? apiAkun({ action: 'view', ticket: S.akun.id })
+      : api('consultation-ticket-access', { action: 'view', nomor: S.kred.nomor, secret: S.kred.secret }).then(baca);
+    return req.then(function (res) {
+      if (!alive) return;
+      if (res.err) { setMsg(msg, 'Gagal memuat ulang: ' + res.err, true); return; }
+      S.data = res.ok;
+      renderTicket(el);
+    }).catch(function () {
+      if (alive) setMsg(el.querySelector('#kx-tiket-msg'), pesanUmum(0), true);
+    });
   }
 
   function kirimPesan(el) {
@@ -511,8 +650,10 @@
     if (isi.length > LIM.pesanMax) { setMsg(msg, 'Pesan maksimal ' + LIM.pesanMax + ' karakter.', true); return; }
     var btn = el.querySelector('#kx-psn');
     busy(btn, true, 'Mengirim...');
-    api('consultation-ticket-message', { action: 'message', nomor: S.kred.nomor, secret: S.kred.secret, isi: isi })
-      .then(baca).then(function (res) {
+    var req = S.akun
+      ? apiAkun({ action: 'message', ticket: S.akun.id, isi: isi })
+      : api('consultation-ticket-message', { action: 'message', nomor: S.kred.nomor, secret: S.kred.secret, isi: isi }).then(baca);
+    req.then(function (res) {
         busy(btn, false);
         if (!alive) return;
         if (res.err) { setMsg(msg, res.err, true); return; }
@@ -530,8 +671,10 @@
     var msg = el.querySelector('#kx-tiket-msg');
     var btn = el.querySelector('#kx-consent');
     busy(btn, true, 'Memproses...');
-    api('consultation-ticket-message', { action: 'consent', nomor: S.kred.nomor, secret: S.kred.secret, setuju: !!setuju })
-      .then(baca).then(function (res) {
+    var req = S.akun
+      ? apiAkun({ action: 'consent', ticket: S.akun.id, setuju: !!setuju })
+      : api('consultation-ticket-message', { action: 'consent', nomor: S.kred.nomor, secret: S.kred.secret, setuju: !!setuju }).then(baca);
+    req.then(function (res) {
         busy(btn, false);
         if (!alive) return;
         if (res.err) { setMsg(msg, res.err, true); return; }
@@ -548,7 +691,7 @@
     var f = el.querySelector('#kx-file');
     var msg = el.querySelector('#kx-tiket-msg');
     var btn = el.querySelector('#kx-up');
-    if (!f) return;
+    if (!f || !S.kred) return;
     var file = f.files && f.files[0];
     if (!file) { setMsg(msg, 'Pilih berkas terlebih dahulu.', true); return; }
     if (file.size < 1 || file.size > LIM.fileMax) { setMsg(msg, 'Ukuran berkas maksimal 5 MB.', true); return; }
@@ -575,8 +718,10 @@
 
   function unduhLampiran(el, id) {
     var msg = el.querySelector('#kx-tiket-msg');
-    api('consultation-attachment', { action: 'download', nomor: S.kred.nomor, secret: S.kred.secret, attachment: id })
-      .then(baca).then(function (res) {
+    var req = S.akun
+      ? apiAkun({ action: 'lampiran', ticket: S.akun.id, attachment: id })
+      : api('consultation-attachment', { action: 'download', nomor: S.kred.nomor, secret: S.kred.secret, attachment: id }).then(baca);
+    req.then(function (res) {
         if (!alive) return;
         if (res.err) { setMsg(msg, res.err, true); return; }
         if (res.ok && res.ok.url) U.openExternal(res.ok.url);
@@ -588,6 +733,7 @@
   function keluarTiket(el) {
     hapusKred();
     S.kred = null;
+    S.akun = null;
     S.data = null;
     var access = el.querySelector('#kx-access-slot');
     var slot = el.querySelector('#kx-ticket');
@@ -643,7 +789,11 @@
       var ingat = el.querySelector('#kx-ingat');
       if (ingat) ingat.checked = true;
     }
-    if (S.kred && S.data) {
+    if (S.akun && S.data) {
+      S.tab = 'tiket';
+      applyTab(el);
+      renderTicket(el);
+    } else if (S.kred && S.data) {
       S.tab = 'tiket';
       applyTab(el);
       renderTicket(el);
@@ -677,6 +827,10 @@
         goTiket(el, { nomor: d2.nomor_tiket || '', secret: d2.secret || '' });
         return;
       }
+      if (e.target.closest('#kx-akun-muat')) { muatAkunTiket(el); return; }
+      if (e.target.closest('#kx-akun-tautkan')) { tautkanAkunTiket(el); return; }
+      var akunBuka = e.target.closest('[data-akun-buka]');
+      if (akunBuka) { bukaTiketAkun(el, akunBuka.getAttribute('data-akun-buka'), akunBuka); return; }
       if (e.target.closest('#kx-refresh')) {
         var b = e.target.closest('#kx-refresh');
         busy(b, true, 'Memuat...');
@@ -726,6 +880,10 @@
       if (e.target.id === 'kx-nomor' || e.target.id === 'kx-secret') {
         e.target.classList.remove('err');
         setMsg(el.querySelector('#kx-open-msg'), '');
+      }
+      if (e.target.id === 'kx-akun-nomor' || e.target.id === 'kx-akun-secret') {
+        e.target.classList.remove('err');
+        setMsg(el.querySelector('#kx-akun-msg'), '');
       }
       if (e.target.closest && e.target.closest('#kx-form')) e.target.classList.remove('err');
     });

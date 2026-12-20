@@ -27,6 +27,12 @@ export const POLICIES: Record<string, LimitPolicy> = {
   'staf-baca': { limit: 180, windowSeconds: 60 },
   'staf-tulis': { limit: 60, windowSeconds: 60 },
   'staf-lampiran': { limit: 20, windowSeconds: 600 },
+  // Akun warga (Bearer JWT) — baca vs tulis dipisah agar pesan/tautan dibatasi ketat.
+  'akun-baca': { limit: 60, windowSeconds: 60 },
+  'akun-tulis': { limit: 20, windowSeconds: 60 },
+  // Pendaftaran layanan publik (majelis/ambulans) — jalur tulis anonim.
+  'layanan-daftar': { limit: 5, windowSeconds: 600 },
+  'layanan-ambulans': { limit: 10, windowSeconds: 600 },
 };
 
 export function policy(name: string): LimitPolicy {

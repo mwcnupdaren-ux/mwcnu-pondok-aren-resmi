@@ -14,12 +14,15 @@ import { resolveConfig } from '../_shared/bootstrap.ts';
 import { Db } from '../_shared/db.ts';
 import { clientIp, jsonResponse, readJson, serve } from '../_shared/http.ts';
 import { guardRateLimit } from '../_shared/guard.ts';
+import { bearerToken } from '../_shared/auth.ts';
+import { logWarn } from '../_shared/audit.ts';
 import { generateTicketSecret, hashSecret } from '../_shared/secret.ts';
 import { badRequest } from '../_shared/errors.ts';
 import {
   LIMITS,
   boolean,
   email,
+  isUuid,
   kategoriKode,
   optionalText,
   text,
@@ -31,6 +34,37 @@ interface BuatTiketHasil {
   nomor_tiket: string;
   status: string;
   created_at: string;
+}
+
+/**
+ * Tautkan tiket baru ke akun warga bila request membawa Bearer JWT valid.
+ * Best-effort: kegagalan tautan TIDAK boleh menggagalkan pembuatan tiket
+ * (jalur anonim lama tetap berjalan apa adanya).
+ */
+async function tautkanAkunBestEffort(
+  db: Db,
+  req: Request,
+  nomor: string,
+  secretHash: string,
+): Promise<void> {
+  const token = bearerToken(req);
+  if (!token) return;
+  try {
+    const user = await db.getUser(token);
+    const anon = (user as { is_anonymous?: unknown } | null)?.is_anonymous === true;
+    const userId = (user?.id ?? '').trim().toLowerCase();
+    if (!user || !userId || anon || !isUuid(userId)) return;
+    await db.rpc('consultation_svc_akun_tautkan_tiket', {
+      p_user: userId,
+      p_nomor: nomor,
+      p_secret_hash: secretHash,
+      p_linked_via: 'pembuatan',
+    });
+  } catch (error) {
+    logWarn('auto-link tiket ke akun dilewati', {
+      sebab: error instanceof Error ? error.message : 'tidak diketahui',
+    });
+  }
 }
 
 export default {
@@ -80,6 +114,8 @@ export default {
         p_setuju_privasi: true,
         p_setuju_publikasi: setujuPublikasi,
       });
+
+      await tautkanAkunBestEffort(db, req, hasil.nomor_tiket, secretHash);
 
       return jsonResponse(
         201,

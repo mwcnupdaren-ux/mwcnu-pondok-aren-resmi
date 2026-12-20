@@ -49,6 +49,47 @@ async function baca(r){
   return {ok:j&&Object.prototype.hasOwnProperty.call(j,'data')?j.data:j};
 }
 
+/* ---- Akun warga (opsional): tiket yang tertaut ke akun via mwc_auth ---- */
+var AUTH_KEY='mwc_auth';
+function sesAkun(){
+  try{
+    var s=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+    if(s&&s.user&&/^local-/.test(String(s.user.id||'')))return null;
+    if(!s||!s.access_token||!s.user||!s.user.id)return null;
+    return s;
+  }catch(e){return null}
+}
+function simpanSesiAkun(s){try{localStorage.setItem(AUTH_KEY,JSON.stringify(s))}catch(e){}}
+var _refreshAkun=null;
+function segarAkun(){
+  var s=sesAkun();if(!s||!s.refresh_token)return Promise.resolve(null);
+  if(_refreshAkun)return _refreshAkun;
+  var url=String(C.supabaseUrl||'').replace(/\/+$/,'')+'/auth/v1/token?grant_type=refresh_token';
+  _refreshAkun=fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:C.supabaseKey||''},body:JSON.stringify({refresh_token:s.refresh_token})})
+    .then(function(r){return r.ok?r.json():null}).then(function(j){
+      _refreshAkun=null;
+      if(!j||!j.access_token)return null;
+      var u=s.user;
+      simpanSesiAkun({access_token:j.access_token,refresh_token:j.refresh_token||s.refresh_token,user:{id:(j.user&&j.user.id)||u.id,email:(j.user&&j.user.email)||u.email,email_confirmed_at:u.email_confirmed_at||''}});
+      return j.access_token;
+    }).catch(function(){_refreshAkun=null;return null});
+  return _refreshAkun;
+}
+function apiAkun(body){
+  var s=sesAkun();
+  if(!s)return Promise.resolve({err:'Sesi akun diperlukan. Silakan masuk melalui menu Kartu Anggota.'});
+  function kirim(tok){var h=hdrs();h.Authorization='Bearer '+tok;
+    return fetch(FN+'consultation-account',{method:'POST',cache:'no-store',headers:h,body:JSON.stringify(body)});}
+  return kirim(s.access_token).then(function(r){
+    if(r.status!==401)return r;
+    return segarAkun().then(function(tok){return tok?kirim(tok):r});
+  }).then(function(r){return baca(r)}).then(function(res){
+    if(res.err==='Sesi akun diperlukan'||res.err==='Sesi tidak valid atau kedaluwarsa')
+      res.err='Sesi akun berakhir. Silakan masuk kembali melalui menu Kartu Anggota.';
+    return res;
+  }).catch(function(){return {err:pesanUmum(0)}});
+}
+
 /* ---- Kredensial tiket: sessionStorage hanya bila opt-in ---- */
 var KRED_KEY='mwc_konsul_kred';
 function simpanKred(k){try{sessionStorage.setItem(KRED_KEY,JSON.stringify(k))}catch(e){}}
@@ -157,7 +198,75 @@ function tampilkanSukses(d){
       percakapan, lampiran, publikasi.
    ============================================================ */
 var tiketPanel=$('ka-tiket');
-var tiketData=null,kredAktif=null;
+var tiketData=null,kredAktif=null,akunAktif=null,akunDaftar=[];
+function sesiAkunTampil(){
+  var panel=$('kx-akun'),s=sesAkun();
+  if(!panel)return;
+  var sedangBuka=!!(tiketData&&(kredAktif||akunAktif));
+  if(!s||sedangBuka){panel.hidden=true;return}
+  panel.hidden=false;
+  var b=$('kx-akun-badge');
+  if(b)b.textContent='Masuk sebagai akun warga'+(s.user&&s.user.email?' · '+s.user.email:'');
+}
+function renderAkunDaftar(){
+  var box=$('kx-akun-daftar');if(!box)return;
+  box.hidden=false;
+  if(!akunDaftar.length){
+    put(box,'<p class="kx-kosong">Belum ada tiket yang tertaut ke akun ini. Tautkan tiket lama dengan nomor tiket dan kode akses di bawah.</p>');
+    return;
+  }
+  put(box,'<div class="kx-tinfo">'+akunDaftar.map(function(t){
+    var st=STATUS_LABEL[t.status]||t.status||'-';
+    var cls=t.status==='ditolak'?'bad':(t.status==='baru'?'':'ok');
+    return '<div class="kx-tr"><span><b>'+esc(t.judul||t.nomor_tiket||'Tiket')+'</b>'+
+      '<small style="display:block;color:var(--mut)">'+esc(t.nomor_tiket||'')+' &middot; <span class="kx-st '+cls+'">'+esc(st)+'</span></small></span>'+
+      '<button type="button" class="btn o" data-akun-buka="'+esc(t.id)+'">Buka</button></div>';
+  }).join('')+'</div>');
+}
+function muatAkun(btn){
+  var m=$('kx-akun-msg');if(m)m.textContent='';
+  sesiAkunTampil();
+  if(!sesAkun()){if(m)m.textContent='Masuk ke akun warga terlebih dahulu melalui Kartu Anggota.';return}
+  busy(btn,true,'Memuat…');
+  apiAkun({action:'list'}).then(function(res){
+    busy(btn,false);
+    if(res.err){if(m)m.textContent=res.err;return}
+    akunDaftar=(res.ok&&res.ok.tiket)||[];
+    renderAkunDaftar();
+  });
+}
+function bukaTiketAkun(id,btn){
+  var m=$('kx-akun-msg');if(m)m.textContent='';
+  if(!/^[0-9a-f-]{36}$/i.test(String(id||'')))return;
+  busy(btn,true,'Memuat…');
+  apiAkun({action:'view',ticket:id}).then(function(res){
+    busy(btn,false);
+    if(res.err){if(m)m.textContent=res.err;return}
+    akunAktif={id:id};
+    kredAktif=null;
+    tiketData=res.ok;
+    render();
+  });
+}
+function tautkanAkun(){
+  var m=$('kx-akun-msg'),nEl=$('kx-akun-nomor'),sEl=$('kx-akun-secret'),btn=$('kx-akun-tautkan');
+  if(m)m.textContent='';
+  if(nEl)nEl.classList.remove('err');if(sEl)sEl.classList.remove('err');
+  var nomor=normNomor(nEl?nEl.value:''),secret=normSecret(sEl?sEl.value:'');
+  if(!NOMOR_RE.test(nomor)){if(nEl)nEl.classList.add('err');if(m)m.textContent='Nomor tiket tidak valid. Format: KON-000000-KODE.';if(nEl)nEl.focus();return}
+  if(!/^[0-9A-HJKMNP-TV-Z]{32}$/.test(secret)){if(sEl)sEl.classList.add('err');if(m)m.textContent='Kode akses tidak valid (32 karakter, tanpa spasi).';if(sEl)sEl.focus();return}
+  busy(btn,true,'Menautkan…');
+  apiAkun({action:'link',nomor:nomor,secret:secret}).then(function(res){
+    busy(btn,false);
+    if(res.err){if(m)m.textContent=res.err;return}
+    if(nEl)nEl.value='';if(sEl)sEl.value='';
+    var d=res.ok||{};
+    if(m)m.textContent=d.sudah_tertaut?'Tiket tersebut sudah tertaut ke akun Anda.':'Tiket '+nomor+' berhasil ditautkan ke akun Anda.';
+    apiAkun({action:'list'}).then(function(r2){
+      if(!r2.err){akunDaftar=(r2.ok&&r2.ok.tiket)||[];renderAkunDaftar()}
+    });
+  });
+}
 function isiKredForm(){
   var k=bacaKred();if(!k)return;
   var nn=$('kx-nomor'),ns=$('kx-secret'),cb=$('kx-ingat');
@@ -177,11 +286,20 @@ function bukaTiket(){
       busy(btn,false);
       if(res.err){m.textContent=res.err==='Kredensial tiket tidak valid'?'Nomor tiket atau kode akses salah.':'Verifikasi gagal: '+res.err;render();return}
       kredAktif={nomor:nn,secret:ss};
+      akunAktif=null;
       if($('kx-ingat').checked)simpanKred(kredAktif);else hapusKred();
       tiketData=res.ok;render();
     }).catch(function(){busy(btn,false);m.textContent=pesanUmum(0)});
 }
-function refresh(){if(!kredAktif)return Promise.resolve();
+function refresh(){
+  if(akunAktif){
+    if(!akunAktif.id)return Promise.resolve();
+    return apiAkun({action:'view',ticket:akunAktif.id}).then(function(res){
+      if(res.err){var mm=$('kx-tiket-msg');if(mm)mm.textContent='Gagal memuat ulang: '+res.err;return}
+      tiketData=res.ok;render();
+    });
+  }
+  if(!kredAktif)return Promise.resolve();
   return api('consultation-ticket-access',{action:'view',nomor:kredAktif.nomor,secret:kredAktif.secret})
     .then(function(r){return baca(r)}).then(function(res){
       if(res.err){$('kx-open-msg').textContent='Gagal memuat ulang: '+res.err;return}
@@ -189,6 +307,14 @@ function refresh(){if(!kredAktif)return Promise.resolve();
     })}
 function muatLampiran(lampiran,btn){
   busy(btn,true,'Menyiapkan…');
+  if(akunAktif){
+    apiAkun({action:'lampiran',ticket:akunAktif.id,attachment:lampiran.id}).then(function(res){
+      busy(btn,false);
+      if(res.err){$('kx-tiket-msg').textContent=res.err;return}
+      if(res.ok&&res.ok.url)window.open(res.ok.url,'_blank','noopener');
+    });
+    return;
+  }
   api('consultation-attachment',{action:'download',nomor:kredAktif.nomor,secret:kredAktif.secret,attachment:lampiran.id})
     .then(function(r){return baca(r)}).then(function(res){
       busy(btn,false);
@@ -226,6 +352,18 @@ function kirimPesan(){
   if(isi===''){m.textContent='Pesan tidak boleh kosong.';t.focus();return}
   if(isi.length>LIM.pesanMax){m.textContent='Pesan maksimal '+LIM.pesanMax+' karakter.';return}
   busy(btn,true,'Mengirim…');
+  if(akunAktif){
+    apiAkun({action:'message',ticket:akunAktif.id,isi:isi}).then(function(res){
+      busy(btn,false);
+      if(res.err){m.textContent=res.err;return}
+      t.value='';
+      refresh().then(function(){
+        var mm=$('kx-tiket-msg');
+        if(mm)mm.textContent='Pesan terkirim.';
+      });
+    });
+    return;
+  }
   api('consultation-ticket-message',{action:'message',nomor:kredAktif.nomor,secret:kredAktif.secret,isi:isi})
     .then(function(r){return baca(r)}).then(function(res){
       busy(btn,false);
@@ -240,6 +378,17 @@ function kirimPesan(){
 function ubahPersetujuan(setuju){
   var m=$('kx-tiket-msg'),btn=$('kx-consent');
   m.textContent='';busy(btn,true,'Memproses…');
+  if(akunAktif){
+    apiAkun({action:'consent',ticket:akunAktif.id,setuju:!!setuju}).then(function(res){
+      busy(btn,false);
+      if(res.err){m.textContent=res.err;return}
+      refresh().then(function(){
+        var mm=$('kx-tiket-msg');
+        if(mm)mm.textContent=setuju?'Persetujuan publikasi diberikan.':'Persetujuan publikasi ditarik.';
+      });
+    });
+    return;
+  }
   api('consultation-ticket-message',{action:'consent',nomor:kredAktif.nomor,secret:kredAktif.secret,setuju:!!setuju})
     .then(function(r){return baca(r)}).then(function(res){
       busy(btn,false);
@@ -251,27 +400,35 @@ function ubahPersetujuan(setuju){
     }).catch(function(){busy(btn,false);m.textContent=pesanUmum(0)});
 }
 function keluar(){
+  if(akunAktif){
+    akunAktif=null;tiketData=null;render(true);
+    var tk0=$('ka-tiket');if(tk0)tk0.scrollIntoView({behavior:'smooth',block:'start'});
+    return;
+  }
   hapusKred();kredAktif=null;tiketData=null;render(true);
   var tk=$('ka-tiket');if(tk)tk.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function render(keluarMode){
-  var login=$('kx-login'),isi=$('kx-isi-tiket'),badge=$('kx-vbadge');
-  if(keluarMode||!kredAktif||!tiketData){
+  var login=$('kx-login'),isi=$('kx-isi-tiket'),badge=$('kx-vbadge'),akunPanel=$('kx-akun');
+  if(keluarMode||(!kredAktif&&!akunAktif)||!tiketData){
     tampil(login,true);tampil(isi,false);
     if(badge){badge.hidden=true;badge.className='kx-badge'}
+    sesiAkunTampil();
     return;
   }
   tampil(login,false);tampil(isi,true);
+  if(akunPanel)akunPanel.hidden=true;
   /* Status verifikasi kredensial ditampilkan jelas — mekanisme verifikasi
      pemohon adalah pasangan nomor tiket + kode akses (bukan JWT). */
-  if(badge){badge.hidden=false;badge.className='kx-badge ok';badge.textContent='Kredensial terverifikasi — Anda masuk sebagai pemilik tiket '+kredAktif.nomor}
+  if(badge){badge.hidden=false;badge.className='kx-badge ok';
+    badge.textContent=akunAktif?'Masuk sebagai akun warga — membuka tiket milik akun Anda':'Kredensial terverifikasi — Anda masuk sebagai pemilik tiket '+(kredAktif&&kredAktif.nomor||'')}
   var t=tiketData.ticket||{},k=tiketData.kontak||{},pub=tiketData.publikasi;
   var status=STATUS_LABEL[t.status]||t.status;
   var stCls=t.status==='ditolak'?'bad':(t.status==='baru'?'':'ok');
   var tutup=!!SELESAI[t.status];
   var h='<div class="kx-tinfo">'+
-    '<div class="kx-tr"><span>Nomor tiket</span><b>'+esc(t.nomor_tiket||kredAktif.nomor)+'</b></div>'+
+    '<div class="kx-tr"><span>Nomor tiket</span><b>'+esc(t.nomor_tiket||(kredAktif&&kredAktif.nomor)||'')+'</b></div>'+
     '<div class="kx-tr"><span>Judul</span><b>'+esc(t.judul||'')+'</b></div>'+
     '<div class="kx-tr"><span>Status</span><span class="kx-st '+stCls+'">'+esc(status)+'</span></div>'+
     '<div class="kx-tr"><span>Dibuat</span><b>'+esc(fmtTgl(t.created_at))+'</b></div>'+
@@ -299,7 +456,11 @@ function render(keluarMode){
            '<button type="button" class="btn o" data-lamp="'+esc(a.id)+'">Unduh</button></li>'}).join('')+'</ul>'}
   else{h+='<p class="kx-kosong">Belum ada lampiran.</p>'}
   if(!tutup){
-    h+='<div class="kx-form"><label class="fld"><span>Unggah lampiran (JPEG, PNG, WEBP, atau PDF — maksimal 5 MB)</span><input type="file" id="kx-file" accept=".jpg,.jpeg,.png,.webp,.pdf"></label><div class="kx-actions"><button type="button" class="btn o" id="kx-up">Unggah lampiran</button></div></div>';
+    if(kredAktif){
+      h+='<div class="kx-form"><label class="fld"><span>Unggah lampiran (JPEG, PNG, WEBP, atau PDF — maksimal 5 MB)</span><input type="file" id="kx-file" accept=".jpg,.jpeg,.png,.webp,.pdf"></label><div class="kx-actions"><button type="button" class="btn o" id="kx-up">Unggah lampiran</button></div></div>';
+    }else{
+      h+='<p class="kx-note">Unggah lampiran tersedia saat membuka tiket dengan nomor tiket dan kode akses.</p>';
+    }
   }
   /* Publikasi: status jawaban & persetujuan pemohon (tanpa nama). */
   h+='<h4 class="kx-h">Tanya jawab publik</h4>';
@@ -336,6 +497,18 @@ if(tiketPanel){
   ['kx-nomor','kx-secret'].forEach(function(i){var e=$(i);if(!e)return;
     e.addEventListener('input',function(){this.classList.remove('err');$('kx-open-msg').textContent=''});
     e.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();bukaTiket()}})});
+  var am=$('kx-akun-muat');if(am)am.addEventListener('click',function(){muatAkun(am)});
+  var at=$('kx-akun-tautkan');if(at)at.addEventListener('click',tautkanAkun);
+  ['kx-akun-nomor','kx-akun-secret'].forEach(function(i){var e=$(i);if(!e)return;
+    e.addEventListener('input',function(){this.classList.remove('err');var m=$('kx-akun-msg');if(m)m.textContent=''})});
+  var ad=$('kx-akun-daftar');if(ad)ad.addEventListener('click',function(e){
+    var b=e.target.closest('[data-akun-buka]');if(b)bukaTiketAkun(b.getAttribute('data-akun-buka'),b);
+  });
+  sesiAkunTampil();
+  window.addEventListener('focus',sesiAkunTampil);
+  document.addEventListener('visibilitychange',sesiAkunTampil);
+  document.addEventListener('click',function(){setTimeout(sesiAkunTampil,0)},true);
+  window.addEventListener('hashchange',sesiAkunTampil);
   isiKredForm();
   if(bacaKred())bukaTiket();
 }

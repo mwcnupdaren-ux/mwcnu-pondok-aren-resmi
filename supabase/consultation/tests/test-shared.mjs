@@ -39,7 +39,7 @@ import {
   hashSecret,
   timingSafeEqualHex,
 } from '../../functions/_shared/secret.ts';
-import { MemoryLimiter } from '../../functions/_shared/ratelimit.ts';
+import { MemoryLimiter, POLICIES, policy } from '../../functions/_shared/ratelimit.ts';
 import { guardRateLimit } from '../../functions/_shared/guard.ts';
 import { AppError, errorPayload, mapDbError, tooMany } from '../../functions/_shared/errors.ts';
 import { redact } from '../../functions/_shared/audit.ts';
@@ -198,6 +198,20 @@ rlGlobal.check('y', 10, t0);
 cek('R01g batas global menolak lintas kunci', rlGlobal.check('z', 10, t0).allowed === false);
 rl.reset();
 cek('R01h reset mengosongkan hit', rl.check('kunci-a', 1, t0 + 62_000).allowed === true);
+// Kebijakan endpoint baru (akun warga & pendaftaran layanan)
+const polBaru = [
+  ['akun-baca', 60, 60],
+  ['akun-tulis', 20, 60],
+  ['layanan-daftar', 5, 600],
+  ['layanan-ambulans', 10, 600],
+];
+cek('R01i kebijakan akun & layanan terdaftar dengan batas konservatif',
+  polBaru.every(([nama, limit, win]) => {
+    const p = POLICIES[nama];
+    return p && p.limit === limit && p.windowSeconds === win && policy(nama).limit === limit;
+  }), JSON.stringify(polBaru.map(([n]) => [n, POLICIES[n]])));
+cek('R01j kebijakan tak dikenal memakai fallback 30/60',
+  policy('tidak-ada').limit === 30 && policy('tidak-ada').windowSeconds === 60);
 
 // ============ R02: rate limit persisten fail-closed ============
 console.log('=== R02 rate limit persisten ===');
@@ -233,6 +247,44 @@ cek('E01g 429 membawa retryAfter', p429.status === 429 && p429.retryAfter === 42
 cek('E01h body 429 memuat kode rate_limited', p429.body.error === 'rate_limited');
 const appErr = new AppError(400, 'bad_request', 'Uji');
 cek('E01i AppError mempertahankan status/kode', errorPayload(appErr).body.error === 'bad_request');
+// Pemetaan error akun warga & pendaftaran layanan
+const mapBaru = [
+  ['Kredensial tiket tidak valid', 401, 'Kredensial tiket tidak valid'],
+  ['Tiket sudah tertaut ke akun lain', 409, 'Tiket sudah tertaut ke akun lain'],
+  ['Tiket tidak ditemukan', 404, 'Tiket tidak ditemukan'],
+  ['Tiket sudah ditutup', 409, 'Tiket sudah ditutup'],
+  ['Lampiran tidak ditemukan', 404, 'Lampiran tidak ditemukan'],
+  ['Lampiran belum dapat dilihat pemohon', 403, 'Lampiran belum dapat dilihat pemohon'],
+  ['Akun tidak valid', 400, 'Akun tidak valid'],
+  ['Sumber tautan tidak valid', 400, 'Sumber tautan tidak valid'],
+  ['Isi pesan wajib diisi', 400, 'Isi pesan wajib diisi'],
+  ['Pesan maksimal 10000 karakter', 400, 'Pesan maksimal 10000 karakter'],
+  ['Jenis pendaftaran tidak valid', 400, 'Jenis pendaftaran tidak valid'],
+  ['Sumber pendaftaran tidak valid', 400, 'Sumber pendaftaran tidak valid'],
+  ['Referensi pendaftaran tidak valid', 400, 'Referensi pendaftaran tidak valid'],
+  ['Nomor HP tidak valid', 400, 'Nomor HP tidak valid'],
+  ['Nama wajib diisi', 400, 'Nama wajib diisi'],
+  ['Nama kegiatan wajib diisi', 400, 'Nama kegiatan wajib diisi'],
+  ['Pengasuh wajib diisi', 400, 'Pengasuh wajib diisi'],
+  ['Ranting wajib diisi', 400, 'Ranting wajib diisi'],
+  ['Tempat wajib diisi', 400, 'Tempat wajib diisi'],
+  ['Hari wajib diisi', 400, 'Hari wajib diisi'],
+  ['Tanggal tidak valid', 400, 'Tanggal tidak valid'],
+  ['Jumlah jamaah tidak valid', 400, 'Jumlah jamaah tidak valid'],
+  ['Lokasi penjemputan wajib diisi', 400, 'Lokasi penjemputan wajib diisi'],
+  ['Persetujuan privasi wajib diberikan', 400, 'Persetujuan privasi wajib diberikan'],
+];
+const salahMap = [];
+for (const [msg, status, safe] of mapBaru) {
+  const p = errorPayload(mapDbError(msg));
+  if (p.status !== status || p.body.message !== safe || JSON.stringify(p.body).includes('consultation_')) {
+    salahMap.push({ msg, dapat: p });
+  }
+}
+cek('E01j ' + mapBaru.length + ' pesan error akun/layanan dipetakan aman tanpa detail internal',
+  salahMap.length === 0, JSON.stringify(salahMap));
+cek('E01k error tak dikenal tetap 500 setelah pemetaan baru',
+  errorPayload(mapDbError('pesan asing yang tidak dikenal')).status === 500);
 
 // ============ A01: redaksi audit ============
 console.log('=== A01 redaksi audit ===');

@@ -1,5 +1,6 @@
 // PHASE 1 + GATE + LAYANAN FASE 2 — Pengujian migrasi & RPC konsultasi via PGlite
-// Eksekusi 001→002→003→004→005→006 lalu kelompok asersi T01–T31.
+// Eksekusi 001→002→003→004→005→006→008→009 lalu kelompok asersi T01–T33,
+// termasuk uji rollback 008/009 di akhir.
 // Cara jalan (dari folder supabase/consultation/tests):
 //   npm install   (sekali; memasang @electric-sql/pglite lokal, terkunci versi)
 //   npm test      (atau: node test-konsultasi.mjs)
@@ -25,8 +26,9 @@ const expectErr = async (label, sql, need = "") => {
 };
 const ok = (label, cond, info = "") => { console.log((cond ? "OK   " : "GAGAL ") + label + (cond ? "" : " " + info)); if (!cond) process.exitCode = 1; };
 
-// Stub auth.jwt() — hanya untuk PGlite (Supabase memilikinya bawaan)
+// Stub auth.jwt() & auth.users — hanya untuk PGlite (Supabase memilikinya bawaan)
 await db.exec(`create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key);
 create or replace function auth.jwt() returns json language sql as $$ select null::json $$;`);
 
 // ====== T01: migrasi 001-003 berurutan + idempotensi
@@ -39,24 +41,34 @@ if (await run("001_foundation", "consultation_001_foundation.sql")) {
       if (await run("004_services", "consultation_004_services.sql")) {
         await run("005_security_hardening", "consultation_005_security_hardening.sql");
         await run("006_security_hardening", "consultation_006_security_hardening.sql");
-        await run("001 ulang", "consultation_001_foundation.sql");
-        await run("002 ulang", "consultation_002_tables.sql");
-        await run("003 ulang", "consultation_003_security.sql");
-        await run("004 ulang", "consultation_004_services.sql");
-        await run("005 ulang", "consultation_005_security_hardening.sql");
-        await run("006 ulang", "consultation_006_security_hardening.sql");
+        await run("008_akun_warga", "consultation_008_akun_warga.sql");
+        await run("009_pendaftaran_layanan", "consultation_009_pendaftaran_layanan.sql");
+        for (const ulang of [
+          ["001 ulang", "consultation_001_foundation.sql"],
+          ["002 ulang", "consultation_002_tables.sql"],
+          ["003 ulang", "consultation_003_security.sql"],
+          ["004 ulang", "consultation_004_services.sql"],
+          ["005 ulang", "consultation_005_security_hardening.sql"],
+          ["006 ulang", "consultation_006_security_hardening.sql"],
+          ["008 ulang", "consultation_008_akun_warga.sql"],
+          ["009 ulang", "consultation_009_pendaftaran_layanan.sql"],
+        ]) await run(ulang[0], ulang[1]);
       }
     }
   }
 }
 
-// ====== T02: 16 tabel + RLS aktif semua
+// ====== T02: 17 tabel + RLS aktif semua
 console.log("=== T02 tabel & RLS ===");
 const tbl = await q("select tablename, rowsecurity from pg_tables where schemaname='public' and tablename like 'consultation_%' order by tablename");
-ok("16 tabel konsultasi", tbl.length === 16, "(dapat " + tbl.length + ")");
-ok("RLS aktif 16/16", tbl.every(t => t.rowsecurity), JSON.stringify(tbl.filter(t => !t.rowsecurity)));
+ok("17 tabel konsultasi", tbl.length === 17, "(dapat " + tbl.length + ")");
+ok("RLS aktif 17/17", tbl.every(t => t.rowsecurity), JSON.stringify(tbl.filter(t => !t.rowsecurity)));
 const pol = await q("select policyname from pg_policies where schemaname='public' and tablename like 'consultation_%'");
 ok("0 policy (deny default)", pol.length === 0, "(dapat " + pol.length + ")");
+const tblLayanan = await q("select tablename, rowsecurity from pg_tables where schemaname='public' and tablename in ('majelis_registrations','ambulance_requests') order by tablename");
+ok("2 tabel layanan tersedia + RLS aktif", tblLayanan.length === 2 && tblLayanan.every(t => t.rowsecurity), JSON.stringify(tblLayanan));
+const polLayanan = await q("select policyname from pg_policies where schemaname='public' and tablename in ('majelis_registrations','ambulance_requests')");
+ok("0 policy tabel layanan (deny default)", polLayanan.length === 0, "(dapat " + polLayanan.length + ")");
 
 // ====== T03: mesin status
 console.log("=== T03 mesin status ===");
@@ -595,19 +607,21 @@ const semuaTabel = ["consultation_categories","consultation_holidays","consultat
   "consultation_consultant_categories","consultation_tickets","consultation_requester_contacts",
   "consultation_access_credentials","consultation_messages","consultation_assignments",
   "consultation_reviews","consultation_attachments","consultation_publications",
-  "consultation_status_logs","consultation_audit_logs","consultation_notifications","consultation_rate_hits"];
+  "consultation_status_logs","consultation_audit_logs","consultation_notifications","consultation_rate_hits",
+  "consultation_ticket_owners"];
+const tabelLayanan = ["majelis_registrations","ambulance_requests"];
 const kurang = [];
-for (const tb of semuaTabel) for (const p of ["SELECT","INSERT","UPDATE","DELETE"]) {
+for (const tb of semuaTabel.concat(tabelLayanan)) for (const p of ["SELECT","INSERT","UPDATE","DELETE"]) {
   const v = (await q(`select has_table_privilege('service_role','public.${tb}','${p}') v`))[0].v;
   if (!v) kurang.push(`${tb}:${p}`);
 }
-ok("T28a service_role punya SELECT/INSERT/UPDATE/DELETE di 16 tabel", kurang.length === 0, kurang.join(", "));
+ok("T28a service_role punya SELECT/INSERT/UPDATE/DELETE di 17 tabel konsultasi + 2 tabel layanan", kurang.length === 0, kurang.join(", "));
 const bocor = [];
-for (const tb of semuaTabel) for (const r of ["anon","authenticated"]) {
+for (const tb of semuaTabel.concat(tabelLayanan)) for (const r of ["anon","authenticated"]) {
   const v = (await q(`select has_table_privilege('${r}','public.${tb}','SELECT') v`))[0].v;
   if (v) bocor.push(`${r}:${tb}`);
 }
-ok("T28b anon/authenticated tanpa hak baca tabel konsultasi", bocor.length === 0, bocor.join(", "));
+ok("T28b anon/authenticated tanpa hak baca tabel konsultasi & layanan", bocor.length === 0, bocor.join(", "));
 ok("T28c service_role punya USAGE sequence nomor tiket",
   (await q("select has_sequence_privilege('service_role','public.consultation_nomor_tiket_seq','USAGE') v"))[0].v === true);
 ok("T28d anon tanpa USAGE sequence nomor tiket",
@@ -866,6 +880,399 @@ await expectErr("T31j audit dengan jenis aktor asing ditolak",
 const kat = (await q(`select public.consultation_svc_kategori() as r`))[0].r;
 ok("T31k kategori publik aktif tersedia tanpa data internal",
   Array.isArray(kat) && kat.some((k) => k.kode === "ibadah") && !JSON.stringify(kat).includes("id"));
+
+// ====== T32: akun warga (008) — tautan tiket, isolasi, audit, ACL
+console.log("=== T32 akun warga ===");
+const userA = "11111111-1111-4111-8111-111111111111";
+const userB = "22222222-2222-4222-8222-222222222222";
+await db.exec(`insert into auth.users (id) values ('${userA}'), ('${userB}') on conflict do nothing;`);
+const hashD = "d".repeat(64);
+const hashE = "e".repeat(64);
+const buatD = (await q(`select public.consultation_svc_buat_tiket(
+  'ibadah','Tiket akun D','Isi pertanyaan tiket akun D cukup panjang.',
+  'Pemohon D','085161033710',null,'${hashD}',true,true) as r`))[0].r;
+const tD = buatD.id, nomorD = buatD.nomor_tiket;
+const buatE = (await q(`select public.consultation_svc_buat_tiket(
+  'ibadah','Tiket akun E','Isi pertanyaan tiket akun E cukup panjang.',
+  'Pemohon E','085161033711',null,'${hashE}',true,false) as r`))[0].r;
+const tE = buatE.id, nomorE = buatE.nomor_tiket;
+
+const daftarA0 = (await q(`select public.consultation_svc_akun_daftar_tiket('${userA}') as r`))[0].r;
+ok("T32a daftar tiket akun baru kosong", Array.isArray(daftarA0.tiket) && daftarA0.tiket.length === 0, JSON.stringify(daftarA0));
+await expectErr("T32b tautkan dengan kredensial salah ditolak",
+  `select public.consultation_svc_akun_tautkan_tiket('${userA}','${nomorD}','${"f".repeat(64)}','kredensial')`,
+  "Kredensial tiket tidak valid");
+await expectErr("T32c sumber tautan asing ditolak",
+  `select public.consultation_svc_akun_tautkan_tiket('${userA}','${nomorD}','${hashD}','lain')`,
+  "Sumber tautan tidak valid");
+const tautA = (await q(`select public.consultation_svc_akun_tautkan_tiket(
+  '${userA}','${nomorD}','${hashD}','kredensial') as r`))[0].r;
+ok("T32d tautkan dengan kredensial valid berhasil",
+  tautA.ticket_id === tD && tautA.linked_via === "kredensial" && tautA.sudah_tertaut === false, JSON.stringify(tautA));
+const auditTaut1 = (await q(`select aktor, aktor_jenis, detail from public.consultation_audit_logs
+  where aksi='tiket_ditautkan' and ticket_id='${tD}'`));
+ok("T32e audit tiket_ditautkan mencatat pemohon & sumber",
+  auditTaut1.length === 1 && auditTaut1[0].aktor === userA && auditTaut1[0].aktor_jenis === "pemohon" &&
+  auditTaut1[0].detail.linked_via === "kredensial", JSON.stringify(auditTaut1));
+const tautA2 = (await q(`select public.consultation_svc_akun_tautkan_tiket(
+  '${userA}','${nomorD}','${hashD}','kredensial') as r`))[0].r;
+ok("T32f tautkan ulang idempotent (sudah_tertaut true, linked_at tetap)",
+  tautA2.sudah_tertaut === true && new Date(tautA2.linked_at).getTime() === new Date(tautA.linked_at).getTime(),
+  JSON.stringify({ tautA, tautA2 }));
+ok("T32g tautkan ulang tidak menambah audit",
+  (await q(`select count(*)::int n from public.consultation_audit_logs
+    where aksi='tiket_ditautkan' and ticket_id='${tD}'`))[0].n === 1);
+await expectErr("T32h tiket milik akun lain tidak dapat ditautkan",
+  `select public.consultation_svc_akun_tautkan_tiket('${userB}','${nomorD}','${hashD}','kredensial')`,
+  "Tiket sudah tertaut ke akun lain");
+const tautE = (await q(`select public.consultation_svc_akun_tautkan_tiket(
+  '${userB}','${nomorE}','${hashE}','pembuatan') as r`))[0].r;
+ok("T32i tautan via pembuatan (auto-link tiket baru) tersimpan",
+  tautE.ticket_id === tE && tautE.linked_via === "pembuatan" && tautE.sudah_tertaut === false, JSON.stringify(tautE));
+const daftarA = (await q(`select public.consultation_svc_akun_daftar_tiket('${userA}') as r`))[0].r;
+const daftarB = (await q(`select public.consultation_svc_akun_daftar_tiket('${userB}') as r`))[0].r;
+ok("T32j daftar tiket terisolasi per akun",
+  daftarA.tiket.length === 1 && daftarA.tiket[0].id === tD && daftarA.tiket[0].linked_via === "kredensial" &&
+  daftarB.tiket.length === 1 && daftarB.tiket[0].id === tE, JSON.stringify({ daftarA, daftarB }));
+const detailA = (await q(`select public.consultation_svc_akun_detail_tiket('${userA}','${tD}') as r`))[0].r;
+ok("T32k detail tiket akun memuat tiket & kontak tanpa data internal",
+  detailA.ticket.id === tD && detailA.kontak.whatsapp === "085161033710" &&
+  Array.isArray(detailA.pesan) && Array.isArray(detailA.lampiran) &&
+  !JSON.stringify(detailA).includes("mwcnupondokaren.or.id"), JSON.stringify(detailA));
+await expectErr("T32l akun lain tidak dapat melihat detail tiket",
+  `select public.consultation_svc_akun_detail_tiket('${userB}','${tD}')`, "Tiket tidak ditemukan");
+const msgAkun = (await q(`select public.consultation_svc_akun_pesan(
+  '${userA}','${tD}','Mohon penjelasan tambahan dari akun.') as r`))[0].r;
+const msgAkunRow = (await q(`select pengirim_jenis, pengirim_email, jenis_pesan, isi, terlihat_pemohon
+  from public.consultation_messages where id='${msgAkun.id}'`))[0];
+ok("T32m pesan akun tersimpan sebagai balasan pemohon",
+  msgAkunRow.pengirim_jenis === "pemohon" && msgAkunRow.pengirim_email === null &&
+  msgAkunRow.jenis_pesan === "balasan_pemohon" && msgAkunRow.terlihat_pemohon === true, JSON.stringify(msgAkunRow));
+const auditPesan = (await q(`select aktor, aktor_jenis, detail from public.consultation_audit_logs
+  where aksi='pesan_pemohon' and ticket_id='${tD}' order by at desc limit 1`))[0];
+ok("T32n audit pesan akun mencatat pemohon + akun_warga",
+  auditPesan.aktor === userA && auditPesan.aktor_jenis === "pemohon" && auditPesan.detail.akun_warga === true,
+  JSON.stringify(auditPesan));
+await expectErr("T32o akun lain tidak dapat mengirim pesan ke tiket",
+  `select public.consultation_svc_akun_pesan('${userB}','${tD}','Mencoba menyusup')`, "Tiket tidak ditemukan");
+await expectErr("T32p pesan kosong ditolak",
+  `select public.consultation_svc_akun_pesan('${userA}','${tD}','   ')`, "Isi pesan wajib diisi");
+await expectErr("T32q pesan terlalu panjang ditolak",
+  `select public.consultation_svc_akun_pesan('${userA}','${tD}','${"x".repeat(10001)}')`, "Pesan maksimal 10000 karakter");
+
+// Persetujuan publikasi terikat revisi konten (semantik 006)
+await db.exec(`insert into public.consultation_publications
+  (ticket_id, judul_publik, pertanyaan_samar, jawaban_final, disamarkan_oleh)
+  values ('${tD}','Judul Draft Akun D','Pertanyaan samar akun D','Jawaban final akun D','adm@mwcnupondokaren.or.id')`);
+const revD1 = (await q(`select content_revision from public.consultation_publications where ticket_id='${tD}'`))[0].content_revision;
+const setuju1 = (await q(`select public.consultation_svc_akun_persetujuan('${userA}','${tD}',true) as r`))[0].r;
+const pubD1 = (await q(`select persetujuan_pemohon, persetujuan_pemohon_revision from public.consultation_publications where ticket_id='${tD}'`))[0];
+const kontakD1 = (await q(`select persetujuan_publikasi from public.consultation_requester_contacts where ticket_id='${tD}'`))[0];
+ok("T32r persetujuan akun mengikat revisi konten & kontak",
+  setuju1.persetujuan_publikasi === true && kontakD1.persetujuan_publikasi === true &&
+  pubD1.persetujuan_pemohon === true && pubD1.persetujuan_pemohon_revision === revD1,
+  JSON.stringify({ setuju1, pubD1, kontakD1, revD1 }));
+await expectErr("T32s akun lain tidak dapat mengubah persetujuan",
+  `select public.consultation_svc_akun_persetujuan('${userB}','${tD}',true)`, "Tiket tidak ditemukan");
+await db.exec(`select pg_sleep(0.02)`);
+await db.exec(`update public.consultation_publications set jawaban_final='Jawaban final akun D revisi.' where ticket_id='${tD}'`);
+const revD2 = (await q(`select content_revision, persetujuan_pemohon from public.consultation_publications where ticket_id='${tD}'`))[0];
+ok("T32t edit konten merotasi revisi & melepas persetujuan lama",
+  revD2.content_revision !== revD1 && revD2.persetujuan_pemohon === false, JSON.stringify(revD2));
+await q(`select public.consultation_svc_akun_persetujuan('${userA}','${tD}',true)`);
+const pubD2 = (await q(`select persetujuan_pemohon, persetujuan_pemohon_revision from public.consultation_publications where ticket_id='${tD}'`))[0];
+const auditSetuju = (await q(`select aktor, aktor_jenis, detail from public.consultation_audit_logs
+  where aksi='persetujuan_publikasi_diberikan' and ticket_id='${tD}' order by at desc limit 1`))[0];
+ok("T32u persetujuan ulang mengikat revisi baru & audit pemohon",
+  pubD2.persetujuan_pemohon === true && pubD2.persetujuan_pemohon_revision === revD2.content_revision &&
+  auditSetuju.aktor === userA && auditSetuju.aktor_jenis === "pemohon" &&
+  auditSetuju.detail.content_revision === revD2.content_revision && auditSetuju.detail.akun_warga === true,
+  JSON.stringify({ pubD2, auditSetuju }));
+await q(`select public.consultation_svc_akun_persetujuan('${userA}','${tD}',false)`);
+const pubD3 = (await q(`select persetujuan_pemohon, published, dicabut from public.consultation_publications where ticket_id='${tD}'`))[0];
+const kontakD3 = (await q(`select persetujuan_publikasi from public.consultation_requester_contacts where ticket_id='${tD}'`))[0];
+const auditCabut = (await q(`select aktor, aktor_jenis, aksi from public.consultation_audit_logs
+  where aksi='persetujuan_publikasi_dicabut' and ticket_id='${tD}' order by at desc limit 1`))[0];
+ok("T32v pencabutan persetujuan akun mencabut publikasi & mencatat audit",
+  kontakD3.persetujuan_publikasi === false && pubD3.persetujuan_pemohon === false && pubD3.published === false && pubD3.dicabut === true &&
+  auditCabut.aktor === userA && auditCabut.aktor_jenis === "pemohon", JSON.stringify({ pubD3, kontakD3, auditCabut }));
+
+// Lampiran akun: pemohon terlihat, lampiran staf tanpa pesan tidak terlihat
+const attPemohonD = (await q(`insert into public.consultation_attachments
+  (ticket_id, storage_path, nama_file, mime, size_bytes, diunggah_oleh)
+  values ('${tD}','tickets/${tD}/pemohon.png','pemohon.png','image/png',1024,'pemohon') returning id`))[0].id;
+const attStafD = (await q(`insert into public.consultation_attachments
+  (ticket_id, storage_path, nama_file, mime, size_bytes, diunggah_oleh)
+  values ('${tD}','tickets/${tD}/staf.png','staf.png','image/png',1024,'adm@mwcnupondokaren.or.id') returning id`))[0].id;
+const metaLamp = (await q(`select public.consultation_svc_akun_lampiran_ambil(
+  '${userA}','${tD}','${attPemohonD}') as r`))[0].r;
+ok("T32w akun dapat mengambil metadata lampiran pemohon",
+  metaLamp.id === attPemohonD && metaLamp.nama_file === "pemohon.png" && metaLamp.mime === "image/png", JSON.stringify(metaLamp));
+await expectErr("T32x lampiran staf tanpa pesan belum dapat dilihat pemohon",
+  `select public.consultation_svc_akun_lampiran_ambil('${userA}','${tD}','${attStafD}')`,
+  "Lampiran belum dapat dilihat pemohon");
+await expectErr("T32y lampiran tiket lain tidak ditemukan",
+  `select public.consultation_svc_akun_lampiran_ambil('${userA}','${tD}','${lampiranInternal.id}')`,
+  "Lampiran tidak ditemukan");
+await expectErr("T32z akun lain tidak dapat mengambil lampiran tiket",
+  `select public.consultation_svc_akun_lampiran_ambil('${userB}','${tD}','${attPemohonD}')`,
+  "Tiket tidak ditemukan");
+const detailA2 = (await q(`select public.consultation_svc_akun_detail_tiket('${userA}','${tD}') as r`))[0].r;
+ok("T32aa detail akun memuat pesan & lampiran pemohon saja",
+  detailA2.pesan.some(m => m.id === msgAkun.id) &&
+  detailA2.lampiran.some(a => a.id === attPemohonD) &&
+  !detailA2.lampiran.some(a => a.id === attStafD), JSON.stringify(detailA2));
+
+// Tautan pemilik lain & tiket ditutup
+await expectErr("T32ab tautkan tiket ke akun lain tetap ditolak (idempotensi pemilik)",
+  `select public.consultation_svc_akun_tautkan_tiket('${userB}','${nomorD}','${hashD}','kredensial')`,
+  "Tiket sudah tertaut ke akun lain");
+await q(`select public.consultation_svc_tolak('${tD}','Uji tutup tiket akun','adm@mwcnupondokaren.or.id')`);
+await expectErr("T32ac pesan pada tiket ditutup ditolak",
+  `select public.consultation_svc_akun_pesan('${userA}','${tD}','Pesan setelah ditutup')`, "Tiket sudah ditutup");
+
+// ACL: hanya service_role
+const rpcAkun = [
+  "public.consultation_svc_akun_daftar_tiket(uuid)",
+  "public.consultation_svc_akun_tautkan_tiket(uuid,text,text,text)",
+  "public.consultation_svc_akun_detail_tiket(uuid,uuid)",
+  "public.consultation_svc_akun_pesan(uuid,uuid,text)",
+  "public.consultation_svc_akun_persetujuan(uuid,uuid,boolean)",
+  "public.consultation_svc_akun_lampiran_ambil(uuid,uuid,uuid)",
+];
+let aclAkunOk = true;
+for (const sig of rpcAkun) {
+  for (const [role, harap] of [["anon", false], ["authenticated", false], ["service_role", true]]) {
+    const v = (await q(`select has_function_privilege('${role}','${sig}','EXECUTE') v`))[0].v;
+    if (v !== harap) { aclAkunOk = false; console.log("  ACL salah: " + role + " " + sig + " = " + v); }
+  }
+}
+ok("T32ad 6 RPC akun hanya dapat dieksekusi service_role", aclAkunOk);
+await roleDeny("T32ae anon tidak dapat memanggil RPC akun", "anon",
+  `select public.consultation_svc_akun_daftar_tiket('${userA}');`);
+await roleDeny("T32af authenticated tidak dapat memanggil RPC akun", "authenticated",
+  `select public.consultation_svc_akun_tautkan_tiket('${userA}','${nomorD}','${hashD}','kredensial');`);
+await roleDeny("T32ag anon tidak dapat membaca tabel kepemilikan tiket", "anon",
+  "select * from public.consultation_ticket_owners;");
+
+// ====== T33: pendaftaran layanan (009) — validasi, idempotensi, audit, ACL
+console.log("=== T33 pendaftaran layanan ===");
+await expectErr("T33a majelis tanpa persetujuan privasi ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_acara=>'Pengajian rutin', p_tempat=>'Masjid Al-Ikhlas',
+     p_setuju_privasi=>false)`,
+  "Persetujuan privasi wajib diberikan");
+await expectErr("T33b jenis pendaftaran tidak valid ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'lain', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_setuju_privasi=>true)`,
+  "Jenis pendaftaran tidak valid");
+await expectErr("T33c nomor HP majelis tidak valid ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'abc', p_acara=>'Pengajian rutin', p_tempat=>'Masjid Al-Ikhlas',
+     p_setuju_privasi=>true)`,
+  "Nomor HP tidak valid");
+await expectErr("T33d undang tanpa nama kegiatan ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_tempat=>'Masjid Al-Ikhlas', p_setuju_privasi=>true)`,
+  "Nama kegiatan wajib diisi");
+await expectErr("T33e tanggal tidak valid ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_acara=>'Pengajian rutin', p_tgl=>'2026-02-30',
+     p_tempat=>'Masjid Al-Ikhlas', p_setuju_privasi=>true)`,
+  "Tanggal tidak valid");
+await expectErr("T33f daftar tanpa pengasuh ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'daftar', p_nama=>'Majelis Uji',
+     p_hp=>'081234567890', p_ranting=>'Jurangmangu', p_tempat=>'Musholla',
+     p_hari=>'Senin', p_setuju_privasi=>true)`,
+  "Pengasuh wajib diisi");
+await expectErr("T33g daftar tanpa ranting ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'daftar', p_nama=>'Majelis Uji',
+     p_hp=>'081234567890', p_asuh=>'Ustadz Uji', p_tempat=>'Musholla',
+     p_hari=>'Senin', p_setuju_privasi=>true)`,
+  "Ranting wajib diisi");
+await expectErr("T33h daftar tanpa hari ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'daftar', p_nama=>'Majelis Uji',
+     p_hp=>'081234567890', p_asuh=>'Ustadz Uji', p_ranting=>'Jurangmangu',
+     p_tempat=>'Musholla', p_setuju_privasi=>true)`,
+  "Hari wajib diisi");
+await expectErr("T33i jumlah jamaah di luar batas ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'daftar', p_nama=>'Majelis Uji',
+     p_hp=>'081234567890', p_asuh=>'Ustadz Uji', p_ranting=>'Jurangmangu',
+     p_tempat=>'Musholla', p_hari=>'Senin', p_jml=>100001, p_setuju_privasi=>true)`,
+  "Jumlah jamaah tidak valid");
+await expectErr("T33j sumber pendaftaran asing ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_acara=>'Pengajian rutin', p_tempat=>'Masjid Al-Ikhlas',
+     p_setuju_privasi=>true, p_sumber=>'ios')`,
+  "Sumber pendaftaran tidak valid");
+await expectErr("T33k referensi pendaftaran tidak valid ditolak",
+  `select public.consultation_svc_daftar_majelis(p_jenis=>'undang', p_nama=>'Budi Santoso',
+     p_hp=>'081234567890', p_acara=>'Pengajian rutin', p_tempat=>'Masjid Al-Ikhlas',
+     p_setuju_privasi=>true, p_client_ref=>'x')`,
+  "Referensi pendaftaran tidak valid");
+
+const maj1 = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'undang', p_nama=>'Budi Santoso', p_hp=>'081234567890',
+  p_ranting=>'Jurangmangu', p_acara=>'Pengajian rutin', p_tgl=>'2026-07-15',
+  p_tempat=>'Masjid Al-Ikhlas', p_tema=>'Akhlak', p_cat=>'Catatan uji',
+  p_setuju_privasi=>true, p_sumber=>'web', p_client_ref=>'uji-majelis-0001') as r`))[0].r;
+ok("T33l pendaftaran undang tersimpan dengan status baru",
+  maj1.jenis === "undang" && maj1.status === "baru" && maj1.duplikat === false && maj1.id, JSON.stringify(maj1));
+const majRow1 = (await q(`select nama, hp, tanggal::text tgl, tempat, persetujuan_privasi, client_ref, sumber
+  from public.majelis_registrations where id='${maj1.id}'`))[0];
+ok("T33m normalisasi HP & field undang tersimpan",
+  majRow1.nama === "Budi Santoso" && majRow1.hp === "081234567890" && majRow1.tgl === "2026-07-15" &&
+  majRow1.tempat === "Masjid Al-Ikhlas" && majRow1.persetujuan_privasi === true &&
+  majRow1.client_ref === "uji-majelis-0001" && majRow1.sumber === "web", JSON.stringify(majRow1));
+const auditMaj1 = (await q(`select aktor, aktor_jenis, detail::text d from public.consultation_audit_logs
+  where aksi='pendaftaran_majelis' and detail->>'pendaftaran_id' = '${maj1.id}'`));
+ok("T33n audit pendaftaran majelis tanpa PII",
+  auditMaj1.length === 1 && auditMaj1[0].aktor === "formulir" && auditMaj1[0].aktor_jenis === "pemohon" &&
+  auditMaj1[0].d.includes("undang") && !auditMaj1[0].d.includes("Budi") && !auditMaj1[0].d.includes("081234567890") &&
+  !auditMaj1[0].d.includes("Masjid"), JSON.stringify(auditMaj1));
+const majDup = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'undang', p_nama=>'Budi Santoso', p_hp=>'081234567890',
+  p_acara=>'Pengajian rutin', p_tempat=>'Masjid Al-Ikhlas',
+  p_setuju_privasi=>true, p_sumber=>'web', p_client_ref=>'uji-majelis-0001') as r`))[0].r;
+ok("T33o kirim ulang client_ref sama mengembalikan baris yang sama (duplikat true)",
+  majDup.id === maj1.id && majDup.duplikat === true &&
+  (await q(`select count(*)::int n from public.consultation_audit_logs
+    where aksi='pendaftaran_majelis' and detail->>'pendaftaran_id' = '${maj1.id}'`))[0].n === 1,
+  JSON.stringify(majDup));
+await db.exec("select pg_sleep(0.02)");
+await db.exec(`update public.majelis_registrations set status='diproses' where id='${maj1.id}'`);
+const majTouch = (await q(`select created_at, updated_at from public.majelis_registrations where id='${maj1.id}'`))[0];
+ok("T33p trigger touch memperbarui updated_at saat update",
+  new Date(majTouch.updated_at).getTime() > new Date(majTouch.created_at).getTime(), JSON.stringify(majTouch));
+
+const maj2 = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'daftar', p_nama=>'Majelis Al-Hikmah', p_hp=>'081234567891',
+  p_ranting=>'Pondok Aren', p_asuh=>'Ustadz Ahmad', p_tempat=>'Musholla Al-Hikmah',
+  p_hari=>'Rabu', p_jam=>'19:30', p_jml=>150, p_cat=>'Catatan',
+  p_setuju_privasi=>true, p_sumber=>'android', p_client_ref=>'uji-majelis-0002') as r`))[0].r;
+const majRow2 = (await q(`select jenis, asuh, ranting, hari, jam, jumlah_jamaah, sumber, tanggal
+  from public.majelis_registrations where id='${maj2.id}'`))[0];
+ok("T33q pendaftaran daftar majelis (android) tersimpan lengkap",
+  maj2.jenis === "daftar" && maj2.duplikat === false && majRow2.jenis === "daftar" &&
+  majRow2.asuh === "Ustadz Ahmad" && majRow2.ranting === "Pondok Aren" && majRow2.hari === "Rabu" &&
+  majRow2.jam === "19:30" && majRow2.jumlah_jamaah === 150 && majRow2.sumber === "android" &&
+  majRow2.tanggal === null, JSON.stringify(majRow2));
+// komposit unik (jenis, sumber, client_ref): jenis beda dengan ref sama tetap baris baru
+const maj3 = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'daftar', p_nama=>'Majelis Baru', p_hp=>'081234567892',
+  p_ranting=>'Pondok Aren', p_asuh=>'Ustadz Baru', p_tempat=>'Musholla Baru',
+  p_hari=>'Jumat', p_setuju_privasi=>true, p_sumber=>'web', p_client_ref=>'uji-majelis-0001') as r`))[0].r;
+ok("T33r client_ref sama dengan jenis/sumber beda membuat baris baru",
+  maj3.id !== maj1.id && maj3.duplikat === false, JSON.stringify(maj3));
+// Tanpa client_ref: dua pendaftaran identik tetap dua baris
+const majNull1 = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'undang', p_nama=>'Tanpa Ref', p_hp=>'081234567893',
+  p_acara=>'Pengajian', p_tempat=>'Masjid', p_setuju_privasi=>true, p_sumber=>'web') as r`))[0].r;
+const majNull2 = (await q(`select public.consultation_svc_daftar_majelis(
+  p_jenis=>'undang', p_nama=>'Tanpa Ref', p_hp=>'081234567893',
+  p_acara=>'Pengajian', p_tempat=>'Masjid', p_setuju_privasi=>true, p_sumber=>'web') as r`))[0].r;
+ok("T33s tanpa client_ref tidak dianggap duplikat", majNull1.id !== majNull2.id && majNull2.duplikat === false);
+
+await expectErr("T33t ambulans tanpa persetujuan privasi ditolak",
+  `select public.consultation_svc_minta_ambulans(p_nama=>'Siti Aminah', p_hp=>'081234567894',
+     p_lokasi=>'Jl. Garuda Raya No. 1', p_setuju_privasi=>false)`,
+  "Persetujuan privasi wajib diberikan");
+await expectErr("T33u nomor HP ambulans tidak valid ditolak",
+  `select public.consultation_svc_minta_ambulans(p_nama=>'Siti Aminah', p_hp=>'12',
+     p_lokasi=>'Jl. Garuda Raya No. 1', p_setuju_privasi=>true)`,
+  "Nomor HP tidak valid");
+await expectErr("T33v lokasi ambulans terlalu pendek ditolak",
+  `select public.consultation_svc_minta_ambulans(p_nama=>'Siti Aminah', p_hp=>'081234567894',
+     p_lokasi=>'Jl', p_setuju_privasi=>true)`,
+  "Lokasi penjemputan wajib diisi");
+await expectErr("T33w kondisi ambulans terlalu panjang ditolak",
+  `select public.consultation_svc_minta_ambulans(p_nama=>'Siti Aminah', p_hp=>'081234567894',
+     p_lokasi=>'Jl. Garuda Raya No. 1', p_kondisi=>'${"k".repeat(2001)}', p_setuju_privasi=>true)`,
+  "Kondisi maksimal");
+const amb1 = (await q(`select public.consultation_svc_minta_ambulans(
+  p_nama=>'Siti Aminah', p_hp=>'081234567894', p_lokasi=>'Jl. Garuda Raya No. 1',
+  p_tujuan=>'RSUD', p_kondisi=>'Pasien lansia', p_setuju_privasi=>true,
+  p_sumber=>'web', p_client_ref=>'uji-ambulans-0001') as r`))[0].r;
+const ambRow1 = (await q(`select nama, hp, lokasi, tujuan, kondisi, persetujuan_privasi, sumber
+  from public.ambulance_requests where id='${amb1.id}'`))[0];
+ok("T33x permintaan ambulans tersimpan & HP dinormalkan",
+  amb1.status === "baru" && amb1.duplikat === false && ambRow1.nama === "Siti Aminah" &&
+  ambRow1.hp === "081234567894" && ambRow1.lokasi === "Jl. Garuda Raya No. 1" &&
+  ambRow1.tujuan === "RSUD" && ambRow1.kondisi === "Pasien lansia" &&
+  ambRow1.persetujuan_privasi === true && ambRow1.sumber === "web", JSON.stringify(ambRow1));
+const auditAmb1 = (await q(`select aktor, aktor_jenis, detail::text d from public.consultation_audit_logs
+  where aksi='permintaan_ambulans' and detail->>'permintaan_id' = '${amb1.id}'`));
+ok("T33y audit permintaan ambulans tanpa PII",
+  auditAmb1.length === 1 && auditAmb1[0].aktor === "formulir" && auditAmb1[0].aktor_jenis === "pemohon" &&
+  auditAmb1[0].d.includes("web") && !auditAmb1[0].d.includes("Siti") &&
+  !auditAmb1[0].d.includes("081234567894") && !auditAmb1[0].d.includes("Garuda"), JSON.stringify(auditAmb1));
+const ambDup = (await q(`select public.consultation_svc_minta_ambulans(
+  p_nama=>'Siti Aminah', p_hp=>'081234567894', p_lokasi=>'Jl. Garuda Raya No. 1',
+  p_setuju_privasi=>true, p_sumber=>'web', p_client_ref=>'uji-ambulans-0001') as r`))[0].r;
+ok("T33z kirim ulang client_ref ambulans idempotent",
+  ambDup.id === amb1.id && ambDup.duplikat === true &&
+  (await q(`select count(*)::int n from public.consultation_audit_logs
+    where aksi='permintaan_ambulans' and detail->>'permintaan_id' = '${amb1.id}'`))[0].n === 1,
+  JSON.stringify(ambDup));
+const amb2 = (await q(`select public.consultation_svc_minta_ambulans(
+  p_nama=>'Siti Aminah', p_hp=>'081234567894', p_lokasi=>'Jl. Garuda Raya No. 1',
+  p_setuju_privasi=>true, p_sumber=>'android', p_client_ref=>'uji-ambulans-0001') as r`))[0].r;
+ok("T33aa client_ref sama dengan sumber beda membuat baris ambulans baru",
+  amb2.id !== amb1.id && amb2.duplikat === false, JSON.stringify(amb2));
+await db.exec("select pg_sleep(0.02)");
+await db.exec(`update public.ambulance_requests set status='dihubungi' where id='${amb1.id}'`);
+const ambTouch = (await q(`select created_at, updated_at from public.ambulance_requests where id='${amb1.id}'`))[0];
+ok("T33ab trigger touch memperbarui updated_at ambulans",
+  new Date(ambTouch.updated_at).getTime() > new Date(ambTouch.created_at).getTime(), JSON.stringify(ambTouch));
+await expectErr("T33ac check constraint privasi tabel majelis aktif",
+  `insert into public.majelis_registrations (jenis, nama, hp, persetujuan_privasi)
+   values ('undang','Uji','081234567890', false)`, "check");
+await expectErr("T33ad check constraint HP tabel ambulans aktif",
+  `insert into public.ambulance_requests (nama, hp, lokasi, persetujuan_privasi)
+   values ('Uji','bukan-hp','Lokasi uji', true)`, "check");
+await roleDeny("T33ae anon insert tabel majelis ditolak", "anon",
+  "insert into public.majelis_registrations (jenis, nama, hp, persetujuan_privasi) values ('undang','Uji','081234567890', true);");
+await roleDeny("T33af authenticated baca tabel ambulans ditolak", "authenticated",
+  "select * from public.ambulance_requests;");
+const rpcLayanan = [
+  "public.consultation_svc_daftar_majelis(text,text,text,text,text,text,text,text,text,text,text,integer,text,boolean,text,text)",
+  "public.consultation_svc_minta_ambulans(text,text,text,text,text,boolean,text,text)",
+];
+let aclLayananOk = true;
+for (const sig of rpcLayanan) {
+  for (const [role, harap] of [["anon", false], ["authenticated", false], ["service_role", true]]) {
+    const v = (await q(`select has_function_privilege('${role}','${sig}','EXECUTE') v`))[0].v;
+    if (v !== harap) { aclLayananOk = false; console.log("  ACL salah: " + role + " " + sig + " = " + v); }
+  }
+}
+ok("T33ag 2 RPC layanan hanya dapat dieksekusi service_role", aclLayananOk);
+await roleDeny("T33ah anon tidak dapat memanggil RPC pendaftaran layanan", "anon",
+  "select public.consultation_svc_minta_ambulans('Uji','081234567890','Lokasi uji','','',true,'web','uji-ref-0001');");
+
+// ====== T34: rollback 009 & 008 (transaksional, hanya objek migrasi baru)
+console.log("=== T34 rollback 008/009 ===");
+await run("009_rollback", "consultation_009_rollback.sql");
+const layAfter = await q("select tablename from pg_tables where schemaname='public' and tablename in ('majelis_registrations','ambulance_requests')");
+ok("T34a rollback 009 menghapus 2 tabel layanan", layAfter.length === 0, JSON.stringify(layAfter));
+const rpcLayAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and proname in ('consultation_svc_daftar_majelis','consultation_svc_minta_ambulans')`);
+ok("T34b rollback 009 menghapus 2 RPC layanan", rpcLayAfter.length === 0, JSON.stringify(rpcLayAfter));
+const auditLayAfter = (await q(`select count(*)::int n from public.consultation_audit_logs
+  where aksi in ('pendaftaran_majelis','permintaan_ambulans')`))[0].n;
+ok("T34c jejak audit layanan tetap tersimpan setelah rollback 009", auditLayAfter > 0, String(auditLayAfter));
+ok("T34d rollback 009 idempotent (ulang tidak gagal)", await run("009_rollback ulang", "consultation_009_rollback.sql"));
+
+await run("008_rollback", "consultation_008_rollback.sql");
+const ownersAfter = await q("select to_regclass('public.consultation_ticket_owners')::text t");
+ok("T34e rollback 008 menghapus tabel consultation_ticket_owners", ownersAfter[0].t === null, JSON.stringify(ownersAfter));
+const rpcAkunAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and proname like 'consultation_svc_akun_%'`);
+ok("T34f rollback 008 menghapus 6 RPC akun", rpcAkunAfter.length === 0, JSON.stringify(rpcAkunAfter));
+const tblAfter = await q("select count(*)::int n from pg_tables where schemaname='public' and tablename like 'consultation_%'");
+ok("T34g rollback 008 menyisakan 16 tabel konsultasi inti", tblAfter[0].n === 16, String(tblAfter[0].n));
+const tiketAfter = (await q("select count(*)::int n from public.consultation_tickets"))[0].n;
+ok("T34h data tiket inti tetap utuh setelah rollback", tiketAfter > 0, String(tiketAfter));
+ok("T34i rollback 008 idempotent (ulang tidak gagal)", await run("008_rollback ulang", "consultation_008_rollback.sql"));
 
 console.log(process.exitCode ? "\n== HASIL: ADA KEGAGALAN ==" : "\n== HASIL: SEMUA TES LOLOS ==");
 process.exit(process.exitCode || 0);
