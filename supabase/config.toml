@@ -96,6 +96,11 @@ verify_jwt = false
 [functions.service-registration-admin]
 verify_jwt = true
 
+# Admin anggota (tambah manual & ubah email login) — wajib JWT admin CMS.
+# Peran diverifikasi ulang lewat public.staff (RPC member_admin_peran).
+[functions.member-admin]
+verify_jwt = true
+
 # Fungsi staf — wajib JWT
 [functions.consultation-admin]
 verify_jwt = true

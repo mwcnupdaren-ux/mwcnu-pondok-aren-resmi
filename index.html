@@ -37,7 +37,7 @@
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkj0e742sr6.webp" media="(min-width:901px)" fetchpriority="high">
 <link rel="preload" as="image" href="https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/hero/2026/mwkizgtfve0b.webp" media="(max-width:900px)" fetchpriority="high">
 <link rel="stylesheet" href="/css/style.css?v=7866873115">
-<link rel="preload" as="script" href="/js/app.js?v=9bdd7fcb06">
+<link rel="preload" as="script" href="/js/app.js?v=ec3cff52ed">
 <script>
 /* Latar hero dipasang sebelum paint pertama. Cache CMS dipakai bila ada;
    jika belum ada, gambar cadangan di atas yang tampil. Data CMS tetap
@@ -448,10 +448,10 @@
 </div>
 <div class="kt-p"><span class="sm-k"><i></i>Pratinjau</span><h3>Kartu Anda</h3>
 <div class="kt-cv"><div><small>Depan</small><canvas id="k-front" width="1011" height="638" aria-label="Kartu anggota bagian depan"></canvas></div><div><small>Belakang</small><canvas id="k-back" width="1011" height="638" aria-label="Kartu anggota bagian belakang"></canvas></div></div>
-<div class="kt-act"><button type="button" class="btn" id="k-pdf">Unduh PDF kartu (CR80)</button><button type="button" class="kt-b" id="k-a4">Unduh PDF A4 siap potong</button><button type="button" class="kt-b" id="k-png">Simpan gambar untuk HP</button><button type="button" class="btn wa" id="k-wa">Kirim data ke sekretariat</button></div>
-<p class="kt-lock" id="k-lock" hidden>Kartu anggota baru dapat <b>diunduh setelah diverifikasi</b> pengurus ranting atau sekretariat. Pratinjau di atas tetap bisa dilihat. Gunakan tombol WhatsApp untuk mengajukan verifikasi.</p>
+<div class="kt-act"><button type="button" class="btn" id="k-save">Simpan data</button><button type="button" class="btn" id="k-pdf">Unduh PDF kartu (CR80)</button><button type="button" class="kt-b" id="k-a4">Unduh PDF A4 siap potong</button><button type="button" class="kt-b" id="k-png">Simpan gambar untuk HP</button><button type="button" class="btn wa" id="k-wa">Kirim data ke sekretariat</button></div>
+<p class="kt-lock" id="k-lock" hidden>Kartu anggota baru dapat <b>diunduh setelah diverifikasi</b> pengurus ranting atau sekretariat. Pratinjau di atas tetap bisa dilihat. Anda tetap dapat menyimpan data anggota lewat tombol <b>Simpan data</b>, lalu mengajukan verifikasi lewat tombol WhatsApp.</p>
 <p class="fm-msg" id="k-msg" role="status"></p>
-<p class="fm-note">Nomor induk diterbitkan oleh sistem MWCNU dan tidak berubah setelah terbit. Kartu berstatus <b>menunggu verifikasi</b> sampai disetujui pengurus ranting/sekretariat, dan berkas kartu hanya dapat diunduh setelah status itu terverifikasi. Tombol WhatsApp hanya membuka percakapan berisi ringkasan data Anda; lampirkan sendiri foto Anda pada chat tersebut bila diminta.</p></div>
+<p class="fm-note">Nomor induk diterbitkan oleh sistem MWCNU dan tidak berubah setelah terbit. Tombol <b>Simpan data</b> menyimpan data diri ke basis data MWCNU tanpa menunggu verifikasi. Kartu berstatus <b>menunggu verifikasi</b> sampai disetujui pengurus ranting/sekretariat, dan berkas kartu hanya dapat diunduh setelah status itu terverifikasi. Tombol WhatsApp hanya membuka percakapan berisi ringkasan data Anda; lampirkan sendiri foto Anda pada chat tersebut bila diminta.</p></div>
 </div></div></section>
 
 <section id="profil" class="vw" hidden><div class="wrap" id="pr-app">
@@ -482,7 +482,7 @@
     <div class="pr-grid">
       <div class="pr-card"><span class="sm-k"><i></i>Keanggotaan</span><h3>Kartu Anggota (KTA)</h3>
         <dl class="pr-dl"><div><dt>Nomor induk (NIA)</dt><dd id="pr-nia">—</dd></div><div><dt>Status</dt><dd><span class="pr-chip" id="pr-status">—</span></dd></div><div><dt>Diterbitkan</dt><dd id="pr-terbit">—</dd></div></dl>
-        <div class="pr-act"><button type="button" class="btn o s" id="pr-copy-qr" hidden>Salin tautan QR</button><a class="btn o s" href="/daftar">Buka / unduh kartu</a></div>
+        <div class="pr-act"><button type="button" class="btn o s" id="pr-refresh">Perbarui status</button><button type="button" class="btn o s" id="pr-copy-qr" hidden>Salin tautan QR</button><a class="btn o s" href="/daftar">Buka / unduh kartu</a></div>
         <p class="fm-note" id="pr-nia-note"></p>
       </div>
       <div class="pr-card" id="pr-staff" hidden><span class="sm-k"><i></i>Pengelola</span><h3>Akun Pengurus</h3>
@@ -519,7 +519,7 @@
       </form>
       <div id="pr-ro" hidden>
         <dl class="pr-dl" id="pr-ro-dl"></dl>
-        <p class="fm-note">Data keanggotaan Anda telah diverifikasi. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.</p>
+        <p class="fm-note" id="pr-ro-note">Data keanggotaan Anda telah diverifikasi. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.</p>
       </div>
     </div>
   </div>
@@ -616,7 +616,7 @@
 <script defer src="/js/vendor/qrcode.js?v=5acc9afb7b"></script>
 <script defer src="/js/config.js?v=b48e3cddde"></script>
 <script defer src="/js/direktori.js?v=9fb95eec7b"></script>
-<script defer src="/js/content.js?v=b47d896ecf"></script>
+<script defer src="/js/content.js?v=cc6f8b862f"></script>
 <script defer src="/js/konsultasi.js?v=a051689182"></script>
 <script defer src="/js/unduh.js?v=e084f94052"></script>
 <div id="gSearch" hidden role="dialog" aria-modal="true" aria-label="Cari dalam situs">

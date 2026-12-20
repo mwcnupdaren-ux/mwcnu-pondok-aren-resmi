@@ -9,7 +9,7 @@
 // ke browser dan tidak pernah muncul di pesan error.
 // ============================================================
 
-import { AppError, conflict, internal, mapDbError } from './errors.ts';
+import { AppError, badRequest, conflict, internal, mapDbError, notFound } from './errors.ts';
 
 export interface AuthUser {
   id?: string;
@@ -100,6 +100,104 @@ export class Db {
       return (await res.json()) as AuthUser;
     } catch (_e) {
       return null;
+    }
+  }
+
+  // ── GoTrue Admin API (khusus Edge Function staf, service_role) ──────────
+  private async adminAuth(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(`${this.url}${path}`, {
+        ...init,
+        headers: this.headers(init.headers as Record<string, string> | undefined),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (_e) {
+      throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+    }
+  }
+
+  /** Buat akun login baru dengan email terkonfirmasi (tanpa kata sandi). */
+  async createAuthUser(input: { email: string }): Promise<AuthUser> {
+    const res = await this.adminAuth('/auth/v1/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: input.email, email_confirm: true }),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      const msg = pesanError(text);
+      if (
+        res.status === 409 || res.status === 422 ||
+        /already|registered|exists|duplicate/i.test(msg)
+      ) {
+        throw conflict('Email sudah terdaftar sebagai akun lain');
+      }
+      if (res.status === 400) throw badRequest('Data akun tidak valid');
+      throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+    }
+    try {
+      const j = JSON.parse(text) as AuthUser & { user?: AuthUser };
+      const u = j.user ?? j;
+      if (u && typeof u.id === 'string' && u.id) {
+        return { id: u.id, email: typeof u.email === 'string' ? u.email : input.email };
+      }
+    } catch (_e) {
+      /* jatuh ke error aman */
+    }
+    throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+  }
+
+  /** Baca akun login berdasarkan id (null bila tidak ada). */
+  async getAdminUser(id: string): Promise<AuthUser | null> {
+    const res = await this.adminAuth(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'GET',
+    });
+    if (res.status === 404) return null;
+    const text = await res.text();
+    if (!res.ok) throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+    try {
+      const j = JSON.parse(text) as AuthUser & { user?: AuthUser };
+      const u = j.user ?? j;
+      if (u && typeof u.id === 'string') {
+        return { id: u.id, email: typeof u.email === 'string' ? u.email : undefined };
+      }
+      return null;
+    } catch (_e) {
+      throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+    }
+  }
+
+  /** Ubah akun login (mis. email). Error GoTrue dipetakan ke pesan aman. */
+  async updateAdminUser(
+    id: string,
+    input: { email?: string; email_confirm?: boolean },
+  ): Promise<void> {
+    const res = await this.adminAuth(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (res.ok) return;
+    const text = await res.text();
+    const msg = pesanError(text);
+    if (res.status === 404) throw notFound('Akun login anggota tidak ditemukan');
+    if (
+      res.status === 409 || res.status === 422 ||
+      /already|registered|exists|duplicate/i.test(msg)
+    ) {
+      throw conflict('Email sudah terdaftar sebagai akun lain');
+    }
+    if (res.status === 400) throw badRequest('Email tidak dapat diubah');
+    throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
+  }
+
+  /** Hapus akun login (dipakai untuk pembersihan bila pembuatan profil gagal). */
+  async deleteAdminUser(id: string): Promise<void> {
+    const res = await this.adminAuth(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok && res.status !== 404) {
+      throw new AppError(502, 'auth_upstream', 'Layanan autentikasi tidak tersedia');
     }
   }
 

@@ -112,6 +112,19 @@ const DB_MAP: Array<[RegExp, number, string]> = [
   [/Data layanan tidak ditemukan/i, 404, 'Data layanan tidak ditemukan'],
   [/Data layanan sudah diarsipkan/i, 409, 'Data layanan sudah diarsipkan'],
   [/Data layanan belum final/i, 409, 'Data layanan belum final sehingga belum dapat diarsipkan atau dihapus'],
+  // Admin anggota (tambah manual & ubah email)
+  [/Aktor bukan admin anggota aktif/i, 403, 'Akun bukan admin anggota aktif'],
+  [/Data anggota tidak ditemukan/i, 404, 'Data anggota tidak ditemukan'],
+  [/Data anggota sudah ada/i, 409, 'Data anggota sudah ada'],
+  [/Akun login tidak ditemukan/i, 404, 'Akun login anggota tidak ditemukan'],
+  [/Asal wilayah tidak valid/i, 400, 'Asal wilayah tidak valid'],
+  [/Jenis kelamin tidak valid/i, 400, 'Jenis kelamin tidak valid'],
+  [/Wadah khidmah maksimal/i, 400, 'Wadah khidmah maksimal 40 karakter'],
+  [/Tempat lahir maksimal/i, 400, 'Tempat lahir maksimal 100 karakter'],
+  [/Alamat maksimal/i, 400, 'Alamat maksimal 300 karakter'],
+  [/Pekerjaan maksimal/i, 400, 'Pekerjaan maksimal 120 karakter'],
+  [/Nama maksimal/i, 400, 'Nama maksimal 120 karakter'],
+  [/Email tidak valid/i, 400, 'Email tidak valid'],
 ];
 
 export function mapDbError(error: unknown): AppError {

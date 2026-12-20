@@ -778,7 +778,7 @@ if(v=='sejarah')pgRenderSejarah();
 if(v=='visi')pgRenderVisi();
 if(v=='struktur')skStats();
 if(v=='program')pshow(0,0);
-if(v=='daftar'&&window.MWC_KARTU)window.MWC_KARTU.draw();
+if(v=='daftar'&&window.MWC_KARTU){window.MWC_KARTU.draw();if(window.MWC_KARTU.refresh)window.MWC_KARTU.refresh()}
 if(v=='unduh'&&window.MWC_UNDUH)window.MWC_UNDUH.render();
 if(v=='galeri')initGal();
 if(window.MWCDIR)window.MWCDIR.route(v,dm?dm[1]:rm?rm[1]:'');
@@ -1272,28 +1272,49 @@ function sesGet(){try{var s=JSON.parse(localStorage.getItem('mwc_auth')||'null')
 function sesSet(s){try{if(s)localStorage.setItem('mwc_auth',JSON.stringify(s));else localStorage.removeItem('mwc_auth')}catch(e){}}
 function profKey(){var s=sesGet();return s&&s.user&&(s.user.id||s.user.email)}
 function profGet(){var k=profKey();if(!k)return null;try{return JSON.parse(localStorage.getItem('mwc_profile_'+k)||'null')}catch(e){return null}}
+function pf(p,l,f,d){var v=Object.prototype.hasOwnProperty.call(p,f)?p[f]:l[f];return v==null?(d===undefined?'':d):v}
+function profMap(p,l){l=l||{};return{nama:pf(p,l,'nama'),hp:pf(p,l,'hp'),email:pf(p,l,'email'),nia:pf(p,l,'nia'),status:pf(p,l,'status','pending'),issued_at:pf(p,l,'issued_at',null),signers:pf(p,l,'signers',null),wadah:pf(p,l,'wadah'),tingkat:pf(p,l,'tingkat'),ranting:pf(p,l,'ranting'),alamat:pf(p,l,'alamat'),tempat_lahir:pf(p,l,'tempat_lahir'),tanggal_lahir:pf(p,l,'tanggal_lahir'),jk:pf(p,l,'jk'),pekerjaan:pf(p,l,'pekerjaan'),created_at:pf(p,l,'created_at',null),foto_url:pf(p,l,'foto_url')}}
+function profCache(row){var k=profKey();if(!k||!row)return null;var s=sesGet(),l=profGet()||{};if(!l.email&&s&&s.user)l.email=s.user.email||'';var m=profMap(row,l);try{localStorage.setItem('mwc_profile_'+k,JSON.stringify(m))}catch(e){}return m}
+/* Ambil baris profil dari server. {ok:true,row} bila server menjawab (row null =
+   belum ada), {ok:false} bila offline/tanpa sesi/gagal — jangan disamakan. */
+function profRow(){var C=authCfg(),s=sesGet();if(!C.url||!C.key||!s||!s.user||!s.access_token||/^local-/.test(String(s.user.id)))return Promise.resolve({ok:false,row:null});
+/* Tanpa access token jangan pernah fallback ke anon key — data profil hanya diambil
+   dengan sesi milik pengguna (RLS membatasi ke barisnya sendiri). */
+return fetch(C.url+'/rest/v1/profiles?id=eq.'+encodeURIComponent(s.user.id)+'&select=*',{headers:{apikey:C.key,Authorization:'Bearer '+s.access_token}}).then(function(r){if(!r.ok)return{ok:false,row:null,status:r.status};return r.json().then(function(a){return{ok:true,row:(a&&a[0])||null}})},function(){return{ok:false,row:null}})}
 /* Simpan profil. NIA & status TIDAK pernah dikirim klien — keduanya diatur server
    (issue_nia / guard_profile di supabase-profiles.sql). Mengembalikan Promise. */
-function profSave(p){var k=profKey();if(!k)return Promise.resolve(null);try{localStorage.setItem('mwc_profile_'+k,JSON.stringify(p||{}))}catch(e){}
+function profSave(p){var k=profKey();if(!k)return Promise.resolve(null);p=p||{};
 try{var C=authCfg(),s=sesGet();if(!C.url||!C.key||!s||!s.access_token||!s.user||/^local-/.test(String(s.user.id)))return Promise.resolve(null);
-var b={};['nama','hp','wadah','tingkat','ranting','alamat','tempat_lahir','jk','pekerjaan'].forEach(function(f){if(p[f]!==undefined)b[f]=p[f]});if(p.tanggal_lahir)b.tanggal_lahir=p.tanggal_lahir;
+var b={};['nama','hp','wadah','tingkat','ranting','alamat','tempat_lahir','jk','pekerjaan'].forEach(function(f){if(p[f]!==undefined)b[f]=p[f]});if(p.tanggal_lahir!==undefined)b.tanggal_lahir=p.tanggal_lahir;
 var H={apikey:C.key,Authorization:'Bearer '+s.access_token,'Content-Type':'application/json',Prefer:'return=representation'};
-function keep(row){if(row){var m=profGet()||{};['nia','status','issued_at','signers'].forEach(function(f){if(row[f]!==undefined)m[f]=row[f]});try{localStorage.setItem('mwc_profile_'+k,JSON.stringify(m))}catch(e){}}return row||null}
+function keep(row){return row?profCache(row):null}
 return fetch(C.url+'/rest/v1/profiles?id=eq.'+encodeURIComponent(s.user.id),{method:'PATCH',headers:H,body:JSON.stringify(b)}).then(function(r){
   if(r.status===401){sesSet(null);throw new Error('sesi berakhir — silakan masuk ulang')}
   if(r.status===403)throw new Error('server menolak perubahan data (403) — hubungi sekretariat')
   if(!r.ok)throw new Error('gagal menyimpan profil ('+r.status+')');
   return r.json().then(function(a){if(a&&a.length)return keep(a[0]);
-    /* Belum ada baris profil (akun lama): buat sekali, tanpa nia/status. */
-    return fetch(C.url+'/rest/v1/profiles',{method:'POST',headers:H,body:JSON.stringify(Object.assign({id:s.user.id,email:s.user.email||''},b))}).then(function(r2){if(!r2.ok)throw new Error('gagal membuat profil ('+r2.status+')');return r2.json()}).then(function(a2){return keep(a2&&a2[0])})})
+    /* PATCH tidak mengembalikan baris: bisa karena baris belum ada ATAU ditolak RLS
+       (mis. status sudah verified/ditolak). Periksa dulu sebelum POST agar tidak
+       salah membuat baris baru (409) dan tidak menimpa data terkunci. */
+    return fetch(C.url+'/rest/v1/profiles?id=eq.'+encodeURIComponent(s.user.id)+'&select=id',{headers:{apikey:C.key,Authorization:'Bearer '+s.access_token}}).then(function(rg){
+      if(rg.status===401){sesSet(null);throw new Error('sesi berakhir — silakan masuk ulang')}
+      if(!rg.ok)throw new Error('gagal memeriksa profil ('+rg.status+')');
+      return rg.json().then(function(rows){
+        if(rows&&rows.length)throw new Error('perubahan data ditolak — data terkunci karena kartu sudah diverifikasi atau ditolak. Hubungi sekretariat.');
+        return fetch(C.url+'/rest/v1/profiles',{method:'POST',headers:H,body:JSON.stringify(Object.assign({id:s.user.id,email:s.user.email||''},b))}).then(function(r2){
+          if(r2.status===401){sesSet(null);throw new Error('sesi berakhir — silakan masuk ulang')}
+          if(r2.status===409)throw new Error('profil sudah ada — muat ulang lalu coba lagi');
+          if(!r2.ok)throw new Error('gagal membuat profil ('+r2.status+')');
+          return r2.json()}).then(function(a2){return keep(a2&&a2[0])})
+      })
+    })
+  })
 })}catch(e){return Promise.reject(e)}}
 function sbErr(r){return r&&r.msg?(r.code+' '+r.msg):(r&&r.message)}
 function sbAuth(path,body){var C=authCfg();if(!C.url||!C.key)return Promise.reject('server');return fetch(C.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw sbErr(j);return j})})}
 function profFetch(){var C=authCfg(),s=sesGet();if(!C.url||!C.key||!s||!s.user||/^local-/.test(String(s.user.id)))return Promise.resolve(profGet());
-/* Tanpa access token jangan pernah fallback ke anon key — data profil hanya diambil
-   dengan sesi milik pengguna (RLS membatasi ke barisnya sendiri). */
 if(!s.access_token)return Promise.resolve(profGet());
-return fetch(C.url+'/rest/v1/profiles?id=eq.'+encodeURIComponent(s.user.id)+'&select=*',{headers:{apikey:C.key,Authorization:'Bearer '+s.access_token}}).then(function(r){return r.ok?r.json():[]}).then(function(a){var p=a&&a[0];if(p){var l=profGet()||{};var m={nama:p.nama||l.nama||'',hp:p.hp||l.hp||'',email:p.email||s.user.email||'',nia:p.nia||'',status:p.status||'pending',issued_at:p.issued_at||null,signers:p.signers||null,wadah:p.wadah||'',tingkat:p.tingkat||'',ranting:p.ranting||'',alamat:p.alamat||'',tempat_lahir:p.tempat_lahir||'',tanggal_lahir:p.tanggal_lahir||'',jk:p.jk||'',pekerjaan:p.pekerjaan||''};try{localStorage.setItem('mwc_profile_'+profKey(),JSON.stringify(m))}catch(e){}return m}return profGet()}).catch(function(){return profGet()})}
+return profRow().then(function(res){if(res.ok&&res.row){var m=profCache(res.row);if(m)return m}return profGet()}).catch(function(){return profGet()})}
 function authMsg(t,bad,ok){var m=$('kAuthMsg');if(m){m.textContent=t;m.style.color=bad?'#D9534F':(ok?'#1F7A4D':'')}}
 /* Tombol "Kirim ulang email konfirmasi" hanya ditampilkan saat memang relevan. */
 function showResend(on){var b=$('kResend');if(b)b.hidden=!on}
@@ -1328,11 +1349,26 @@ function toggleAuth(){var s=sesGet(),ok=!!(s&&s.user),p=profGet();
 /* Tautan menu Profil hanya untuk sesi server; sesi lokal/offline diarahkan ke laman Daftar. */
 var nl=$('nav-pr');if(nl)nl.hidden=!(ok&&s&&!/^local-/.test(String(s.user.id||'')));
 $('kAuth').hidden=ok;$('kBar').hidden=!ok;$('kGate').hidden=!ok;
-if(ok){$('kWho').textContent=p&&p.nama?p.nama:(s.user.email||'Pengguna');$('kProfState').textContent=p&&p.nia?('Nomor induk '+p.nia+' · '+(p.status==='verified'?'terverifikasi':p.status==='rejected'?'ditolak':'menunggu verifikasi')):(p&&p.nama?'Profil sudah dibuat — nomor induk diterbitkan setelah pengurus memverifikasi.':'Profil belum dibuat — akan dibuatkan saat Anda menyimpan kartu.');applyProf();draw()}}
+if(ok){$('kWho').textContent=p&&p.nama?p.nama:(s.user.email||'Pengguna');$('kProfState').textContent=p&&p.nia?('Nomor induk '+p.nia+' · '+(p.status==='verified'?'terverifikasi':p.status==='rejected'?'ditolak':'menunggu verifikasi')):(p&&p.nama?'Profil sudah dibuat — nomor induk diterbitkan setelah pengurus memverifikasi.':'Profil belum dibuat — lengkapi data diri lalu klik Simpan data.');applyProf();draw()}}
 function finishLogin(user,token,extra,rt){sesSet({access_token:token||'',refresh_token:rt||'',user:{id:user.id,email:user.email||'',email_confirmed_at:user.email_confirmed_at||''}});
-if(extra&&(extra.nama||extra.hp)){var p=profGet()||{};profSave({nama:extra.nama||p.nama||'',hp:extra.hp||p.hp||'',email:user.email||p.email||''}).catch(function(){})}
-if(!profGet())profSave({nama:(extra&&extra.nama)||'',hp:(extra&&extra.hp)||'',email:user.email||''}).catch(function(){});
-showResend(false);authMsg('');toggleAuth()}
+showResend(false);authMsg('');toggleAuth();
+/* Jangan pernah menimpa data server dengan string kosong. Ambil baris server
+   lebih dulu: gabungkan nama/HP dari formulir hanya ke kolom yang masih kosong;
+   bila baris belum ada, buat hanya saat ada data bernilai (bukan profil kosong). */
+profRow().then(function(res){
+  if(!res.ok)return;
+  var ex=extra||{},nm=String(ex.nama||'').trim(),hp=String(ex.hp||'').trim();
+  if(res.row){
+    profCache(res.row);toggleAuth();
+    var patch={};
+    if(nm&&!(res.row.nama||'').trim())patch.nama=nm;
+    if(hp&&!(res.row.hp||'').trim())patch.hp=hp;
+    if(patch.nama||patch.hp)return profSave(patch).then(function(){toggleAuth()});
+    return;
+  }
+  if(!nm&&!hp)return;
+  return profSave({nama:nm,hp:hp,email:user.email||''}).then(function(){toggleAuth()});
+}).catch(function(){})}
 /* Ikon mata pada kolom kata sandi: berlaku untuk tab Masuk maupun Buat akun. */
 (function passEye(){var btn=$('a-pass-eye'),inp=$('a-pass');if(!btn||!inp)return;
   btn.addEventListener('click',function(){
@@ -1499,16 +1535,16 @@ async function ensure(){if(S.imgs)return;try{if(document.fonts&&document.fonts.l
    CFG.pejabat[1] melempar TypeError dan kartu tampil kosong. */
 var p0=CFG.pejabat[0]||{},p1=CFG.pejabat[1]||p0;S.imgs={lw:await li(LW),ttd:[ink(await li(p0.ttd),[23,53,42]),ink(await li(p1.ttd),[23,53,42])],stempel:await li(CFG.stempel)}}
 var tm=null;
-async function draw(){await ensure();var d=info();front($('k-front').getContext('2d'),d);back($('k-back').getContext('2d'),d);var st=$('kProfState');if(st&&d.nia)st.textContent='Nomor induk '+d.nia+' · '+(d.status==='verified'?'terverifikasi':d.status==='rejected'?'ditolak':'menunggu verifikasi');$('k-nia-p').textContent=d.nia?('Nomor induk Anda: '+d.nia+(d.status==='verified'?' (terverifikasi)':' (menunggu verifikasi)')):'Nomor induk belum diterbitkan. Simpan data, lalu tunggu verifikasi pengurus ranting/sekretariat.';var lk=$('k-lock');if(lk)lk.hidden=d.status==='verified';}
+async function draw(){await ensure();var d=info();front($('k-front').getContext('2d'),d);back($('k-back').getContext('2d'),d);var st=$('kProfState');if(st&&d.nia)st.textContent='Nomor induk '+d.nia+' · '+(d.status==='verified'?'terverifikasi':d.status==='rejected'?'ditolak':'menunggu verifikasi');$('k-nia-p').textContent=d.nia?('Nomor induk Anda: '+d.nia+(d.status==='verified'?' (terverifikasi)':d.status==='rejected'?' (ditolak)':' (menunggu verifikasi)')):(d.status==='rejected'?'Pendaftaran sebelumnya ditolak. Perbaiki data diri bila perlu lalu klik Simpan data, atau hubungi sekretariat.':'Nomor induk belum diterbitkan. Isi data diri lalu klik Simpan data, kemudian tunggu verifikasi pengurus ranting/sekretariat.');var lk=$('k-lock');if(lk)lk.hidden=d.status==='verified';}
 function sched(){clearTimeout(tm);tm=setTimeout(draw,140)}
 function msg(t,bad){var m=$('k-msg');m.textContent=t;m.style.color=bad?'#D9534F':''}
 $('kartu-app').addEventListener('input',sched);$('kartu-app').addEventListener('change',sched);function tg(){var p=lvl();$('k-rt-w').hidden=p!=='PRNU';$('k-wil').hidden=p!=='MWCNU'}$('kartu-app').addEventListener('change',tg);tg();
 $('k-foto').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1400,sc=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);S.photo=cv;$('k-zoom').value=1;$('k-px').value=.5;$('k-py').value=.35;$('k-crop').hidden=false;$('k-foto-t').textContent='Foto dipilih: '+f.name;document.querySelector('.kt-drop').classList.remove('err');draw()};im.onerror=function(){msg('Foto tidak dapat dibaca. Coba foto lain.',1)};im.src=fr.result};fr.readAsDataURL(f)});
-function valid(){var need=[['k-nama','nama lengkap'],['k-jk','jenis kelamin'],['k-wadah','wadah khidmat'],['k-tmp','tempat lahir'],['k-tgl','tanggal lahir'],['k-alamat','alamat'],['k-tingkat','asal pengurus / anggota']],bad=null;if(v('k-tingkat')=='PRNU')need.push(['k-rt','kelurahan / ranting']);need.push(['k-hp','nomor HP']);
+function valid(saveOnly){var need=[['k-nama','nama lengkap'],['k-jk','jenis kelamin'],['k-wadah','wadah khidmat'],['k-tmp','tempat lahir'],['k-tgl','tanggal lahir'],['k-alamat','alamat'],['k-tingkat','asal pengurus / anggota']],bad=null;if(v('k-tingkat')=='PRNU')need.push(['k-rt','kelurahan / ranting']);need.push(['k-hp','nomor HP']);
 [].forEach.call(document.querySelectorAll('.kt-f .err'),function(e){e.classList.remove('err')});
 need.forEach(function(n){var e=$(n[0]);if(!e.value.trim()){e.classList.add('err');if(!bad)bad=[e,n[1]]}});
-if(!S.photo){document.querySelector('.kt-drop').classList.add('err');if(!bad)bad=[$('k-foto'),'foto']}
-if(!bad&&!$('k-ok').checked){bad=[$('k-ok'),'persetujuan data']}
+if(!saveOnly){if(!S.photo){document.querySelector('.kt-drop').classList.add('err');if(!bad)bad=[$('k-foto'),'foto']}
+if(!bad&&!$('k-ok').checked){bad=[$('k-ok'),'persetujuan data']}}
 if(bad){msg('Mohon lengkapi: '+bad[1]+'.',1);try{(bad[0].closest('.fld')||bad[0]).scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}return false}msg('');return true}
 function blob(cv,type,q){return new Promise(function(r){cv.toBlob(r,type,q)})}
 async function bytes(cv){var b=await blob(cv,'image/jpeg',.95);return new Uint8Array(await b.arrayBuffer())}
@@ -1534,15 +1570,18 @@ if(window.claude&&claude.use){claude.use('downloads').then(function(d){if(!d)ret
 /* Data kartu yang boleh dikirim klien. NIA/status sengaja TIDAK ada di sini. */
 function kartuData(){var d=info();return{nama:d.nama,hp:d.hp,wadah:d.wadah,tingkat:lvl(),ranting:d.rt||'',alamat:d.alamat,tempat_lahir:d.tmp,tanggal_lahir:v('k-tgl'),jk:d.jk,pekerjaan:d.kerja||''}}
 async function simpanKartu(){try{var row=await profSave(kartuData());if(!row)throw new Error('profil belum tersimpan di server');var p=profGet()||{};p.nia=row.nia||p.nia||'';p.status=row.status||p.status||'pending';try{localStorage.setItem('mwc_profile_'+profKey(),JSON.stringify(p))}catch(e){}await draw();return true}catch(e){var m=String(e&&e.message||e);msg('Data belum tersimpan: '+m+(/sesi|koneksi|jaringan|fetch/i.test(m)?'. Periksa koneksi lalu coba lagi.':'.'),1);return false}}
-async function job(label,fn){if(!sesGet()||!sesGet().user){authMsg('Masuk dulu untuk membuat kartu.',1);toggleAuth();return}var st=(profGet()||{}).status;if(st!=='verified'){msg('Kartu anggota baru dapat diunduh setelah data Anda diverifikasi pengurus ranting atau sekretariat. Gunakan tombol WhatsApp untuk mengajukan verifikasi.',1);return}if(!valid())return;msg('Menyimpan data\u2026');if(!await simpanKartu())return;msg('Menyiapkan '+label+'\u2026');try{await draw();var r=await fn();msg(r==='declined'?'Penyimpanan dibatalkan.':label+' siap. Periksa folder unduhan Anda.')}catch(e){msg('Gagal menyiapkan '+label+'. Coba lagi.',1)}}
+async function job(label,fn){if(!sesGet()||!sesGet().user){authMsg('Masuk dulu untuk membuat kartu.',1);toggleAuth();return}var st=(profGet()||{}).status;if(st!=='verified'){msg('Kartu anggota baru dapat diunduh setelah data Anda diverifikasi pengurus ranting atau sekretariat. Anda tetap dapat menyimpan data lewat tombol Simpan data, lalu ajukan verifikasi lewat tombol WhatsApp.',1);return}if(!valid())return;msg('Menyimpan data\u2026');if(!await simpanKartu())return;msg('Menyiapkan '+label+'\u2026');try{await draw();var r=await fn();msg(r==='declined'?'Penyimpanan dibatalkan.':label+' siap. Periksa folder unduhan Anda.')}catch(e){msg('Gagal menyiapkan '+label+'. Coba lagi.',1)}}
 $('k-pdf').addEventListener('click',function(){job('PDF kartu',async function(){var a=await bytes($('k-front')),b=await bytes($('k-back')),mk=function(x){return{imgs:[{b:x,w:W,h:H,x:0,y:0,mw:85.6,mh:54}]}};return save('kartu-anggota-'+slug()+'.pdf',pdf([mk(a),mk(b)],85.6,54))})});
 $('k-a4').addEventListener('click',function(){job('PDF A4',async function(){var a=await bytes($('k-front')),b=await bytes($('k-back')),cw=85.6,ch=54,x1=13.4,x2=x1+cw+12,y=48,L=[];[x1,x2].forEach(function(x){[[x,x+cw],[x,x+cw]].forEach(function(_,k){});var xs=[x,x+cw],ys=[y,y+ch];xs.forEach(function(px,i){ys.forEach(function(py,j){var sx=i?1:-1,sy=j?1:-1;L.push([px+sx*2,py,px+sx*6,py]);L.push([px,py+sy*2,px,py+sy*6])})})});
 var pgs=[{imgs:[{b:a,w:W,h:H,x:x1,y:y,mw:cw,mh:ch},{b:b,w:W,h:H,x:x2,y:y,mw:cw,mh:ch}],lines:L,texts:[{t:'Kartu Anggota MWCNU Pondok Aren',x:13.4,y:22,s:14,g:0.1},{t:'Cetak pada ukuran 100% (jangan pilih Fit to Page), lalu potong mengikuti tanda sudut.',x:13.4,y:30,s:8},{t:'DEPAN',x:x1+4,y:y-7,s:7},{t:'BELAKANG',x:x2+4,y:y-7,s:7},{t:CFG.web,x:13.4,y:285,s:7}]}];return save('kartu-anggota-'+slug()+'-A4.pdf',pdf(pgs,210,297))})});
 $('k-png').addEventListener('click',function(){job('gambar kartu',async function(){var cv=document.createElement('canvas');cv.width=W;cv.height=H*2+40;var c=cv.getContext('2d');c.fillStyle='#FFFFFF';c.fillRect(0,0,cv.width,cv.height);c.drawImage($('k-front'),0,0);c.drawImage($('k-back'),0,H+40);return save('kartu-anggota-'+slug()+'.png',await blob(cv,'image/png'))})});
 $('k-wa').addEventListener('click',async function(){if(!sesGet()||!sesGet().user){authMsg('Masuk dulu untuk membuat kartu.',1);toggleAuth();return}if(!valid())return;msg('Menyimpan data\u2026');if(!await simpanKartu())return;var d=info(),t='Assalamualaikum, saya mendaftar sebagai anggota MWCNU Pondok Aren.\n\nNama: '+d.nama+'\nJenis kelamin: '+d.jk+'\nTempat, tgl lahir: '+d.tmp+', '+d.tgl+'\nAlamat: '+d.alamat+'\nTingkat/wilayah: '+d.wilayah+'\nPekerjaan: '+(d.kerja||'-')+'\nWadah khidmah: '+d.wadah+'\nNo. HP: '+d.hp+'\nNomor induk: '+(d.nia||'(belum diterbitkan)')+'\n\nMohon verifikasi keanggotaan saya. Saya akan melampirkan foto pada chat ini bila diperlukan. Terima kasih.';msg('Membuka WhatsApp\u2026');window.open('https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(t),'_blank','noopener')});
+/* Simpan data anggota secara eksplisit: tidak mewajibkan foto, persetujuan
+   unggah foto, atau status terverifikasi. Verifikasi/unduh tetap digate. */
+$('k-save').addEventListener('click',async function(){if(!sesGet()||!sesGet().user){authMsg('Masuk dulu untuk menyimpan data.',1);toggleAuth();return}if(!valid(true))return;msg('Menyimpan data\u2026');if(!await simpanKartu())return;toggleAuth();var p=profGet()||{};msg(p.status==='verified'?'Data anggota tersimpan (terverifikasi).':p.status==='rejected'?'Data anggota tersimpan. Status sebelumnya ditolak — pengurus akan meninjau ulang.':'Data anggota tersimpan. Menunggu verifikasi pengurus ranting/sekretariat.')});
 /* Pratinjau kartu (kanvas, font, stempel) baru digambar saat halaman
    /daftar benar-benar dibuka, bukan saat beranda dimuat. */
-window.MWC_KARTU={draw:draw};
+window.MWC_KARTU={draw:draw,refresh:function(){return profFetch().then(function(){toggleAuth();return draw()})}};
 function initKartu(){toggleAuth();profFetch().then(function(){toggleAuth()});var dk=$('daftar');if(dk&&!dk.hidden)draw()}
 if(document.readyState==='complete')initKartu();else window.addEventListener('load',initKartu);
 
@@ -1571,7 +1610,7 @@ function rfetch(url,opt,retry){var s=sesGet(),C=authCfg();opt=opt||{}
 opt.headers=Object.assign({'apikey':C.key,'Content-Type':'application/json',Authorization:'Bearer '+((s&&s.access_token)||'')},opt.headers||{})
 return fetch(url,opt).then(function(r){if(r.status===401&&!retry)return prefresh().then(function(){return rfetch(url,opt,1)});return r})}
 function stRow(){var p=profGet()||{},st=p.status||'pending';return{p:p,hasNia:!!p.nia,st:st,ver:st==='verified',rej:st==='rejected'}}
-function editable(){var x=stRow();return !x.hasNia&&x.st==='pending'}
+function editable(){var x=stRow();return !x.hasNia&&(x.st==='pending'||x.st==='rejected')}
 function drawQR(){var cv=$('pr-qr-cv'),x=stRow();if(!cv||!x.hasNia||!x.ver){$('pr-qr').hidden=true;return}
 try{var url=location.origin+'/v/'+encodeURIComponent(x.p.nia),q=qrcode(0,'M');q.addData(url);q.make();
 var n=q.getModuleCount(),size=cv.width,k=Math.max(1,Math.floor(size/n)),ox=Math.floor((size-k*n)/2),oy=Math.floor((size-k*n)/2),c=cv.getContext('2d');
@@ -1596,9 +1635,9 @@ $('pr-nia').textContent=x.hasNia?p.nia:'Belum diterbitkan'
 var ch=$('pr-status');ch.textContent=x.hasNia?(x.ver?'Terverifikasi':x.rej?'Ditolak':'Menunggu verifikasi'):'Menunggu penerbitan'
 ch.className='pr-chip '+(x.hasNia&&x.ver?'ok':x.hasNia&&x.rej?'bad':'wait')
 $('pr-terbit').textContent=p.issued_at?ptgl(p.issued_at):'—'
-$('pr-nia-note').textContent=x.hasNia?(x.ver?'Kartu Anda sah sebagai bukti keanggotaan aktif.':x.rej?'Pendaftaran ditolak. Hubungi sekretariat untuk informasi lebih lanjut.':'Kartu menunggu verifikasi pengurus ranting/sekretariat.'):'Nomor induk diterbitkan otomatis setelah pengurus memverifikasi data Anda.'
+$('pr-nia-note').textContent=x.hasNia?(x.ver?'Kartu Anda sah sebagai bukti keanggotaan aktif.':x.rej?'Pendaftaran ditolak. Hubungi sekretariat untuk informasi lebih lanjut.':'Kartu menunggu verifikasi pengurus ranting/sekretariat.'):(x.rej?'Pendaftaran ditolak. Anda dapat memperbaiki data diri di tab Data Diri lalu menyimpan ulang, atau hubungi sekretariat.':'Nomor induk diterbitkan otomatis setelah pengurus memverifikasi data Anda.');
 $('pr-copy-qr').hidden=!(x.hasNia&&x.ver);$('pr-copy-qr2').hidden=!(x.hasNia&&x.ver);drawQR()
-var ed=editable();$('pr-form').hidden=!ed;$('pr-ro').hidden=ed;if(ed)fillForm(p);else renderRO(p)
+var ed=editable();$('pr-form').hidden=!ed;$('pr-ro').hidden=ed;var rn=$('pr-ro-note');if(rn)rn.textContent=x.hasNia?'Data keanggotaan Anda telah diverifikasi. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.':'Data keanggotaan Anda terkunci. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.';if(ed)fillForm(p);else renderRO(p)
 loadStaff();loadConf()}
 /* Status konfirmasi email: HANYA dari data autentikasi server (email_confirmed_at).
    Sesi lama yang belum menyimpan field ini diambil sekali lewat /auth/v1/user. */
@@ -1634,7 +1673,7 @@ if(!/^08\d{8,11}$/.test(hp)){pmsg('Nomor HP/WhatsApp tampak tidak valid (contoh:
 if(b.tingkat==='PRNU'&&!b.ranting){pmsg('Pilih kelurahan / ranting Anda.',1);return}
 if(!b.tanggal_lahir){pmsg('Tanggal lahir wajib diisi.',1);return}
 pmsg('Menyimpan…')
-profSave(b).then(function(){pmsg('Perubahan data tersimpan.');render()}).catch(function(err){
+profSave(b).then(function(row){if(!row){pmsg('Data belum tersimpan: layanan server tidak tersedia. Periksa koneksi lalu coba lagi.',1);return}pmsg('Perubahan data tersimpan.');render()}).catch(function(err){
 var m=String(err&&err.message||err||'')
 if(/sesi berakhir/i.test(m)){pmsg('Sesi berakhir. Masuk kembali untuk menyimpan.',1);return}
 pmsg('Data belum tersimpan: '+m+'.',1)})})
@@ -1670,7 +1709,9 @@ window.open('https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(waText('meminta 
 $('pr-tingkat').addEventListener('change',function(){var w=$('pr-rt-w');if(!w)return
 if(this.value==='PRNU'){fillRT();w.hidden=false}else{w.hidden=true;$('pr-rt').value=''}})
 $('pr-rt-w').addEventListener('change',function(){})
-function profOnRoute(){var p=location.pathname.replace(/^\/+|\/+$/g,'');if((location.hash||'')=='#profil'||p==='profil')render()}
+/* Tombol perbarui status: ambil ulang profil dari server tanpa memuat ulang halaman. */
+var prRef=$('pr-refresh');if(prRef)prRef.addEventListener('click',function(){var b=this;if(b.disabled)return;b.disabled=true;var t=b.textContent;b.textContent='Memuat…';profFetch().then(function(){toggleAuth();render();b.textContent='Status diperbarui';setTimeout(function(){b.disabled=false;b.textContent=t},1400)},function(){b.disabled=false;b.textContent=t})})
+function profOnRoute(){var p=location.pathname.replace(/^\/+|\/+$/g,'');if((location.hash||'')=='#profil'||p==='profil'){render();if(login())profFetch().then(function(){toggleAuth();render()})}}
 window.__mwcProfil=profOnRoute;addEventListener('hashchange',profOnRoute);addEventListener('popstate',profOnRoute);
 if(document.readyState==='complete')profFetch().then(render);else window.addEventListener('load',function(){profFetch().then(render)})
 })();

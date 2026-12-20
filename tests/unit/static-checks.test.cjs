@@ -157,7 +157,7 @@ cek('kinerja: app.js dipraload dan skrip bawah memakai defer', () => {
     assert.ok(html.indexOf('<script defer src="/js/' + f + '?v=') > -1, 'skrip tanpa defer: ' + f);
   }
   const app = read('js/app.js');
-  assert.ok(app.indexOf('window.MWC_KARTU={draw:draw}') > -1, 'pratinjau kartu tidak deferred');
+  assert.ok(app.indexOf('window.MWC_KARTU={draw:draw') > -1, 'pratinjau kartu tidak deferred');
   assert.ok(app.indexOf('function initGal()') > -1, 'grid galeri tidak deferred');
 });
 

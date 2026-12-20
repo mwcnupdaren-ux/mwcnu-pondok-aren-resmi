@@ -102,10 +102,15 @@
     return 'Atur notifikasi postingan, kabar, dan kas';
   }
 
+  function isEditable(p) {
+    var st = (p && p.status) || 'pending';
+    return !p.nia && (st === 'pending' || st === 'rejected');
+  }
+
   function render() {
     if (!ST.isLoggedIn()) return guest();
     var p = ST.profile || {};
-    var editable = !p.nia && (p.status || 'pending') === 'pending';
+    var editable = isEditable(p);
     var opts = ST.items('ranting').map(function (r) { return r.kelurahan; }).filter(Boolean);
     var rt = opts.map(function (k) {
       return '<option value="' + U.attr(k) + '"' + (p.ranting === k ? ' selected' : '') + '>PRNU ' + U.esc(k) + '</option>';
@@ -113,6 +118,9 @@
 
     var form = editable
       ? '<form class="form pad-x" id="pr-form" novalidate>' +
+          ((p.status || 'pending') === 'rejected'
+            ? '<p class="fine">Pendaftaran sebelumnya ditolak. Periksa dan perbaiki data Anda lalu simpan ulang, atau hubungi sekretariat.</p>'
+            : '') +
           field({ name: 'nama', label: 'Nama lengkap', value: p.nama, req: true, ac: 'name' }) +
           '<div class="two">' +
             field({ name: 'tempat_lahir', label: 'Tempat lahir', value: p.tempat_lahir }) +
@@ -199,7 +207,11 @@
 
   function mount(el) {
     var p = ST.profile || {};
-    var editable = !p.nia && (p.status || 'pending') === 'pending';
+    var before = ((p.status || '') + '|' + (p.nia || ''));
+    ST.refreshUser().then(function () {
+      var q = ST.profile || {};
+      if (((q.status || '') + '|' + (q.nia || '')) !== before) R.rerender();
+    }).catch(function () {});
     var f = el.querySelector('#pr-form');
     if (f) {
       var tingkat = f.querySelector('[name=tingkat]');

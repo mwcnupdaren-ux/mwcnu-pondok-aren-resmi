@@ -18,9 +18,12 @@ import { forbidden, unauthorized } from './errors.ts';
 import type { Db } from './db.ts';
 import {
   LAYANAN_ROLES,
+  MEMBER_ADMIN_ROLES,
   ROLES,
   type LayananRole,
   type LayananStaffContext,
+  type MemberAdminContext,
+  type MemberAdminRole,
   type Role,
   type StaffContext,
 } from './types.ts';
@@ -82,4 +85,29 @@ export async function authenticateLayananStaff(
     throw forbidden('Akun bukan pengelola layanan aktif');
   }
   return { email, role: role as LayananRole };
+}
+
+/**
+ * Autentikasi admin MWC untuk pengelolaan akun anggota (member-admin).
+ *
+ * Hanya super_admin/admin (public.staff) yang berwenang menambah anggota
+ * manual atau mengubah email login anggota. Peran dibaca dari database lewat
+ * RPC member_admin_peran, bukan dari body/klaim klien.
+ */
+export async function authenticateMemberAdmin(
+  req: Request,
+  db: Db,
+): Promise<MemberAdminContext> {
+  const token = bearerToken(req);
+  if (!token) throw unauthorized('Sesi admin diperlukan');
+
+  const user = await db.getUser(token);
+  const email = (user?.email ?? '').trim().toLowerCase();
+  if (!user || !email) throw unauthorized('Sesi tidak valid atau kedaluwarsa');
+
+  const role = await db.rpc<string>('member_admin_peran', { p_aktor: email });
+  if (typeof role !== 'string' || !MEMBER_ADMIN_ROLES.includes(role as MemberAdminRole)) {
+    throw forbidden('Akun bukan admin anggota aktif');
+  }
+  return { email, role: role as MemberAdminRole };
 }

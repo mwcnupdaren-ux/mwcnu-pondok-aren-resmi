@@ -245,6 +245,8 @@
           nia: p.nia || '',
           status: p.status || 'pending',
           issued_at: p.issued_at || null,
+          signers: p.signers || null,
+          created_at: p.created_at || null,
           wadah: p.wadah || '',
           tingkat: p.tingkat || '',
           ranting: p.ranting || '',
@@ -274,6 +276,11 @@
       prefer: 'return=representation'
     });
     if (!rows || !rows.length) {
+      /* PATCH 0 baris bisa berarti profil belum ada ATAU ditolak RLS (status
+         sudah verified/ditolak). Periksa dulu sebelum POST agar tidak salah
+         membuat baris baru (409) dan tidak menimpa data terkunci. */
+      var ada = await request('/rest/v1/profiles?id=eq.' + encodeURIComponent(s.user.id) + '&select=id', { auth: true });
+      if (ada && ada.length) throw new Error('Data terkunci karena kartu sudah diverifikasi atau ditolak. Hubungi sekretariat untuk perbaikan data.');
       rows = await request('/rest/v1/profiles', {
         method: 'POST',
         body: Object.assign({ id: s.user.id, email: s.user.email || '' }, patch),
@@ -678,6 +685,7 @@
   function authError(raw) {
     var m = String(raw || '').toLowerCase();
     if (!m) return 'Terjadi kendala saat menghubungi server. Periksa koneksi internet lalu coba lagi.';
+    if (m.indexOf('terkunci') > -1) return 'Data terkunci karena kartu sudah diverifikasi atau ditolak. Hubungi sekretariat untuk perbaikan data.';
     if (m.indexOf('email not confirmed') > -1 || m.indexOf('email_not_confirmed') > -1 || m.indexOf('not confirmed') > -1)
       return 'Email Anda belum dikonfirmasi. Buka tautan konfirmasi di email (cek juga folder Spam), lalu masuk kembali. Belum menerima email? Ketuk “Kirim ulang email konfirmasi”.';
     if (m.indexOf('email_already_confirmed') > -1 || m.indexOf('already confirmed') > -1)

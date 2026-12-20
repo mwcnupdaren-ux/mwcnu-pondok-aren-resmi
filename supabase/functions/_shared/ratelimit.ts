@@ -36,6 +36,8 @@ export const POLICIES: Record<string, LimitPolicy> = {
   // Inbox admin pendaftaran layanan (Bearer JWT staf CMS).
   'layanan-admin-baca': { limit: 120, windowSeconds: 60 },
   'layanan-admin-tulis': { limit: 30, windowSeconds: 60 },
+  // Admin anggota (tambah manual & ubah email) — jalur tulis sensitif.
+  'anggota-admin-tulis': { limit: 20, windowSeconds: 60 },
 };
 
 export function policy(name: string): LimitPolicy {

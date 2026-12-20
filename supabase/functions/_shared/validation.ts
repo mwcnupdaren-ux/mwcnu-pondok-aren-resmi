@@ -230,6 +230,88 @@ export function statusLayanan(jenis: string, value: unknown): string {
   return s;
 }
 
+/** Daftar kelurahan/ranting PRNU — harus selaras dengan profile_prnu() di DB. */
+export const RANTING_PRNU = [
+  'Pondok Aren',
+  'Jurangmangu Barat',
+  'Jurangmangu Timur',
+  'Pondok Betung',
+  'Pondok Karya',
+  'Pondok Jaya',
+  'Pondok Pucung',
+  'Pondok Kacang Barat',
+  'Pondok Kacang Timur',
+  'Parigi Baru',
+  'Parigi Lama',
+];
+
+/** Tanggal lahir opsional berformat YYYY-MM-DD dan tanggal kalender yang sah. */
+export function tanggalLahir(value: unknown): string {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'string') throw badRequest('Tanggal lahir tidak valid');
+  const s = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw badRequest('Tanggal lahir tidak valid');
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    y < 1900 || y > 2100 ||
+    dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d
+  ) {
+    throw badRequest('Tanggal lahir tidak valid');
+  }
+  return s;
+}
+
+export interface AnggotaFields {
+  nama: string;
+  hp: string;
+  jk: string;
+  wadah: string;
+  tempat_lahir: string;
+  tanggal_lahir: string;
+  alamat: string;
+  tingkat: string;
+  ranting: string;
+  pekerjaan: string;
+}
+
+/**
+ * Validasi & normalisasi 10 kolom data diri anggota (form admin / Edge).
+ * Aturan wilayah selaras dengan profile_prnu() dan guard di panel admin.
+ */
+export function anggotaFields(body: Record<string, unknown>): AnggotaFields {
+  const nama = text(body.nama, 'Nama', 2, 120);
+
+  const hp = optionalText(body.hp, 'Nomor HP', 1, 30).replace(/[\s().-]/g, '');
+  if (hp !== '' && !/^\+?[0-9]{8,15}$/.test(hp)) throw badRequest('Nomor HP tidak valid');
+
+  const jk = optionalText(body.jk, 'Jenis kelamin', 1, 20);
+  if (jk !== '' && jk !== 'Laki-laki' && jk !== 'Perempuan') {
+    throw badRequest('Jenis kelamin tidak valid');
+  }
+
+  const wadah = optionalText(body.wadah, 'Wadah khidmah', 1, 40);
+  const tempat_lahir = optionalText(body.tempat_lahir, 'Tempat lahir', 1, 100);
+  const tanggal_lahir = tanggalLahir(body.tanggal_lahir);
+  const alamat = optionalText(body.alamat, 'Alamat', 1, 300);
+  const pekerjaan = optionalText(body.pekerjaan, 'Pekerjaan', 1, 120);
+
+  const tingkat = optionalText(body.tingkat, 'Asal wilayah', 1, 20).toUpperCase();
+  if (tingkat !== '' && tingkat !== 'MWCNU' && tingkat !== 'PRNU') {
+    throw badRequest('Asal wilayah tidak valid');
+  }
+  let ranting = optionalText(body.ranting, 'Ranting', 1, 80);
+  if (tingkat === 'PRNU') {
+    const cocok = RANTING_PRNU.find((r) => r.toLowerCase() === ranting.toLowerCase());
+    if (!cocok) throw badRequest('Ranting tidak valid');
+    ranting = cocok;
+  } else {
+    ranting = '';
+  }
+
+  return { nama, hp, jk, wadah, tempat_lahir, tanggal_lahir, alamat, tingkat, ranting, pekerjaan };
+}
+
 export const isUuid = (value: unknown): boolean => UUID_RE.test(asText(value).trim());
 export const isNomorTiket = (value: unknown): boolean => NOMOR_RE.test(asText(value).trim().toUpperCase());
 export const isSecret = (value: unknown): boolean =>

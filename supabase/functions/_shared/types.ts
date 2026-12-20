@@ -23,6 +23,16 @@ export interface LayananStaffContext {
   role: LayananRole;
 }
 
+/** Peran CMS (public.staff) yang boleh mengelola akun anggota via member-admin. */
+export type MemberAdminRole = 'super_admin' | 'admin';
+
+export const MEMBER_ADMIN_ROLES: MemberAdminRole[] = ['super_admin', 'admin'];
+
+export interface MemberAdminContext {
+  email: string;
+  role: MemberAdminRole;
+}
+
 /** Kredensial tiket pemohon: nomor publik + secret (hanya hash disimpan). */
 export interface TicketCredential {
   nomor: string;

@@ -1328,6 +1328,142 @@ async function viewStaff() {
   $('#sf').onsubmit = async function (e) { e.preventDefault(); var em = $('#se').value.trim().toLowerCase(), role = $('#sr').value, prnu = $('#sprnu').value, konsul = $('#sk').value || null; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Email tidak valid.', 1); if (role === 'pengurus' && !prnu) return toast('Pilih ranting yang menjadi wilayah verifikasi.', 1); try { var r2 = await sb.from('staff').insert({ email: em, nama: $('#sn').value.trim(), role: role, prnu: role === 'pengurus' ? prnu : null, konsultasi_role: konsul }).select('email').single(); if (r2.error) throw r2.error; toast('Pengelola ditambahkan' + (konsul ? ' dengan akses Konsultasi.' : '.')); viewStaff(); } catch (er) { toast(errMsg(er), 1); } };
   $$('[data-rm]').forEach(function (b) { b.onclick = async function () { if (!confirm('Hapus pengelola ' + b.getAttribute('data-rm') + '?')) return; var email = b.getAttribute('data-rm'), person = S.staff.filter(function (x) { return x.email === email; })[0]; if (person && person.role === 'super_admin' && S.staff.filter(function (x) { return x.role === 'super_admin'; }).length < 2) { toast('Super Admin terakhir tidak dapat dihapus.', 1); return; } try { var r2 = await sb.from('staff').delete().eq('email', email); if (r2.error) throw r2.error; toast('Dihapus.'); viewStaff(); } catch (er) { toast(errMsg(er), 1); } }; });
 }
+/* ---------- Admin anggota: ubah data diri, tambah manual, ubah email ---------- */
+var MEMBER_WADAH = ['MWCNU','Jama’ah','GP Ansor','Fatayat NU','IPNU','IPPNU'];
+var MEMBER_FN = ((window.MWC_CFG || {}).supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/member-admin';
+function memberCheck(p) {
+  var miss = [], req = [['nama','nama lengkap'],['hp','nomor HP'],['jk','jenis kelamin'],['wadah','wadah khidmah'],['tempat_lahir','tempat lahir'],['tanggal_lahir','tanggal lahir'],['alamat','alamat'],['tingkat','asal pengurus / anggota']];
+  req.forEach(function (x) { if (!String((p && p[x[0]]) || '').trim()) miss.push(x[1]); });
+  var tk = String((p && p.tingkat) || '').trim().toUpperCase();
+  if (tk && tk !== 'MWCNU' && tk !== 'PRNU') miss.push('asal pengurus / anggota (harus MWCNU atau PRNU)');
+  if (tk === 'PRNU') {
+    var rt = String((p && p.ranting) || '').trim();
+    if (!rt) miss.push('kelurahan / ranting');
+    else if ((RT || []).indexOf(rt) < 0) miss.push('kelurahan / ranting (tidak dikenal)');
+  }
+  return { ok: !miss.length, missing: miss };
+}
+async function memberAdminApi(body) {
+  var cfg = window.MWC_CFG || {};
+  var sr = await sb.auth.getSession();
+  var session = sr && sr.data && sr.data.session;
+  if (!session || !session.access_token) throw new Error('Sesi Anda berakhir. Silakan masuk kembali.');
+  var res;
+  try {
+    res = await fetch(MEMBER_FN, {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'apikey': cfg.supabaseKey, 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify(body || {})
+    });
+  } catch (e) { throw new Error('Koneksi ke layanan anggota gagal. Periksa jaringan lalu coba lagi.'); }
+  var json = {};
+  try { json = await res.json(); } catch (e) {}
+  if (res.status === 401) throw new Error('Sesi Anda berakhir atau tidak valid. Silakan masuk kembali.');
+  if (res.status === 403) throw new Error((json && json.message) || 'Akses ditolak. Peran Anda tidak berwenang.');
+  if (res.status === 429) {
+    var ra = json && json.details && json.details.retry_after;
+    throw new Error('Terlalu banyak permintaan. Coba lagi' + (ra ? ' dalam ' + ra + ' detik.' : ' sebentar lagi.'));
+  }
+  if (!res.ok || !(json && json.ok === true)) throw new Error((json && (json.message || json.error)) || ('Permintaan gagal (' + res.status + ').'));
+  return json.data;
+}
+function memberSelect(id, opts, val) {
+  val = val == null ? '' : String(val);
+  var list = opts.map(function (o) { return { v: String(o[0]), l: String(o[1]) }; });
+  var match = val ? list.filter(function (o) { return o.v.toLowerCase() === val.toLowerCase(); })[0] : null;
+  if (match) val = match.v;
+  else if (val) list.push({ v: val, l: val });
+  return '<select class="in" id="' + id + '">' + list.map(function (o) { return '<option value="' + esc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + esc(o.l) + '</option>'; }).join('') + '</select>';
+}
+function openMemberDialog(p, isAdd, afterSave) {
+  p = p || {};
+  var old = document.querySelector('.tbl-backdrop'); if (old) old.remove();
+  var admin = isAdmin();
+  var statusLabel = { verified: 'Terverifikasi', pending: 'Menunggu', rejected: 'Ditolak' }[p.status] || p.status || '—';
+  var foto = safeMediaURL(p.foto_url || '');
+  var meta = isAdd
+    ? '<p class="tbl-hint">Akun login dibuat otomatis dengan email terkonfirmasi. Anggota dapat masuk atau mengatur kata sandi lewat “Lupa kata sandi” di halaman Kartu Anggota.</p>'
+    : '<p class="tbl-hint">Status: <b>' + esc(statusLabel) + '</b> · NIA: <b>' + esc(p.nia || 'belum terbit') + '</b>' +
+      (p.verified_by ? ' · Diverifikasi oleh ' + esc(p.verified_by) : '') +
+      (p.issued_at ? ' · Terbit ' + esc(new Date(p.issued_at).toLocaleDateString('id-ID')) : '') +
+      (foto ? ' · <a href="' + esc(foto) + '" target="_blank" rel="noopener">Lihat foto</a>' : '') + '</p>';
+  var jkOpts = [['','Pilih'],['Laki-laki','Laki-laki'],['Perempuan','Perempuan']];
+  var wadahOpts = [['','Pilih']].concat(MEMBER_WADAH.map(function (x) { return [x, x]; }));
+  var tingkatOpts = [['','Pilih'],['MWCNU','MWCNU (Kecamatan Pondok Aren)'],['PRNU','PRNU / Ranting (Kelurahan)']];
+  var rtOpts = [['','Pilih kelurahan']].concat((RT || []).map(function (n) { return [n, n]; }));
+  var wrap = document.createElement('div');
+  wrap.className = 'tbl-backdrop';
+  wrap.innerHTML = '<div class="tbl-dialog" role="dialog" aria-modal="true" aria-labelledby="memTitle">' +
+    '<div class="tbl-head"><h3 id="memTitle">' + (isAdd ? 'Tambah anggota' : 'Data diri anggota') + '</h3><button type="button" class="tbl-x" data-mem-cancel aria-label="Tutup">&times;</button></div>' +
+    meta +
+    '<label class="tbl-fld">Nama lengkap *<input class="in" id="mem-nama" maxlength="120" value="' + esc(p.nama || '') + '"></label>' +
+    '<div class="tbl-row"><label class="tbl-fld">Email *<input class="in" id="mem-email" type="email" maxlength="254" value="' + esc(p.email || '') + '"' + (!isAdd && !admin ? ' readonly' : '') + '></label>' +
+    '<label class="tbl-fld">Nomor HP / WhatsApp<input class="in" id="mem-hp" type="tel" maxlength="30" value="' + esc(p.hp || '') + '"></label></div>' +
+    '<div class="tbl-row"><label class="tbl-fld">Jenis kelamin' + memberSelect('mem-jk', jkOpts, p.jk || '') + '</label>' +
+    '<label class="tbl-fld">Wadah khidmah' + memberSelect('mem-wadah', wadahOpts, p.wadah || '') + '</label></div>' +
+    '<div class="tbl-row"><label class="tbl-fld">Tempat lahir<input class="in" id="mem-tl" maxlength="100" value="' + esc(p.tempat_lahir || '') + '"></label>' +
+    '<label class="tbl-fld">Tanggal lahir<input class="in" id="mem-tgl" type="date" value="' + esc(String(p.tanggal_lahir || '').slice(0, 10)) + '"></label></div>' +
+    '<label class="tbl-fld">Alamat<textarea class="in" id="mem-al" rows="2" maxlength="300">' + esc(p.alamat || '') + '</textarea></label>' +
+    '<div class="tbl-row"><label class="tbl-fld">Asal pengurus / anggota' + memberSelect('mem-tingkat', tingkatOpts, p.tingkat || '') + '</label>' +
+    '<label class="tbl-fld" id="mem-rt-w">Kelurahan / ranting' + memberSelect('mem-rt', rtOpts, p.ranting || '') + '</label></div>' +
+    '<label class="tbl-fld">Pekerjaan<input class="in" id="mem-kerja" maxlength="120" value="' + esc(p.pekerjaan || '') + '"></label>' +
+    (!isAdd && !admin ? '<small class="tbl-note">Perubahan email login hanya dapat dilakukan admin MWC.</small>' : '') +
+    '<small class="tbl-note">Nama dan email wajib diisi. Data lain wajib lengkap sebelum verifikasi. NIA hanya terbit untuk anggota terverifikasi dengan asal wilayah MWCNU atau PRNU beserta ranting yang valid.</small>' +
+    '<div class="tbl-actions"><button type="button" class="btn o" data-mem-cancel>Batal</button><button type="button" class="btn g" id="mem-save">' + (isAdd ? 'Tambah anggota' : 'Simpan perubahan') + '</button></div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  var namaIn = $('#mem-nama', wrap);
+  function close() { wrap.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+  $$('[data-mem-cancel]', wrap).forEach(function (b) { b.addEventListener('click', close); });
+  var tk = $('#mem-tingkat', wrap), rtWrap = $('#mem-rt-w', wrap);
+  function syncRt() { rtWrap.style.display = tk.value === 'PRNU' ? '' : 'none'; }
+  tk.addEventListener('change', syncRt); syncRt();
+  namaIn.focus(); namaIn.select();
+  $('#mem-save', wrap).addEventListener('click', async function () {
+    var btn = this;
+    function val(id) { var e = $('#' + id, wrap); return e ? String(e.value || '').trim() : ''; }
+    var tingkat = val('mem-tingkat');
+    var data = {
+      nama: val('mem-nama'), hp: val('mem-hp'), jk: val('mem-jk'), wadah: val('mem-wadah'),
+      tempat_lahir: val('mem-tl'), tanggal_lahir: val('mem-tgl') || null, alamat: val('mem-al'),
+      tingkat: tingkat, ranting: tingkat === 'PRNU' ? val('mem-rt') : '', pekerjaan: val('mem-kerja')
+    };
+    var email = val('mem-email').toLowerCase();
+    if (!isAdd && p.nia && (data.tingkat !== String(p.tingkat || '') || data.ranting !== String(p.ranting || '')))
+      return toast('Asal wilayah tidak dapat diubah karena NIA sudah terbit. Hubungi admin untuk koreksi.', 1);
+    if (!data.nama) return toast('Nama lengkap wajib diisi.', 1);
+    if (data.nama.length < 2) return toast('Nama lengkap minimal 2 karakter.', 1);
+    if (isAdd && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Email tidak valid.', 1);
+    if (!isAdd && email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Email tidak valid.', 1);
+    if (data.hp && !/^\d{9,15}$/.test(data.hp.replace(/\D/g, ''))) return toast('Nomor HP tampak tidak valid.', 1);
+    if (data.tanggal_lahir && !/^\d{4}-\d{2}-\d{2}$/.test(data.tanggal_lahir)) return toast('Tanggal lahir tidak valid.', 1);
+    if (tingkat === 'PRNU' && !data.ranting) return toast('Pilih kelurahan / ranting.', 1);
+    btn.disabled = true;
+    try {
+      if (isAdd) {
+        await memberAdminApi(Object.assign({ action: 'tambah', email: email }, data));
+        close();
+        toast('Anggota ditambahkan. Akun login dibuat dengan email terkonfirmasi — anggota dapat memakai “Lupa kata sandi” untuk mengatur kata sandi.');
+        if (afterSave) afterSave();
+        return;
+      }
+      var up = await sb.from('profiles').update(data).eq('id', p.id).select('id').single();
+      if (up.error) throw up.error;
+      var oldEmail = String(p.email || '').trim().toLowerCase();
+      var mailChanged = admin && email && email !== oldEmail;
+      if (mailChanged) {
+        try { await memberAdminApi({ action: 'ubah_email', id: p.id, email: email }); }
+        catch (ee) { close(); toast('Data anggota tersimpan, tetapi email belum berubah: ' + errMsg(ee), 1); if (afterSave) afterSave(); return; }
+      }
+      close();
+      toast(mailChanged ? 'Data diri dan email anggota tersimpan.' : 'Data diri anggota tersimpan.');
+      if (afterSave) afterSave();
+    } catch (er) { btn.disabled = false; toast('Gagal menyimpan: ' + errMsg(er), 1); }
+  });
+}
 async function viewMembers(status) {
   if (!canMembers()) return noAccess();
   if (!isAdmin() && S.me.role !== 'pengurus' && S.me.role !== 'editor') return noAccess();
@@ -1340,9 +1476,10 @@ async function viewMembers(status) {
   if (r.error) return toast(errMsg(r.error), 1);
   var list = r.data || [], total = r.count == null ? list.length : r.count, pages = Math.max(1, Math.ceil(total / PAGE));
   var chip = function (s) { return '<span class="chip' + (s === 'verified' ? '' : s === 'rejected' ? ' x' : '') + '">' + ({verified:'Terverifikasi',pending:'Menunggu',rejected:'Ditolak'}[s] || s) + '</span>'; };
-  shell('Anggota & Verifikasi NIA', 'members', '<div class="note">Alur: <b>Verifikasi</b> → <b>Terbitkan NIA</b>. NIA diterbitkan server dan tidak dapat diubah setelah terbit. Pengurus hanya melihat anggota di wilayahnya (atur kolom <code>prnu</code> di menu Pengelola).</div><div class="panel"><div class="bar"><input type="search" id="mq" placeholder="Cari nama, email, NIA, HP…" value="' + '"><select id="mf"><option value="">Semua status</option><option value="pending"' + (status === 'pending' ? ' selected' : '') + '>Menunggu</option><option value="verified"' + (status === 'verified' ? ' selected' : '') + '>Terverifikasi</option><option value="rejected"' + (status === 'rejected' ? ' selected' : '') + '>Ditolak</option></select><span class="chip">' + total + ' anggota</span></div>' +
+  shell('Anggota & Verifikasi NIA', 'members', '<div class="note">Alur: <b>Verifikasi</b> → <b>Terbitkan NIA</b>. NIA diterbitkan server dan tidak dapat diubah setelah terbit. Pengurus hanya melihat anggota di wilayahnya (atur kolom <code>prnu</code> di menu Pengelola). Data diri wajib lengkap sebelum verifikasi; NIA hanya terbit untuk wilayah MWCNU atau PRNU dengan ranting valid.</div><div class="panel"><div class="bar"><input type="search" id="mq" placeholder="Cari nama, email, NIA, HP…" value="' + '"><select id="mf"><option value="">Semua status</option><option value="pending"' + (status === 'pending' ? ' selected' : '') + '>Menunggu</option><option value="verified"' + (status === 'verified' ? ' selected' : '') + '>Terverifikasi</option><option value="rejected"' + (status === 'rejected' ? ' selected' : '') + '>Ditolak</option></select><span class="chip">' + total + ' anggota</span>' + (isAdmin() ? '<button class="btn g s" id="madd" type="button">Tambah anggota</button>' : '') + '</div>' +
     (list.length ? '<table><thead><tr><th>Anggota</th><th class="hm">Kontak</th><th>NIA</th><th>Status</th><th></th></tr></thead><tbody>' +
     list.map(function (p) { return '<tr><td class="t"><b>' + esc(p.nama || '(tanpa nama)') + '</b><small>' + esc(p.email || '') + (p.ranting ? ' · PRNU ' + esc(p.ranting) : (p.tingkat ? ' · ' + esc(p.tingkat) : '')) + '</small></td><td class="hm">' + esc(p.hp || '—') + '</td><td>' + esc(p.nia || '—') + '</td><td>' + chip(p.status) + '</td><td class="a">' +
+      '<button class="act" data-edit="' + p.id + '">Detail</button>' +
       (p.status !== 'verified' ? '<button class="act" data-vfy="' + p.id + '">Verifikasi</button>' : '') +
       (p.status === 'verified' && !p.nia ? '<button class="act" data-nia="' + p.id + '">Terbitkan NIA</button>' : '') +
       (p.status !== 'rejected' && (isAdmin() || S.me.role === 'pengurus' || S.me.role === 'editor') ? '<button class="act" data-rej="' + p.id + '">Tolak</button>' : '') +
@@ -1352,16 +1489,28 @@ async function viewMembers(status) {
   var q = $('#mq'), f = $('#mf');
   function filt() { var t = q.value.toLowerCase(); $$('tbody tr').forEach(function (tr) { tr.style.display = !t || tr.textContent.toLowerCase().indexOf(t) > -1 ? '' : 'none'; }); }
   q.addEventListener('input', filt); f.onchange = function () { S.memPage = 0; location.hash = '#/members' + (f.value ? '?status=' + encodeURIComponent(f.value) : ''); viewMembers(f.value); };
+  var addBtn = $('#madd');
+  if (addBtn) addBtn.addEventListener('click', function () { openMemberDialog(null, true, function () { viewMembers(status); }); });
+  function byId(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   $('.main').addEventListener('click', async function (e) {
     var pg = e.target.closest('[data-pg]');
     if (pg) { S.memPage = Math.max(0, +pg.getAttribute('data-pg')); return viewMembers(status); }
+    var ed = e.target.closest('[data-edit]');
+    if (ed) { var pe = byId(ed.getAttribute('data-edit')); if (pe) return openMemberDialog(pe, false, function () { viewMembers(status); }); return; }
     var b = e.target.closest('[data-vfy],[data-rej],[data-pnd],[data-nia]'); if (!b) return;
     var id = b.getAttribute('data-vfy') || b.getAttribute('data-rej') || b.getAttribute('data-pnd') || b.getAttribute('data-nia');
+    var row = byId(id);
     try {
       if (b.hasAttribute('data-nia')) {
+        var nc = memberCheck(row);
+        if (!nc.ok) return toast('Data belum lengkap untuk menerbitkan NIA: ' + nc.missing.join(', ') + '. Klik Detail untuk melengkapi.', 1);
         if (!confirm('Terbitkan nomor induk untuk anggota ini? Nomor tidak dapat diubah setelah terbit.')) return;
         var rn = await sb.rpc('issue_nia_verified', { p_id: id }); if (rn.error) throw rn.error;
         toast('NIA diterbitkan: ' + rn.data + '.'); return viewMembers(status);
+      }
+      if (b.hasAttribute('data-vfy')) {
+        var vc = memberCheck(row);
+        if (!vc.ok) return toast('Data belum lengkap untuk verifikasi: ' + vc.missing.join(', ') + '. Klik Detail untuk melengkapi.', 1);
       }
       var st = b.hasAttribute('data-vfy') ? 'verified' : b.hasAttribute('data-rej') ? 'rejected' : 'pending';
       var r2 = await sb.from('profiles').update({ status: st }).eq('id', id).select('id').single(); if (r2.error) throw r2.error;
