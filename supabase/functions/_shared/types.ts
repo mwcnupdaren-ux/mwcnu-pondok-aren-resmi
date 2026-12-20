@@ -13,6 +13,16 @@ export interface StaffContext {
   role: Role;
 }
 
+/** Peran CMS (public.staff) yang boleh membuka inbox pendaftaran layanan. */
+export type LayananRole = 'super_admin' | 'admin' | 'pengurus' | 'editor';
+
+export const LAYANAN_ROLES: LayananRole[] = ['super_admin', 'admin', 'pengurus', 'editor'];
+
+export interface LayananStaffContext {
+  email: string;
+  role: LayananRole;
+}
+
 /** Kredensial tiket pemohon: nomor publik + secret (hanya hash disimpan). */
 export interface TicketCredential {
   nomor: string;

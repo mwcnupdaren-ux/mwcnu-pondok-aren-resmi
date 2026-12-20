@@ -135,6 +135,31 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:900px){.att-columns{grid-template-columns:minmax(0,1fr)}.att-scan-panel{max-width:560px}.att-create-form{grid-template-columns:repeat(2,minmax(0,1fr))}.att-create-action{grid-column:1/-1}}
 @media(max-width:600px){.att-event-head{align-items:flex-start;flex-direction:column}.att-create-form{grid-template-columns:minmax(0,1fr)}.att-create-action{grid-column:auto}.att-roster-head{align-items:flex-start;flex-direction:column}.att-manual{grid-template-columns:minmax(0,1fr)}.att-camera-box{aspect-ratio:3/4}}
 
+/* Inbox pendaftaran layanan (majelis taklim & ambulans) */
+.ly-panel{min-width:0}.ly-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.ly-tab{padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:var(--mut);font:600 .84rem var(--fz);text-decoration:none;background:#fff}
+.ly-tab:hover{border-color:#a9cbb6;color:var(--g2)}.ly-tab.on{background:#eaf4ed;border-color:#a9cbb6;color:var(--g2);box-shadow:inset 0 0 0 1px rgba(28,154,97,.12)}
+.ly-toolbar{align-items:center;margin-bottom:10px}.ly-arsip-toggle{display:inline-flex;align-items:center;gap:7px;padding:0 4px;color:var(--mut);font-size:.8rem;font-weight:600;white-space:nowrap}
+.ly-arsip-toggle input{width:16px;height:16px;accent-color:var(--g2)}
+.ly-filter{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.ly-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--mut);font:600 .78rem var(--fs);cursor:pointer}
+.ly-chip span{min-width:18px;padding:1px 5px;border-radius:5px;background:#f0f4f1;color:var(--mut);font-size:.7rem;text-align:center;font-variant-numeric:tabular-nums}
+.ly-chip:hover{border-color:#a9cbb6;color:var(--g2)}.ly-chip.on{background:#eaf4ed;border-color:#a9cbb6;color:var(--g2)}.ly-chip.on span{background:#d7ecdf;color:var(--g2)}
+.ly-table-wrap{width:100%;overflow:auto}.ly-table-wrap table{min-width:680px}.ly-table-wrap td.t small{display:block;margin-top:3px;color:var(--mut);font-size:.76rem}
+.ly-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--mut);font-size:.8rem}
+.ly-detail-head{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:16px}
+.ly-detail-head h3{font-size:1.2rem;margin:5px 0}.ly-detail-head p{margin:0;color:var(--mut);font-size:.86rem}
+.ly-back{font-size:.78rem;font-weight:700;text-decoration:none}.ly-detail-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ly-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-bottom:16px}
+.ly-field{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#fbfcfb;min-width:0}
+.ly-field small{display:block;margin-bottom:4px;color:var(--mut);font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.ly-field b{font-size:.88rem;font-weight:600;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.ly-actions{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:16px}
+.ly-action-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.ly-action-form .fld{flex:1;min-width:200px}
+.ly-action-form select{width:100%;padding:10px 12px;border:1px solid #dbe4de;border-radius:8px;background:#fff}
+.ly-danger{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ly-hint{margin:0;color:var(--mut);font-size:.8rem;line-height:1.55}
+@media(max-width:600px){.ly-detail-head{align-items:flex-start;flex-direction:column}.ly-toolbar .ly-arsip-toggle{width:100%}.ly-action-form{display:grid;grid-template-columns:minmax(0,1fr)}.ly-pager{align-items:flex-start;flex-direction:column}}
+
 /* Article composer: writing first, with organization media kept visible. */
 .article-form{max-width:1040px}
 .article-core,.article-media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}

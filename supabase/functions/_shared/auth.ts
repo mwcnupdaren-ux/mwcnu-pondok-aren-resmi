@@ -16,7 +16,14 @@
 
 import { forbidden, unauthorized } from './errors.ts';
 import type { Db } from './db.ts';
-import { ROLES, type Role, type StaffContext } from './types.ts';
+import {
+  LAYANAN_ROLES,
+  ROLES,
+  type LayananRole,
+  type LayananStaffContext,
+  type Role,
+  type StaffContext,
+} from './types.ts';
 
 export function bearerToken(req: Request): string | null {
   const raw = req.headers.get('authorization') ?? '';
@@ -50,4 +57,29 @@ export function requireRole(ctx: StaffContext, ...allowed: Role[]): void {
       .join('/');
     throw forbidden(`Hanya ${label} yang berwenang`);
   }
+}
+
+/**
+ * Autentikasi pengelola CMS untuk inbox pendaftaran layanan.
+ *
+ * Alur sama dengan authenticateStaff, tetapi peran dibaca dari tabel CMS
+ * public.staff lewat consultation_svc_layanan_peran (peran konsultasi tidak
+ * diubah). Hanya super_admin/pengurus (beserta alias lama admin/editor).
+ */
+export async function authenticateLayananStaff(
+  req: Request,
+  db: Db,
+): Promise<LayananStaffContext> {
+  const token = bearerToken(req);
+  if (!token) throw unauthorized('Sesi pengelola diperlukan');
+
+  const user = await db.getUser(token);
+  const email = (user?.email ?? '').trim().toLowerCase();
+  if (!user || !email) throw unauthorized('Sesi tidak valid atau kedaluwarsa');
+
+  const role = await db.rpc<string>('consultation_svc_layanan_peran', { p_aktor: email });
+  if (typeof role !== 'string' || !LAYANAN_ROLES.includes(role as LayananRole)) {
+    throw forbidden('Akun bukan pengelola layanan aktif');
+  }
+  return { email, role: role as LayananRole };
 }

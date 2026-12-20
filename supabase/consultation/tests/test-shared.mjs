@@ -18,6 +18,7 @@ import {
   isNomorTiket,
   isSecret,
   isUuid,
+  jenisLayanan,
   kategoriKode,
   mime,
   namaFile,
@@ -27,6 +28,7 @@ import {
   secretHash,
   secretTiket,
   slug,
+  statusLayanan,
   statusTiket,
   text,
   ukuranFile,
@@ -43,6 +45,7 @@ import { MemoryLimiter, POLICIES, policy } from '../../functions/_shared/ratelim
 import { guardRateLimit } from '../../functions/_shared/guard.ts';
 import { AppError, errorPayload, mapDbError, tooMany } from '../../functions/_shared/errors.ts';
 import { redact } from '../../functions/_shared/audit.ts';
+import { authenticateLayananStaff } from '../../functions/_shared/auth.ts';
 import {
   clientIp,
   corsHeaders,
@@ -130,6 +133,13 @@ cek('V02w status tiket sah diterima', statusTiket('Menunggu_Review') === 'menung
 tolak('V02x status tiket asing ditolak', () => statusTiket('pending'), 'tidak valid');
 cek('V02y aksi sah diterima', action('LIST', ['list', 'detail']) === 'list');
 tolak('V02z aksi asing ditolak', () => action('hapus', ['list']), 'tidak dikenal');
+cek('V02aa jenis layanan dinormalkan', jenisLayanan(' Majelis ') === 'majelis');
+tolak('V02ab jenis layanan asing ditolak', () => jenisLayanan('lain'), 'tidak valid');
+cek('V02ac status majelis sah dinormalkan', statusLayanan('majelis', ' Diproses ') === 'diproses');
+tolak('V02ad status majelis milik jenis lain ditolak', () => statusLayanan('majelis', 'dihubungi'), 'tidak valid');
+cek('V02ae status ambulans dibatalkan sah', statusLayanan('ambulans', 'dibatalkan') === 'dibatalkan');
+tolak('V02af status ambulans milik jenis lain ditolak', () => statusLayanan('ambulans', 'ditolak'), 'tidak valid');
+tolak('V02ag status layanan dengan jenis asing ditolak', () => statusLayanan('lain', 'baru'), 'tidak valid');
 
 // ============ V03: lampiran ============
 console.log('=== V03 lampiran ===');
@@ -204,6 +214,8 @@ const polBaru = [
   ['akun-tulis', 20, 60],
   ['layanan-daftar', 5, 600],
   ['layanan-ambulans', 10, 600],
+  ['layanan-admin-baca', 120, 60],
+  ['layanan-admin-tulis', 30, 60],
 ];
 cek('R01i kebijakan akun & layanan terdaftar dengan batas konservatif',
   polBaru.every(([nama, limit, win]) => {
@@ -273,6 +285,13 @@ const mapBaru = [
   ['Jumlah jamaah tidak valid', 400, 'Jumlah jamaah tidak valid'],
   ['Lokasi penjemputan wajib diisi', 400, 'Lokasi penjemputan wajib diisi'],
   ['Persetujuan privasi wajib diberikan', 400, 'Persetujuan privasi wajib diberikan'],
+  ['Aktor bukan pengelola layanan aktif', 403, 'Akun bukan pengelola layanan aktif'],
+  ['Jenis layanan tidak valid', 400, 'Jenis layanan tidak valid'],
+  ['Status layanan tidak valid', 400, 'Status layanan tidak valid'],
+  ['Data layanan tidak ditemukan', 404, 'Data layanan tidak ditemukan'],
+  ['Data layanan sudah diarsipkan', 409, 'Data layanan sudah diarsipkan'],
+  ['Data layanan belum final sehingga belum dapat diarsipkan', 409, 'Data layanan belum final sehingga belum dapat diarsipkan atau dihapus'],
+  ['Data layanan belum final sehingga tidak dapat dihapus', 409, 'Data layanan belum final sehingga belum dapat diarsipkan atau dihapus'],
 ];
 const salahMap = [];
 for (const [msg, status, safe] of mapBaru) {
@@ -368,6 +387,38 @@ const err500 = await serve(new Request('https://x/', { method: 'POST' }), allowe
 });
 cek('H01t error tak dikenal -> 500 generik', err500.status === 500 && !JSON.stringify(await err500.json()).includes('postgres://'));
 
+// ============ L01: autentikasi pengelola inbox layanan (peran CMS) ============
+console.log('=== L01 autentikasi pengelola layanan ===');
+const dbLayanan = (email, role) => ({
+  getUser: async (token) => (token === 'tok-ok' ? { email } : null),
+  rpc: async (fn, args) => {
+    if (fn !== 'consultation_svc_layanan_peran') throw new Error('RPC tak terduga: ' + fn);
+    if (!args || typeof args.p_aktor !== 'string') throw new Error('Aktor tidak dikirim');
+    return args.p_aktor === String(email).toLowerCase() ? role : null;
+  },
+});
+const reqLayanan = (token) => new Request('https://x/', {
+  method: 'POST',
+  headers: token ? { authorization: 'Bearer ' + token } : {},
+});
+const cekTolakAuth = async (label, fn, status) => {
+  try {
+    await fn();
+    cek(label + ' (harusnya ditolak)', false, 'tidak melempar');
+  } catch (e) {
+    cek(label, e instanceof AppError && e.status === status, String(e?.status) + ' ' + String(e?.message ?? e));
+  }
+};
+await cekTolakAuth('L01a tanpa Bearer ditolak 401', () => authenticateLayananStaff(reqLayanan(null), dbLayanan('admin@uji.id', 'super_admin')), 401);
+await cekTolakAuth('L01b token tidak valid ditolak 401', () => authenticateLayananStaff(reqLayanan('salah'), dbLayanan('admin@uji.id', 'super_admin')), 401);
+const ctxLay = await authenticateLayananStaff(reqLayanan('tok-ok'), dbLayanan('Admin@Uji.ID', 'pengurus'));
+cek('L01c pengelola sah mendapat email lowercase & peran dari database',
+  ctxLay.email === 'admin@uji.id' && ctxLay.role === 'pengurus', JSON.stringify(ctxLay));
+await cekTolakAuth('L01d peran di luar daftar layanan ditolak 403',
+  () => authenticateLayananStaff(reqLayanan('tok-ok'), dbLayanan('jurnalis@uji.id', 'jurnalis')), 403);
+await cekTolakAuth('L01e aktor bukan pengelola ditolak 403',
+  () => authenticateLayananStaff(reqLayanan('tok-ok'), dbLayanan('orang@luar.id', null)), 403);
+
 // ============ M01: entrypoint Edge Function dapat dimuat ============
 console.log('=== M01 entrypoint ===');
 const ENTRYPOINTS = [
@@ -380,6 +431,8 @@ const ENTRYPOINTS = [
   'consultation-review',
   'consultation-publication',
   'consultation-attachment',
+  'service-registration',
+  'service-registration-admin',
 ];
 for (const nama of ENTRYPOINTS) {
   try {

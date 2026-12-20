@@ -26,10 +26,23 @@ const expectErr = async (label, sql, need = "") => {
 };
 const ok = (label, cond, info = "") => { console.log((cond ? "OK   " : "GAGAL ") + label + (cond ? "" : " " + info)); if (!cond) process.exitCode = 1; };
 
-// Stub auth.jwt() & auth.users — hanya untuk PGlite (Supabase memilikinya bawaan)
+// Stub auth.jwt() & auth.users - hanya untuk PGlite (Supabase memilikinya bawaan)
 await db.exec(`create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key);
-create or replace function auth.jwt() returns json language sql as $$ select null::json $$;`);
+create or replace function auth.jwt() returns json language sql as $$ select null::json $$;
+create table if not exists public.staff (
+  email text primary key,
+  role text not null,
+  nama text
+);`);
+// Stub pengelola CMS untuk uji otorisasi inbox layanan (010). Di Supabase
+// tabel public.staff disediakan oleh supabase/schema.sql.
+await db.exec(`insert into public.staff (email, role, nama) values
+  ('admin@uji.id', 'super_admin', 'Admin Uji'),
+  ('pengurus@uji.id', 'pengurus', 'Pengurus Uji'),
+  ('jurnalis@uji.id', 'jurnalis', 'Jurnalis Uji'),
+  ('ustadz@uji.id', 'ustadz', 'Ustadz Uji')
+  on conflict (email) do nothing;`);
 
 // ====== T01: migrasi 001-003 berurutan + idempotensi
 console.log("=== T01 migrasi berurutan & idempotensi ===");
@@ -43,6 +56,7 @@ if (await run("001_foundation", "consultation_001_foundation.sql")) {
         await run("006_security_hardening", "consultation_006_security_hardening.sql");
         await run("008_akun_warga", "consultation_008_akun_warga.sql");
         await run("009_pendaftaran_layanan", "consultation_009_pendaftaran_layanan.sql");
+        await run("010_inbox_layanan", "consultation_010_inbox_layanan.sql");
         for (const ulang of [
           ["001 ulang", "consultation_001_foundation.sql"],
           ["002 ulang", "consultation_002_tables.sql"],
@@ -52,6 +66,7 @@ if (await run("001_foundation", "consultation_001_foundation.sql")) {
           ["006 ulang", "consultation_006_security_hardening.sql"],
           ["008 ulang", "consultation_008_akun_warga.sql"],
           ["009 ulang", "consultation_009_pendaftaran_layanan.sql"],
+          ["010 ulang", "consultation_010_inbox_layanan.sql"],
         ]) await run(ulang[0], ulang[1]);
       }
     }
@@ -1249,30 +1264,290 @@ ok("T33ag 2 RPC layanan hanya dapat dieksekusi service_role", aclLayananOk);
 await roleDeny("T33ah anon tidak dapat memanggil RPC pendaftaran layanan", "anon",
   "select public.consultation_svc_minta_ambulans('Uji','081234567890','Lokasi uji','','',true,'web','uji-ref-0001');");
 
-// ====== T34: rollback 009 & 008 (transaksional, hanya objek migrasi baru)
-console.log("=== T34 rollback 008/009 ===");
+// ====== T34: inbox layanan (010) - otorisasi, daftar, detail, status, arsip, hapus, audit, ACL
+console.log("=== T34 inbox pendaftaran layanan ===");
+const lay = async (sql) => (await q(sql))[0].r;
+const layDaftar = async (aktor, jenis, o = {}) => {
+  const args = [`p_aktor=>'${aktor}'`, `p_jenis=>'${jenis}'`];
+  if ("status" in o) args.push("p_status=>" + (o.status === null ? "null" : `'${o.status}'`));
+  if ("cari" in o) args.push("p_cari=>" + (o.cari === null ? "null" : `'${o.cari}'`));
+  if ("limit" in o) args.push("p_limit=>" + o.limit);
+  if ("offset" in o) args.push("p_offset=>" + o.offset);
+  if ("arsip" in o) args.push("p_arsip=>" + o.arsip);
+  return lay(`select public.consultation_svc_layanan_daftar(${args.join(", ")}) as r`);
+};
+const layDetail = (aktor, jenis, id) => lay(`select public.consultation_svc_layanan_detail('${aktor}','${jenis}','${id}') as r`);
+const layStatus = (aktor, jenis, id, status) => lay(`select public.consultation_svc_layanan_status('${aktor}','${jenis}','${id}','${status}') as r`);
+const layArsip = (aktor, jenis, id, arsip) => lay(`select public.consultation_svc_layanan_arsip('${aktor}','${jenis}','${id}',${arsip}) as r`);
+const layHapus = (aktor, jenis, id) => lay(`select public.consultation_svc_layanan_hapus('${aktor}','${jenis}','${id}') as r`);
+const layAudit = async (jenis, id) => q(`select id, aktor, peran, aksi, jenis, data_id, detail::text d
+  from public.layanan_admin_audit where jenis='${jenis}' and data_id='${id}' order by id`);
+
+const auditTbl = (await q(`select rowsecurity from pg_tables where schemaname='public' and tablename='layanan_admin_audit'`))[0];
+ok("T34a tabel audit inbox layanan ada + RLS aktif", !!auditTbl && auditTbl.rowsecurity === true, JSON.stringify(auditTbl));
+const polAudit = await q("select policyname from pg_policies where schemaname='public' and tablename='layanan_admin_audit'");
+ok("T34b tabel audit inbox layanan 0 policy (deny default)", polAudit.length === 0, JSON.stringify(polAudit));
+const kolomArsip0 = (await q(`select count(*)::int n from information_schema.columns
+  where table_schema='public' and table_name in ('majelis_registrations','ambulance_requests')
+    and column_name in ('diarsipkan_at','diarsipkan_oleh')`))[0].n;
+ok("T34c kolom arsip ditambahkan ke 2 tabel layanan", kolomArsip0 === 4, String(kolomArsip0));
+
+// Otorisasi peran CMS (public.staff) - bukan peran konsultasi
+ok("T34d peran super_admin dikenali", (await q("select public.consultation_svc_layanan_peran(' Admin@Uji.ID ') r"))[0].r === "super_admin");
+ok("T34e peran pengurus dikenali", (await q("select public.consultation_svc_layanan_peran('pengurus@uji.id') r"))[0].r === "pengurus");
+await expectErr("T34f peran jurnalis ditolak membuka inbox layanan",
+  "select public.consultation_svc_layanan_peran('jurnalis@uji.id');", "Aktor bukan pengelola layanan aktif");
+await expectErr("T34g peran ustadz ditolak membuka inbox layanan",
+  "select public.consultation_svc_layanan_peran('ustadz@uji.id');", "Aktor bukan pengelola layanan aktif");
+await expectErr("T34h aktor tak terdaftar ditolak",
+  "select public.consultation_svc_layanan_peran('orang@luar.id');", "Aktor bukan pengelola layanan aktif");
+await expectErr("T34i aktor kosong ditolak",
+  "select public.consultation_svc_layanan_peran('  ');", "Aktor wajib diisi");
+
+// Daftar majelis: item tanpa HP lengkap, hitungan status, filter, cari, paginasi
+const nMajAktif = (await q("select count(*)::int n from public.majelis_registrations where diarsipkan_at is null"))[0].n;
+const listMaj = await layDaftar("admin@uji.id", "majelis");
+ok("T34j daftar majelis memuat semua data aktif + total sesuai",
+  listMaj.jenis_layanan === "majelis" && listMaj.total === nMajAktif &&
+  listMaj.items.length === nMajAktif && listMaj.hitung.semua === nMajAktif &&
+  listMaj.arsip === false && listMaj.limit === 25 && listMaj.offset === 0,
+  JSON.stringify({ total: listMaj.total, n: listMaj.items.length, hitung: listMaj.hitung }));
+ok("T34k daftar memakai hp_masked dan tidak mengembalikan PII lengkap",
+  listMaj.items.every(i => !("hp" in i) && typeof i.hp_masked === "string") &&
+  listMaj.items.some(i => i.id === maj1.id && i.hp_masked === "0812****90") &&
+  !JSON.stringify(listMaj).includes("081234567890"),
+  JSON.stringify(listMaj.items.find(i => i.id === maj1.id)));
+const listDiproses = await layDaftar("admin@uji.id", "majelis", { status: "diproses" });
+ok("T34l filter status diproses hanya mengembalikan data diproses",
+  listDiproses.total === 1 && listDiproses.items.length === 1 && listDiproses.items[0].id === maj1.id,
+  JSON.stringify(listDiproses.items.map(i => i.id)));
+const listCari = await layDaftar("admin@uji.id", "majelis", { cari: "budi" });
+ok("T34m pencarian nama (case-insensitive) menemukan data yang cocok",
+  listCari.total === 1 && listCari.items[0].id === maj1.id, JSON.stringify(listCari.items.map(i => i.nama)));
+const listPage = await layDaftar("admin@uji.id", "majelis", { limit: 2, offset: 1 });
+ok("T34n paginasi limit/offset diterapkan tanpa mengubah total",
+  listPage.total === nMajAktif && listPage.items.length === Math.min(2, Math.max(0, nMajAktif - 1)) &&
+  listPage.limit === 2 && listPage.offset === 1, JSON.stringify({ total: listPage.total, n: listPage.items.length }));
+await expectErr("T34o status majelis tidak dikenal ditolak",
+  `select public.consultation_svc_layanan_daftar('admin@uji.id','majelis','dihubungi');`, "Status layanan tidak valid");
+await expectErr("T34p jenis layanan tidak dikenal ditolak",
+  "select public.consultation_svc_layanan_daftar('admin@uji.id','lain');", "Jenis layanan tidak valid");
+await expectErr("T34q jurnalis ditolak saat memanggil daftar",
+  "select public.consultation_svc_layanan_daftar('jurnalis@uji.id','majelis');", "Aktor bukan pengelola layanan aktif");
+
+const nAmbAktif = (await q("select count(*)::int n from public.ambulance_requests where diarsipkan_at is null"))[0].n;
+const listAmb = await layDaftar("pengurus@uji.id", "ambulans");
+ok("T34r daftar ambulans (pengurus) memuat hp_masked & hitungan status",
+  listAmb.total === nAmbAktif && listAmb.hitung.dihubungi === 1 && listAmb.hitung.baru === 1 &&
+  listAmb.hitung.semua === nAmbAktif && listAmb.items.some(i => i.id === amb1.id && i.hp_masked === "0812****94") &&
+  listAmb.items.every(i => !("hp" in i)) && !JSON.stringify(listAmb).includes("081234567894"),
+  JSON.stringify(listAmb.hitung));
+await expectErr("T34s status ambulans tidak dikenal ditolak",
+  "select public.consultation_svc_layanan_daftar('admin@uji.id','ambulans','diproses');", "Status layanan tidak valid");
+
+// Detail: PII lengkap hanya untuk pengelola
+const detMaj1 = await layDetail("admin@uji.id", "majelis", maj1.id);
+ok("T34t detail majelis memuat PII lengkap & jenis_layanan",
+  detMaj1.id === maj1.id && detMaj1.nama === "Budi Santoso" && detMaj1.hp === "081234567890" &&
+  detMaj1.jenis_layanan === "majelis" && detMaj1.diarsipkan_at === null, JSON.stringify(detMaj1));
+const detAmb1 = await layDetail("pengurus@uji.id", "ambulans", amb1.id);
+ok("T34u detail ambulans memuat PII lengkap",
+  detAmb1.id === amb1.id && detAmb1.nama === "Siti Aminah" && detAmb1.hp === "081234567894" &&
+  detAmb1.jenis_layanan === "ambulans", JSON.stringify(detAmb1));
+await expectErr("T34v detail data tak ditemukan ditolak",
+  "select public.consultation_svc_layanan_detail('admin@uji.id','majelis','00000000-0000-4000-8000-000000000000');",
+  "Data layanan tidak ditemukan");
+await expectErr("T34w detail dengan jenis tidak valid ditolak",
+  `select public.consultation_svc_layanan_detail('admin@uji.id','lain','${maj1.id}');`, "Jenis layanan tidak valid");
+await expectErr("T34x detail oleh jurnalis ditolak",
+  `select public.consultation_svc_layanan_detail('jurnalis@uji.id','majelis','${maj1.id}');`,
+  "Aktor bukan pengelola layanan aktif");
+
+// Ubah status + audit tanpa PII
+const ubah1 = await layStatus("admin@uji.id", "majelis", maj2.id, "diproses");
+ok("T34y ubah status majelis baru -> diproses tercatat",
+  ubah1.berubah === true && ubah1.status_lama === "baru" && ubah1.status === "diproses" &&
+  (await q(`select status from public.majelis_registrations where id='${maj2.id}'`))[0].status === "diproses",
+  JSON.stringify(ubah1));
+const auditUbah1 = await layAudit("majelis", maj2.id);
+ok("T34z audit ubah status mencatat aktor/peran/nilai tanpa PII",
+  auditUbah1.length === 1 && auditUbah1[0].aksi === "ubah_status" && auditUbah1[0].aktor === "admin@uji.id" &&
+  auditUbah1[0].peran === "super_admin" && auditUbah1[0].d.includes('"status_lama": "baru"') &&
+  auditUbah1[0].d.includes('"status_baru": "diproses"') &&
+  !auditUbah1[0].d.includes("Majelis") && !auditUbah1[0].d.includes("081234567891"),
+  JSON.stringify(auditUbah1));
+const ubahSama = await layStatus("admin@uji.id", "majelis", maj2.id, "diproses");
+ok("T34aa ubah ke status sama tidak mengubah data & tidak menambah audit",
+  ubahSama.berubah === false && (await layAudit("majelis", maj2.id)).length === 1, JSON.stringify(ubahSama));
+const ubahAmb = await layStatus("pengurus@uji.id", "ambulans", amb1.id, "ditangani");
+ok("T34ab pengurus dapat mengubah status ambulans dihubungi -> ditangani",
+  ubahAmb.berubah === true && ubahAmb.status_lama === "dihubungi" && ubahAmb.status === "ditangani" &&
+  (await q(`select status from public.ambulance_requests where id='${amb1.id}'`))[0].status === "ditangani", JSON.stringify(ubahAmb));
+const auditUbahAmb = (await layAudit("ambulans", amb1.id)).filter(a => a.aksi === "ubah_status");
+ok("T34ac audit ubah status ambulans mencatat peran pengurus",
+  auditUbahAmb.length === 1 && auditUbahAmb[0].peran === "pengurus" && auditUbahAmb[0].aktor === "pengurus@uji.id",
+  JSON.stringify(auditUbahAmb));
+await expectErr("T34ad status majelis di luar daftar ditolak",
+  `select public.consultation_svc_layanan_status('admin@uji.id','majelis','${maj2.id}','dihubungi');`, "Status layanan tidak valid");
+await expectErr("T34ae status ambulans di luar daftar ditolak",
+  `select public.consultation_svc_layanan_status('admin@uji.id','ambulans','${amb1.id}','diproses');`, "Status layanan tidak valid");
+await expectErr("T34af ubah status data tak ditemukan ditolak",
+  "select public.consultation_svc_layanan_status('admin@uji.id','majelis','00000000-0000-4000-8000-000000000000','selesai');",
+  "Data layanan tidak ditemukan");
+await expectErr("T34ag ustadz ditolak mengubah status",
+  `select public.consultation_svc_layanan_status('ustadz@uji.id','majelis','${maj1.id}','selesai');`,
+  "Aktor bukan pengelola layanan aktif");
+
+// Arsip hanya untuk status final; data arsip tersembunyi dari daftar utama
+await expectErr("T34ah arsip data belum final ditolak",
+  `select public.consultation_svc_layanan_arsip('admin@uji.id','majelis','${maj3.id}',true);`,
+  "belum final sehingga belum dapat diarsipkan");
+await layStatus("admin@uji.id", "majelis", maj2.id, "selesai");
+const arsip1 = await layArsip("admin@uji.id", "majelis", maj2.id, true);
+ok("T34ai arsip data final berhasil & mencatat diarsipkan_at/oleh",
+  arsip1.berubah === true && !!arsip1.diarsipkan_at && arsip1.diarsipkan_oleh === "admin@uji.id" &&
+  (await q(`select diarsipkan_at is not null a, diarsipkan_oleh o from public.majelis_registrations where id='${maj2.id}'`))[0].o === "admin@uji.id",
+  JSON.stringify(arsip1));
+const listTanpaArsip = await layDaftar("admin@uji.id", "majelis");
+const listDenganArsip = await layDaftar("admin@uji.id", "majelis", { arsip: true });
+ok("T34aj daftar default menyembunyikan arsip; filter arsip menampilkannya",
+  !listTanpaArsip.items.some(i => i.id === maj2.id) && listTanpaArsip.total === nMajAktif - 1 &&
+  listDenganArsip.items.some(i => i.id === maj2.id) && listDenganArsip.items.every(i => !!i.diarsipkan_at) &&
+  listDenganArsip.total === 1, JSON.stringify({ tanpa: listTanpaArsip.total, dengan: listDenganArsip.total }));
+const auditArsip = (await layAudit("majelis", maj2.id)).filter(a => a.aksi === "arsip_layanan");
+ok("T34ak audit arsip layanan tercatat tanpa PII",
+  auditArsip.length === 1 && auditArsip[0].aktor === "admin@uji.id" && auditArsip[0].peran === "super_admin" &&
+  auditArsip[0].d.includes('"status": "selesai"'), JSON.stringify(auditArsip));
+await expectErr("T34al ubah status data terarsip ditolak",
+  `select public.consultation_svc_layanan_status('admin@uji.id','majelis','${maj2.id}','diproses');`,
+  "Data layanan sudah diarsipkan");
+const detArsip = await layDetail("admin@uji.id", "majelis", maj2.id);
+ok("T34am detail data terarsip tetap memuat penanda arsip", !!detArsip.diarsipkan_at && detArsip.diarsipkan_oleh === "admin@uji.id");
+const arsipUlang = await layArsip("admin@uji.id", "majelis", maj2.id, true);
+ok("T34an arsip ulang tidak mengubah data & tidak menambah audit",
+  arsipUlang.berubah === false && (await layAudit("majelis", maj2.id)).filter(a => a.aksi === "arsip_layanan").length === 1);
+const bukaArsip = await layArsip("pengurus@uji.id", "majelis", maj2.id, false);
+ok("T34ao buka arsip membersihkan kolom arsip & mencatat audit",
+  bukaArsip.berubah === true && bukaArsip.diarsipkan_at === null && bukaArsip.diarsipkan_oleh === null &&
+  (await layAudit("majelis", maj2.id)).filter(a => a.aksi === "buka_arsip_layanan").length === 1, JSON.stringify(bukaArsip));
+const bukaUlang = await layArsip("admin@uji.id", "majelis", maj2.id, false);
+ok("T34ap buka arsip pada data non-arsip tidak mengubah data & tidak menambah audit",
+  bukaUlang.berubah === false &&
+  (await layAudit("majelis", maj2.id)).filter(a => a.aksi === "buka_arsip_layanan").length === 1);
+
+// Hapus permanen: hanya data final, audit tanpa PII, data hilang
+await expectErr("T34aq hapus data belum final ditolak",
+  `select public.consultation_svc_layanan_hapus('admin@uji.id','ambulans','${amb2.id}');`,
+  "belum final sehingga tidak dapat dihapus");
+await layStatus("pengurus@uji.id", "ambulans", amb1.id, "dibatalkan");
+const hapusAmb = await layHapus("admin@uji.id", "ambulans", amb1.id);
+const auditHapusAmb = (await layAudit("ambulans", amb1.id)).filter(a => a.aksi === "hapus_layanan");
+ok("T34ar hapus permanen ambulans final berhasil & audit tanpa PII",
+  hapusAmb.dihapus === true && hapusAmb.id === amb1.id &&
+  (await q(`select count(*)::int n from public.ambulance_requests where id='${amb1.id}'`))[0].n === 0 &&
+  auditHapusAmb.length === 1 && auditHapusAmb[0].d.includes('"status_terakhir": "dibatalkan"') &&
+  auditHapusAmb[0].d.includes('"sebelumnya_diarsipkan": false') &&
+  !auditHapusAmb[0].d.includes("Siti") && !auditHapusAmb[0].d.includes("081234567894"),
+  JSON.stringify(auditHapusAmb));
+await layArsip("admin@uji.id", "majelis", maj2.id, true);
+const hapusMaj = await layHapus("pengurus@uji.id", "majelis", maj2.id);
+const auditHapusMaj = (await layAudit("majelis", maj2.id)).filter(a => a.aksi === "hapus_layanan");
+ok("T34as hapus permanen majelis final terarsip: data hilang, audit menandai arsip & peran",
+  hapusMaj.dihapus === true && hapusMaj.id === maj2.id &&
+  (await q(`select count(*)::int n from public.majelis_registrations where id='${maj2.id}'`))[0].n === 0 &&
+  auditHapusMaj.length === 1 && auditHapusMaj[0].aktor === "pengurus@uji.id" &&
+  auditHapusMaj[0].peran === "pengurus" && auditHapusMaj[0].d.includes('"sebelumnya_diarsipkan": true') &&
+  auditHapusMaj[0].d.includes('"jenis_pendaftaran": "daftar"') &&
+  !auditHapusMaj[0].d.includes("Majelis Al-Hikmah") && !auditHapusMaj[0].d.includes("Ustadz Ahmad"),
+  JSON.stringify(auditHapusMaj));
+await expectErr("T34at hapus data tak ditemukan ditolak",
+  "select public.consultation_svc_layanan_hapus('admin@uji.id','majelis','00000000-0000-4000-8000-000000000000');",
+  "Data layanan tidak ditemukan");
+await expectErr("T34au hapus dengan jenis tidak valid ditolak",
+  `select public.consultation_svc_layanan_hapus('admin@uji.id','lain','${maj1.id}');`, "Jenis layanan tidak valid");
+
+// Audit append-only, semua baris audit bebas PII
+await expectErr("T34av tabel audit layanan bersifat append-only (hapus ditolak)",
+  "delete from public.layanan_admin_audit;", "append-only");
+const semuaAudit = await q("select aktor, peran, aksi, detail::text d from public.layanan_admin_audit");
+ok("T34aw seluruh audit layanan bebas PII pemohon",
+  semuaAudit.length > 0 &&
+  !JSON.stringify(semuaAudit).includes("Budi") && !JSON.stringify(semuaAudit).includes("Siti") &&
+  !JSON.stringify(semuaAudit).includes("081234567890") && !JSON.stringify(semuaAudit).includes("081234567894"),
+  String(semuaAudit.length));
+
+// ACL: hanya service_role; anon/authenticated ditolak total
+const rpcInbox = [
+  "public.consultation_svc_layanan_peran(text)",
+  "public.consultation_svc_layanan_daftar(text,text,text,text,integer,integer,boolean)",
+  "public.consultation_svc_layanan_detail(text,text,uuid)",
+  "public.consultation_svc_layanan_status(text,text,uuid,text)",
+  "public.consultation_svc_layanan_arsip(text,text,uuid,boolean)",
+  "public.consultation_svc_layanan_hapus(text,text,uuid)",
+];
+let aclInboxOk = true;
+for (const sig of rpcInbox) {
+  for (const [role, harap] of [["anon", false], ["authenticated", false], ["service_role", true]]) {
+    const v = (await q(`select has_function_privilege('${role}','${sig}','EXECUTE') v`))[0].v;
+    if (v !== harap) { aclInboxOk = false; console.log("  ACL salah: " + role + " " + sig + " = " + v); }
+  }
+}
+ok("T34ax 6 RPC inbox layanan hanya dapat dieksekusi service_role", aclInboxOk);
+const aclAudit = (await q(`select has_table_privilege('anon','public.layanan_admin_audit','SELECT') a,
+  has_table_privilege('authenticated','public.layanan_admin_audit','SELECT') b,
+  has_table_privilege('service_role','public.layanan_admin_audit','SELECT') c`))[0];
+ok("T34ay tabel audit layanan hanya dapat dibaca service_role", aclAudit.a === false && aclAudit.b === false && aclAudit.c === true, JSON.stringify(aclAudit));
+await roleDeny("T34az anon tidak dapat memanggil RPC daftar inbox layanan", "anon",
+  "select public.consultation_svc_layanan_daftar('admin@uji.id','majelis');");
+await roleDeny("T34ba authenticated tidak dapat memanggil RPC detail inbox layanan", "authenticated",
+  `select public.consultation_svc_layanan_detail('admin@uji.id','majelis','${maj1.id}');`);
+await roleDeny("T34bb anon tidak dapat membaca tabel audit layanan", "anon",
+  "select * from public.layanan_admin_audit;");
+await roleDeny("T34bc authenticated tidak dapat menulis tabel audit layanan", "authenticated",
+  "insert into public.layanan_admin_audit (aktor, peran, aksi, jenis, data_id) values ('x@uji.id','pengurus','ubah_status','majelis','00000000-0000-4000-8000-000000000000');");
+
+// Rollback 010: hanya objek 010 yang hilang; tabel 009 & data tetap ada
+await run("010_rollback", "consultation_010_rollback.sql");
+const rpcInboxAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and proname like 'consultation_svc_layanan_%'`);
+const auditAfter = (await q("select to_regclass('public.layanan_admin_audit') t"))[0].t;
+ok("T34bd rollback 010 menghapus 6 RPC & tabel audit inbox layanan",
+  rpcInboxAfter.length === 0 && auditAfter === null, JSON.stringify(rpcInboxAfter));
+const kolomArsipAfter = (await q(`select count(*)::int n from information_schema.columns
+  where table_schema='public' and table_name in ('majelis_registrations','ambulance_requests')
+    and column_name in ('diarsipkan_at','diarsipkan_oleh')`))[0].n;
+ok("T34be rollback 010 menghapus kolom arsip dari 2 tabel layanan", kolomArsipAfter === 0, String(kolomArsipAfter));
+const sisaTabelLay = (await q(`select count(*)::int n from pg_tables where schemaname='public'
+  and tablename in ('majelis_registrations','ambulance_requests')`))[0].n;
+const sisaDataLay = (await q("select (select count(*) from public.majelis_registrations)::int m, (select count(*) from public.ambulance_requests)::int a"))[0];
+ok("T34bf rollback 010 menyisakan 2 tabel layanan 009 beserta datanya",
+  sisaTabelLay === 2 && sisaDataLay.m > 0 && sisaDataLay.a > 0, JSON.stringify(sisaDataLay));
+ok("T34bg rollback 010 idempotent (ulang tidak gagal)", await run("010_rollback ulang", "consultation_010_rollback.sql"));
+
+// ====== T35: rollback 009 & 008 (transaksional, hanya objek migrasi baru)
+console.log("=== T35 rollback 008/009 ===");
 await run("009_rollback", "consultation_009_rollback.sql");
 const layAfter = await q("select tablename from pg_tables where schemaname='public' and tablename in ('majelis_registrations','ambulance_requests')");
-ok("T34a rollback 009 menghapus 2 tabel layanan", layAfter.length === 0, JSON.stringify(layAfter));
+ok("T35a rollback 009 menghapus 2 tabel layanan", layAfter.length === 0, JSON.stringify(layAfter));
 const rpcLayAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and proname in ('consultation_svc_daftar_majelis','consultation_svc_minta_ambulans')`);
-ok("T34b rollback 009 menghapus 2 RPC layanan", rpcLayAfter.length === 0, JSON.stringify(rpcLayAfter));
+ok("T35b rollback 009 menghapus 2 RPC layanan", rpcLayAfter.length === 0, JSON.stringify(rpcLayAfter));
 const auditLayAfter = (await q(`select count(*)::int n from public.consultation_audit_logs
   where aksi in ('pendaftaran_majelis','permintaan_ambulans')`))[0].n;
-ok("T34c jejak audit layanan tetap tersimpan setelah rollback 009", auditLayAfter > 0, String(auditLayAfter));
-ok("T34d rollback 009 idempotent (ulang tidak gagal)", await run("009_rollback ulang", "consultation_009_rollback.sql"));
+ok("T35c jejak audit layanan tetap tersimpan setelah rollback 009", auditLayAfter > 0, String(auditLayAfter));
+ok("T35d rollback 009 idempotent (ulang tidak gagal)", await run("009_rollback ulang", "consultation_009_rollback.sql"));
 
 await run("008_rollback", "consultation_008_rollback.sql");
 const ownersAfter = await q("select to_regclass('public.consultation_ticket_owners')::text t");
-ok("T34e rollback 008 menghapus tabel consultation_ticket_owners", ownersAfter[0].t === null, JSON.stringify(ownersAfter));
+ok("T35e rollback 008 menghapus tabel consultation_ticket_owners", ownersAfter[0].t === null, JSON.stringify(ownersAfter));
 const rpcAkunAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and proname like 'consultation_svc_akun_%'`);
-ok("T34f rollback 008 menghapus 6 RPC akun", rpcAkunAfter.length === 0, JSON.stringify(rpcAkunAfter));
+ok("T35f rollback 008 menghapus 6 RPC akun", rpcAkunAfter.length === 0, JSON.stringify(rpcAkunAfter));
 const tblAfter = await q("select count(*)::int n from pg_tables where schemaname='public' and tablename like 'consultation_%'");
-ok("T34g rollback 008 menyisakan 16 tabel konsultasi inti", tblAfter[0].n === 16, String(tblAfter[0].n));
+ok("T35g rollback 008 menyisakan 16 tabel konsultasi inti", tblAfter[0].n === 16, String(tblAfter[0].n));
 const tiketAfter = (await q("select count(*)::int n from public.consultation_tickets"))[0].n;
-ok("T34h data tiket inti tetap utuh setelah rollback", tiketAfter > 0, String(tiketAfter));
-ok("T34i rollback 008 idempotent (ulang tidak gagal)", await run("008_rollback ulang", "consultation_008_rollback.sql"));
+ok("T35h data tiket inti tetap utuh setelah rollback", tiketAfter > 0, String(tiketAfter));
+ok("T35i rollback 008 idempotent (ulang tidak gagal)", await run("008_rollback ulang", "consultation_008_rollback.sql"));
 
 console.log(process.exitCode ? "\n== HASIL: ADA KEGAGALAN ==" : "\n== HASIL: SEMUA TES LOLOS ==");
 process.exit(process.exitCode || 0);

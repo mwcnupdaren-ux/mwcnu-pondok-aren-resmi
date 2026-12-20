@@ -222,5 +222,66 @@ cek('manifes rilis APK sinkron dengan config/version.properties dan jalur /unduh
   assert.ok(read('js/unduh.js').indexOf('/app-version.json') > -1);
 });
 
+cek('inbox pendaftaran layanan: modul admin terhubung, aman, dan sinkron versi', () => {
+  const html = read('admin/index.html');
+  assert.match(html, /<script src="\/admin\/layanan\.js\?v=[a-f0-9]{10}"><\/script>/);
+  const js = read('admin/layanan.js');
+  assert.ok(js.indexOf('window.MWCLAYANAN') > -1, 'modul tidak mengekspor MWCLAYANAN');
+  assert.ok(js.indexOf("'super_admin', 'admin', 'pengurus', 'editor'") > -1, 'guard peran UI tidak sesuai');
+  assert.ok(js.indexOf(".from(") === -1, 'modul inbox tidak boleh mengakses tabel Supabase langsung');
+  assert.ok(js.indexOf('getSession()') > -1, 'modul harus memakai token sesi segar');
+  assert.ok(js.indexOf('HAPUS') > -1, 'hapus permanen harus memakai konfirmasi ketik HAPUS');
+  const admin = read('admin/admin.js');
+  assert.ok(admin.indexOf('window.MWCLAYANAN.nav(active)') > -1, 'menu inbox tidak terpasang di shell');
+  assert.ok(admin.indexOf("p[0] === 'pendaftaran'") > -1, 'rute #/pendaftaran tidak terdaftar');
+  assert.ok(admin.indexOf('window.MWCLAYANAN.stop()') > -1, 'modul inbox tidak dihentikan saat pindah rute');
+  assert.ok(admin.indexOf('window.MWCLAYANAN.summary()') > -1, 'kartu ringkasan beranda tidak terhubung');
+  const css = read('admin/admin.css');
+  assert.ok(css.indexOf('.ly-panel{') > -1, 'gaya inbox layanan tidak ada');
+  const r = spawnSync(process.execPath, ['--check', 'admin/layanan.js'], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, (r.stderr || '') + (r.stdout || ''));
+  const r2 = spawnSync(process.execPath, ['--check', 'admin/admin.js'], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(r2.status, 0, (r2.stderr || '') + (r2.stdout || ''));
+});
+
+cek('inbox pendaftaran layanan: migrasi 010 idempotent, rollback, ACL service_role, Edge verify_jwt', () => {
+  const sql = read('supabase/consultation/consultation_010_inbox_layanan.sql');
+  const rb = read('supabase/consultation/consultation_010_rollback.sql');
+  assert.match(sql, /add column if not exists diarsipkan_at/);
+  assert.match(sql, /create table if not exists public\.layanan_admin_audit/);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /from public, anon, authenticated;/);
+  assert.match(sql, /to service_role;/);
+  assert.ok(!/drop\s+table\s+(if\s+exists\s+)?public\.(majelis_registrations|ambulance_requests)/i.test(sql), 'migrasi 010 tidak boleh menghapus tabel 009');
+  for (const fn of [
+    'consultation_svc_layanan_peran',
+    'consultation_svc_layanan_daftar',
+    'consultation_svc_layanan_detail',
+    'consultation_svc_layanan_status',
+    'consultation_svc_layanan_arsip',
+    'consultation_svc_layanan_hapus',
+  ]) {
+    assert.ok(sql.indexOf(fn) > -1, 'RPC tidak ada di migrasi 010: ' + fn);
+    assert.ok(rb.indexOf(fn) > -1, 'rollback 010 tidak membatalkan: ' + fn);
+  }
+  assert.ok(rb.indexOf('begin;') > -1 && rb.indexOf('commit;') > -1);
+  assert.ok(rb.indexOf('to_regprocedure') > -1 && rb.indexOf('to_regclass') > -1);
+  const cfg = read('supabase/config.toml');
+  assert.match(cfg, /\[functions\.service-registration-admin\]\r?\nverify_jwt\s*=\s*true/);
+  const edge = read('supabase/functions/service-registration-admin/index.ts');
+  assert.ok(edge.indexOf('authenticateLayananStaff') > -1, 'Edge tidak memakai autentikasi pengelola layanan');
+  assert.ok(edge.indexOf('guardRateLimit') > -1, 'Edge tidak memakai rate limit');
+  assert.ok(edge.indexOf('layanan-admin-tulis') > -1 && edge.indexOf('layanan-admin-baca') > -1, 'kebijakan rate limit inbox belum dipakai');
+  for (const fn of [
+    'consultation_svc_layanan_daftar',
+    'consultation_svc_layanan_detail',
+    'consultation_svc_layanan_status',
+    'consultation_svc_layanan_arsip',
+    'consultation_svc_layanan_hapus',
+  ]) {
+    assert.ok(edge.indexOf(fn) > -1, 'Edge tidak memanggil RPC: ' + fn);
+  }
+});
+
 if (failed) process.exit(1);
 console.log('\nSEMUA UJI STATIS LULUS');

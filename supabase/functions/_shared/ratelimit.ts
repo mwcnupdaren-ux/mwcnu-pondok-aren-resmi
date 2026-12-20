@@ -33,6 +33,9 @@ export const POLICIES: Record<string, LimitPolicy> = {
   // Pendaftaran layanan publik (majelis/ambulans) — jalur tulis anonim.
   'layanan-daftar': { limit: 5, windowSeconds: 600 },
   'layanan-ambulans': { limit: 10, windowSeconds: 600 },
+  // Inbox admin pendaftaran layanan (Bearer JWT staf CMS).
+  'layanan-admin-baca': { limit: 120, windowSeconds: 60 },
+  'layanan-admin-tulis': { limit: 30, windowSeconds: 60 },
 };
 
 export function policy(name: string): LimitPolicy {

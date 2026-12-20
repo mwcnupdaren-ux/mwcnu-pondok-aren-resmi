@@ -211,6 +211,25 @@ export function statusTiket(value: unknown): string {
   return s;
 }
 
+/** Status pendaftaran layanan yang sah per jenis (selaras constraint 009). */
+export const STATUS_LAYANAN: Record<string, string[]> = {
+  majelis: ['baru', 'diproses', 'selesai', 'ditolak'],
+  ambulans: ['baru', 'dihubungi', 'ditangani', 'selesai', 'dibatalkan'],
+};
+
+export function jenisLayanan(value: unknown): 'majelis' | 'ambulans' {
+  const s = asText(value).trim().toLowerCase();
+  if (s !== 'majelis' && s !== 'ambulans') throw badRequest('Jenis layanan tidak valid');
+  return s;
+}
+
+export function statusLayanan(jenis: string, value: unknown): string {
+  const s = asText(value).trim().toLowerCase();
+  const daftar = STATUS_LAYANAN[jenis];
+  if (!daftar || !daftar.includes(s)) throw badRequest('Status layanan tidak valid');
+  return s;
+}
+
 export const isUuid = (value: unknown): boolean => UUID_RE.test(asText(value).trim());
 export const isNomorTiket = (value: unknown): boolean => NOMOR_RE.test(asText(value).trim().toUpperCase());
 export const isSecret = (value: unknown): boolean =>

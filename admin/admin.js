@@ -187,7 +187,7 @@ function shell(title, active, body, actions) {
     nav += navSection('Direktori', window.MWCDIRADM.nav(active), active.indexOf('dir') === 0);
   }
   if (canMembers()) {
-    nav += navSection('Sistem', (canMembersView() ? '<a data-nav href="#/members" class="' + (active === 'members' ? 'on' : '') + '"' + (active === 'members' ? ' aria-current="page"' : '') + '>Anggota &amp; Verifikasi</a>' : '') + (window.MWCATT && window.MWCATT.visible() ? window.MWCATT.nav(active) : '') + (isAdmin() ? '<a data-nav href="#/staff" class="' + (active === 'staff' ? 'on' : '') + '"' + (active === 'staff' ? ' aria-current="page"' : '') + '>Pengelola</a><a data-nav href="#/log" class="' + (active === 'log' ? 'on' : '') + '"' + (active === 'log' ? ' aria-current="page"' : '') + '>Riwayat perubahan</a>' : ''), ['members','attendance','staff','log'].indexOf(active) >= 0);
+    nav += navSection('Sistem', (canMembersView() ? '<a data-nav href="#/members" class="' + (active === 'members' ? 'on' : '') + '"' + (active === 'members' ? ' aria-current="page"' : '') + '>Anggota &amp; Verifikasi</a>' : '') + (window.MWCATT && window.MWCATT.visible() ? window.MWCATT.nav(active) : '') + (window.MWCLAYANAN && window.MWCLAYANAN.visible() ? window.MWCLAYANAN.nav(active) : '') + (isAdmin() ? '<a data-nav href="#/staff" class="' + (active === 'staff' ? 'on' : '') + '"' + (active === 'staff' ? ' aria-current="page"' : '') + '>Pengelola</a><a data-nav href="#/log" class="' + (active === 'log' ? 'on' : '') + '"' + (active === 'log' ? ' aria-current="page"' : '') + '>Riwayat perubahan</a>' : ''), ['members','attendance','pendaftaran','staff','log'].indexOf(active) >= 0);
   }
   /* FASE 10H: profil penulis — "Profil Saya" untuk semua staf, daftar untuk pengurus. */
   if (canAuthorProfile()) {
@@ -933,6 +933,7 @@ async function viewHome() {
   var draftCount = d.berita || 0;
   var attention = '<div class="task-grid"><a class="task-card" data-nav href="#/berita?status=draft"><span class="task-label">Draf berita</span><b>' + draftCount + '</b><small>' + (draftCount ? 'Buka daftar draf untuk ditinjau atau dilanjutkan.' : 'Tidak ada draf berita yang menunggu.') + '</small></a>';
   if (canMembersView()) attention += '<a class="task-card" data-nav href="#/members?status=pending"><span class="task-label">Verifikasi KTA</span><b id="memCount">…</b><small id="memHint">Memeriksa pendaftaran anggota.</small></a>';
+  if (window.MWCLAYANAN && window.MWCLAYANAN.visible()) attention += '<a class="task-card" data-nav href="#/pendaftaran"><span class="task-label">Pendaftaran layanan baru</span><b id="layCount">…</b><small id="layHint">Memeriksa inbox layanan.</small></a>';
   attention += '</div>';
   var latest = (recent.data || []).filter(function (x) { return COLS[x.type] && can(COLS[x.type], x.data); }).slice(0, 5);
   var latestHTML = '<section class="recent-panel"><div class="section-head"><div><h3>Terakhir diperbarui</h3><p>Konten yang paling baru disentuh di CMS.</p></div></div>' + (latest.length ? '<ul class="recent-list">' + latest.map(function (x) { var c = COLS[x.type], title = c.ti(x.data) || '(tanpa judul)', date = x.updated_at ? new Date(x.updated_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; return '<li><a data-nav href="#/' + x.type + '/' + encodeURIComponent(x.id) + '"><span><b>' + esc(title) + '</b><small>' + esc(c.l) + (date ? ' · ' + esc(date) : '') + '</small></span>' + statusChip(x) + '</a></li>'; }).join('') + '</ul>' : '<div class="empty">Belum ada konten terbaru yang dapat Anda kelola.</div>') + '</section>';
@@ -952,7 +953,23 @@ async function viewHome() {
       if (hint) hint.textContent = 'Status verifikasi tidak tersedia.';
     });
   }
+  function loadLayanan() {
+    if (!window.MWCLAYANAN || !window.MWCLAYANAN.visible()) return;
+    window.MWCLAYANAN.summary().then(function (s) {
+      var count = $('#layCount'), hint = $('#layHint');
+      if (!count || !hint) return;
+      count.textContent = String(s.baru);
+      hint.textContent = s.baru
+        ? 'Perlu ditindaklanjuti (total ' + s.total + ' aktif).'
+        : (s.total ? 'Tidak ada yang berstatus baru (' + s.total + ' aktif).' : 'Belum ada pendaftaran aktif.');
+    }).catch(function () {
+      var count = $('#layCount'), hint = $('#layHint');
+      if (count) count.textContent = '—';
+      if (hint) hint.textContent = 'Inbox layanan belum dapat dimuat.';
+    });
+  }
   loadMembers();
+  loadLayanan();
 }
 async function loadItems(key) { var r = await sb.from('content_items').select('*').eq('type', key).order('sort', { ascending: true }).order('created_at', { ascending: true }); if (r.error) throw r.error; S.items[key] = r.data || []; return S.items[key]; }
 async function viewList(key, q, flt, pub) {
@@ -1447,18 +1464,35 @@ function route() {
   var hash = (location.hash || '#/').replace(/^#\/?/, ''), qi = hash.indexOf('?');
   var params = new URLSearchParams(qi < 0 ? '' : hash.slice(qi + 1));
   var p = (qi < 0 ? hash : hash.slice(0, qi)).split('/');
-  if (!p[0]) return viewHome();
-  if (p[0] === 'dir' && window.MWCDIRADM) return window.MWCDIRADM.route(p[1] || '', p[2] || '');
+  if (!p[0]) {
+    if (window.MWCATT) window.MWCATT.stop();
+    if (window.MWCLAYANAN) window.MWCLAYANAN.stop();
+    return viewHome();
+  }
+  if (p[0] !== 'attendance' && window.MWCATT) window.MWCATT.stop();
+  if (p[0] !== 'pendaftaran' && window.MWCLAYANAN) window.MWCLAYANAN.stop();
+  if (p[0] === 'dir' && window.MWCDIRADM) {
+    if (window.MWCATT) window.MWCATT.stop();
+    if (window.MWCLAYANAN) window.MWCLAYANAN.stop();
+    return window.MWCDIRADM.route(p[1] || '', p[2] || '');
+  }
   if (p[0] === 'set') return viewSet(p[1]);
   if (p[0] === 'myauthor') return viewMyAuthor();
   if (p[0] === 'authors') return viewAuthors();
   if (p[0] === 'staff') return viewStaff();
   if (p[0] === 'members') return viewMembers(params.get('status') || '');
+  if (p[0] === 'pendaftaran') {
+    if (!window.MWCLAYANAN || !window.MWCLAYANAN.visible()) return noAccess();
+    if (window.MWCATT) window.MWCATT.stop();
+    return window.MWCLAYANAN.route(p[1] || '', p[2] || '');
+  }
   if (p[0] === 'attendance' && window.MWCATT) {
     if (!window.MWCATT.visible()) return noAccess();
+    if (window.MWCLAYANAN) window.MWCLAYANAN.stop();
     return window.MWCATT.route(p[1] || '');
   }
   if (window.MWCATT) window.MWCATT.stop();
+  if (window.MWCLAYANAN) window.MWCLAYANAN.stop();
   if (p[0] === 'log') return viewLog();
   if (p[1]) return viewEdit(p[0], p[1]);
   return viewList(p[0], '', '', params.get('status') || '');

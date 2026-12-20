@@ -91,6 +91,11 @@ verify_jwt = false
 [functions.service-registration]
 verify_jwt = false
 
+# Inbox admin pendaftaran layanan — wajib JWT pengelola CMS. Peran CMS
+# diverifikasi ulang di dalam function lewat public.staff (RPC service_role).
+[functions.service-registration-admin]
+verify_jwt = true
+
 # Fungsi staf — wajib JWT
 [functions.consultation-admin]
 verify_jwt = true

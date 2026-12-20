@@ -105,6 +105,13 @@ const DB_MAP: Array<[RegExp, number, string]> = [
   [/Tema maksimal/i, 400, 'Tema maksimal 300 karakter'],
   [/Catatan maksimal/i, 400, 'Catatan maksimal 1000 karakter'],
   [/Jam tidak valid/i, 400, 'Jam tidak valid'],
+  // Inbox admin pendaftaran layanan (majelis & ambulans)
+  [/Aktor bukan pengelola layanan aktif/i, 403, 'Akun bukan pengelola layanan aktif'],
+  [/Jenis layanan tidak valid/i, 400, 'Jenis layanan tidak valid'],
+  [/Status layanan tidak valid/i, 400, 'Status layanan tidak valid'],
+  [/Data layanan tidak ditemukan/i, 404, 'Data layanan tidak ditemukan'],
+  [/Data layanan sudah diarsipkan/i, 409, 'Data layanan sudah diarsipkan'],
+  [/Data layanan belum final/i, 409, 'Data layanan belum final sehingga belum dapat diarsipkan atau dihapus'],
 ];
 
 export function mapDbError(error: unknown): AppError {
