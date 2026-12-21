@@ -233,4 +233,9 @@
       if (state !== 'loading') load();
     }
   };
+
+  /* Bila app.js selesai lebih dulu, route() sudah berjalan sebelum skrip ini
+     terdaftar sehingga render() tidak terpanggil. Bila seksi unduh memang
+     sedang tampil, mulai muat manifes sekarang. */
+  if (!root.hidden) load();
 })();
