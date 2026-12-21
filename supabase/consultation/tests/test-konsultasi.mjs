@@ -1,6 +1,6 @@
-// PHASE 1 + GATE + LAYANAN FASE 2 — Pengujian migrasi & RPC konsultasi via PGlite
-// Eksekusi 001→002→003→004→005→006→008→009 lalu kelompok asersi T01–T33,
-// termasuk uji rollback 008/009 di akhir.
+// PHASE 1 + GATE + LAYANAN FASE 2 + KTA — Pengujian migrasi & RPC konsultasi via PGlite
+// Eksekusi 001→002→003→004→005→006→008→009→010→011 lalu kelompok asersi T01–T36,
+// termasuk uji rollback 008/009/010/011 di akhir.
 // Cara jalan (dari folder supabase/consultation/tests):
 //   npm install   (sekali; memasang @electric-sql/pglite lokal, terkunci versi)
 //   npm test      (atau: node test-konsultasi.mjs)
@@ -26,17 +26,41 @@ const expectErr = async (label, sql, need = "") => {
 };
 const ok = (label, cond, info = "") => { console.log((cond ? "OK   " : "GAGAL ") + label + (cond ? "" : " " + info)); if (!cond) process.exitCode = 1; };
 
-// Stub auth.jwt() & auth.users - hanya untuk PGlite (Supabase memilikinya bawaan)
+// Stub auth.uid()/auth.jwt() & auth.users - hanya untuk PGlite (Supabase memilikinya bawaan)
 await db.exec(`create schema if not exists auth;
-create table if not exists auth.users (id uuid primary key);
+create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.jwt() returns json language sql as $$ select null::json $$;
+create or replace function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
 create table if not exists public.staff (
   email text primary key,
   role text not null,
   nama text
 );`);
-// Stub pengelola CMS untuk uji otorisasi inbox layanan (010). Di Supabase
-// tabel public.staff disediakan oleh supabase/schema.sql.
+// Stub minimal public.profiles untuk migrasi 011 (tabel aslinya dari supabase-profiles.sql).
+await db.exec(`create table if not exists public.profiles (
+  id uuid primary key,
+  email text,
+  nama text,
+  hp text,
+  jk text,
+  wadah text,
+  tempat_lahir text,
+  tanggal_lahir date,
+  alamat text,
+  tingkat text,
+  ranting text,
+  pekerjaan text,
+  status text not null default 'pending' check (status in ('pending','verified','rejected')),
+  nia text unique,
+  issued_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;`);
+// Stub pengelola CMS untuk uji otorisasi inbox layanan (010) dan admin anggota (011).
+// Di Supabase tabel public.staff disediakan oleh supabase/schema.sql.
 await db.exec(`insert into public.staff (email, role, nama) values
   ('admin@uji.id', 'super_admin', 'Admin Uji'),
   ('pengurus@uji.id', 'pengurus', 'Pengurus Uji'),
@@ -57,6 +81,7 @@ if (await run("001_foundation", "consultation_001_foundation.sql")) {
         await run("008_akun_warga", "consultation_008_akun_warga.sql");
         await run("009_pendaftaran_layanan", "consultation_009_pendaftaran_layanan.sql");
         await run("010_inbox_layanan", "consultation_010_inbox_layanan.sql");
+        await run("011_member_admin", "consultation_011_member_admin.sql");
         for (const ulang of [
           ["001 ulang", "consultation_001_foundation.sql"],
           ["002 ulang", "consultation_002_tables.sql"],
@@ -67,6 +92,7 @@ if (await run("001_foundation", "consultation_001_foundation.sql")) {
           ["008 ulang", "consultation_008_akun_warga.sql"],
           ["009 ulang", "consultation_009_pendaftaran_layanan.sql"],
           ["010 ulang", "consultation_010_inbox_layanan.sql"],
+          ["011 ulang", "consultation_011_member_admin.sql"],
         ]) await run(ulang[0], ulang[1]);
       }
     }
@@ -1548,6 +1574,226 @@ ok("T35g rollback 008 menyisakan 16 tabel konsultasi inti", tblAfter[0].n === 16
 const tiketAfter = (await q("select count(*)::int n from public.consultation_tickets"))[0].n;
 ok("T35h data tiket inti tetap utuh setelah rollback", tiketAfter > 0, String(tiketAfter));
 ok("T35i rollback 008 idempotent (ulang tidak gagal)", await run("008_rollback ulang", "consultation_008_rollback.sql"));
+
+// ====== T36: perbaikan KTA 011 (admin anggota manual, ubah email, RLS rejected)
+console.log("=== T36 perbaikan KTA 011 (member_admin) ===");
+const mem = async (sql) => Object.values((await q(sql))[0])[0];
+const auditMem = (id) => q(`select id, aktor, peran, aksi, data_id, detail::text d
+  from public.member_admin_audit where data_id='${id}' order by id`);
+const uidBaru = "44444444-4444-4444-8444-444444444444";
+const uidDua = "55555555-5555-4555-8555-555555555555";
+const uidVer = "88888888-8888-4888-8888-888888888888";
+await db.exec(`insert into auth.users (id, email) values
+  ('${uidBaru}','baru@uji.id'), ('${uidDua}','dua@uji.id')
+  on conflict (id) do nothing;
+insert into public.staff (email, role, nama) values ('adminlama@uji.id','admin','Admin Lama Uji')
+  on conflict (email) do nothing;`);
+
+const auditTblM = (await q(`select rowsecurity from pg_tables where schemaname='public' and tablename='member_admin_audit'`))[0];
+ok("T36a tabel audit admin anggota ada + RLS aktif", !!auditTblM && auditTblM.rowsecurity === true, JSON.stringify(auditTblM));
+const polAuditM = await q("select policyname from pg_policies where schemaname='public' and tablename='member_admin_audit'");
+ok("T36b tabel audit admin anggota 0 policy (deny default)", polAuditM.length === 0, JSON.stringify(polAuditM));
+
+// Peran CMS: super_admin + alias lama admin; peran lain ditolak
+ok("T36c peran super_admin dikenali", (await q("select public.member_admin_peran(' Admin@Uji.ID ') r"))[0].r === "super_admin");
+ok("T36d peran admin (alias lama) dikenali", (await q("select public.member_admin_peran('adminlama@uji.id') r"))[0].r === "admin");
+await expectErr("T36e pengurus ditolak", "select public.member_admin_peran('pengurus@uji.id');", "Aktor bukan admin anggota aktif");
+await expectErr("T36f jurnalis ditolak", "select public.member_admin_peran('jurnalis@uji.id');", "Aktor bukan admin anggota aktif");
+await expectErr("T36g ustadz ditolak", "select public.member_admin_peran('ustadz@uji.id');", "Aktor bukan admin anggota aktif");
+await expectErr("T36h aktor kosong ditolak", "select public.member_admin_peran('  ');", "Aktor wajib diisi");
+
+// Tambah anggota manual
+await expectErr("T36i tambah tanpa akun login ditolak",
+  "select public.member_admin_tambah('admin@uji.id','99999999-9999-4999-8999-999999999999','tanpa@uji.id','Nama Baru');",
+  "Akun login tidak ditemukan");
+await expectErr("T36j tambah akun login email tidak cocok ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','salah@uji.id','Nama Baru');`, "Akun login tidak ditemukan");
+await expectErr("T36k email tidak valid ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','bukan-email','Nama Baru');`, "Email tidak valid");
+await expectErr("T36l nama wajib diisi",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','   ');`, "Nama wajib diisi");
+await expectErr("T36m nama maksimal 120 karakter",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id',repeat('a',121));`, "Nama maksimal 120 karakter");
+await expectErr("T36n jenis kelamin tidak valid ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru',p_jk=>'X');`, "Jenis kelamin tidak valid");
+await expectErr("T36o asal wilayah tidak valid ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru',p_tingkat=>'PAC');`, "Asal wilayah tidak valid");
+await expectErr("T36p ranting PRNU tidak dikenal ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru',p_tingkat=>'PRNU',p_ranting=>'Bukan Ranting');`, "Ranting tidak valid");
+await expectErr("T36q pengurus ditolak menambah anggota",
+  `select public.member_admin_tambah('pengurus@uji.id','${uidBaru}','baru@uji.id','Nama Baru');`, "Aktor bukan admin anggota aktif");
+
+const tambah1 = await mem(`select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru',
+  p_hp=>'08123456789', p_jk=>'Laki-laki', p_wadah=>'MWCNU', p_tempat_lahir=>'Jakarta',
+  p_tanggal_lahir=>'1990-05-17'::date, p_alamat=>'Jl. Uji', p_tingkat=>'PRNU',
+  p_ranting=>'pondok karya', p_pekerjaan=>'Guru')`);
+ok("T36r tambah anggota mengembalikan json aman",
+  tambah1.id === uidBaru && tambah1.email === "baru@uji.id" && tambah1.status === "pending", JSON.stringify(tambah1));
+const profBaru = (await q(`select email, nama, hp, jk, wadah, tempat_lahir, to_char(tanggal_lahir,'YYYY-MM-DD') tgl,
+  alamat, tingkat, ranting, pekerjaan, status, nia, issued_at from public.profiles where id='${uidBaru}'`))[0];
+ok("T36s profil tersimpan + ranting dikanonikalisasi + status pending tanpa NIA",
+  profBaru.email === "baru@uji.id" && profBaru.nama === "Nama Baru" && profBaru.hp === "08123456789" &&
+  profBaru.jk === "Laki-laki" && profBaru.wadah === "MWCNU" && profBaru.tempat_lahir === "Jakarta" &&
+  profBaru.tgl === "1990-05-17" && profBaru.alamat === "Jl. Uji" && profBaru.tingkat === "PRNU" &&
+  profBaru.ranting === "Pondok Karya" && profBaru.pekerjaan === "Guru" &&
+  profBaru.status === "pending" && profBaru.nia === null && profBaru.issued_at === null, JSON.stringify(profBaru));
+const audTambah1 = await auditMem(uidBaru);
+ok("T36t audit tambah anggota tercatat tanpa PII",
+  audTambah1.length === 1 && audTambah1[0].aksi === "tambah_anggota" && audTambah1[0].aktor === "admin@uji.id" &&
+  audTambah1[0].peran === "super_admin" && audTambah1[0].data_id === uidBaru &&
+  audTambah1[0].d === '{"sumber": "manual"}', JSON.stringify(audTambah1));
+await expectErr("T36u tambah ganda ditolak",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru');`, "Data anggota sudah ada");
+const tambah2 = await mem(`select public.member_admin_tambah('adminlama@uji.id','${uidDua}','dua@uji.id','Nama Dua',
+  p_tingkat=>'MWCNU', p_ranting=>'Pondok Aren')`);
+const profDua = (await q(`select tingkat, ranting, status from public.profiles where id='${uidDua}'`))[0];
+ok("T36v admin alias dapat menambah; MWCNU mengosongkan ranting",
+  tambah2.id === uidDua && profDua.tingkat === "MWCNU" && profDua.ranting === null && profDua.status === "pending", JSON.stringify(profDua));
+const audDua = await auditMem(uidDua);
+ok("T36w audit mencatat peran admin alias",
+  audDua.length === 1 && audDua[0].peran === "admin" && audDua[0].aktor === "adminlama@uji.id", JSON.stringify(audDua));
+
+// Siapkan profil rejected (K-6) & verified untuk uji RLS
+await db.exec(`update public.profiles set status='rejected' where id='${uidBaru}';
+  insert into public.profiles (id, email, nama, status, nia) values
+    ('${uidVer}','ver@uji.id','Sudah Verifikasi','verified','P-0001');`);
+
+// Ubah email login anggota
+await expectErr("T36x siap ubah email profil tak ditemukan ditolak",
+  "select public.member_admin_siap_ubah_email('admin@uji.id','00000000-0000-4000-8000-000000000000');", "Data anggota tidak ditemukan");
+await expectErr("T36y siap ubah email oleh pengurus ditolak",
+  `select public.member_admin_siap_ubah_email('pengurus@uji.id','${uidBaru}');`, "Aktor bukan admin anggota aktif");
+const siap1 = await mem(`select public.member_admin_siap_ubah_email('admin@uji.id','${uidBaru}')`);
+ok("T36z siap ubah email mengembalikan id", siap1.id === uidBaru, JSON.stringify(siap1));
+await expectErr("T36aa ubah email tidak valid ditolak",
+  `select public.member_admin_ubah_email('admin@uji.id','${uidBaru}','bukan-email');`, "Email tidak valid");
+await expectErr("T36ab ubah email profil tak ditemukan ditolak",
+  "select public.member_admin_ubah_email('admin@uji.id','00000000-0000-4000-8000-000000000000','x@uji.id');", "Data anggota tidak ditemukan");
+const ubahEmail1 = await mem(`select public.member_admin_ubah_email('admin@uji.id','${uidBaru}','New@Uji.ID')`);
+ok("T36ac ubah email tersimpan & lowercase",
+  ubahEmail1.id === uidBaru && ubahEmail1.email === "new@uji.id" && ubahEmail1.berubah === true &&
+  (await q(`select email from public.profiles where id='${uidBaru}'`))[0].email === "new@uji.id", JSON.stringify(ubahEmail1));
+const ubahEmail2 = await mem(`select public.member_admin_ubah_email('admin@uji.id','${uidBaru}','new@uji.id')`);
+const audMail = (await auditMem(uidBaru)).filter(a => a.aksi === "ubah_email_anggota");
+ok("T36ad ubah email sama -> berubah false & audit hanya sekali tanpa PII",
+  ubahEmail2.berubah === false && ubahEmail2.email === "new@uji.id" &&
+  audMail.length === 1 && audMail[0].aktor === "admin@uji.id" && audMail[0].peran === "super_admin" &&
+  audMail[0].d === "{}", JSON.stringify(audMail));
+await expectErr("T36ae pengurus ditolak mengubah email",
+  `select public.member_admin_ubah_email('pengurus@uji.id','${uidBaru}','x@uji.id');`, "Aktor bukan admin anggota aktif");
+
+// Audit append-only & bebas PII
+await expectErr("T36af tabel audit admin anggota append-only (update ditolak)",
+  "update public.member_admin_audit set detail='{}'::jsonb where id=(select min(id) from public.member_admin_audit);", "append-only");
+await expectErr("T36ag tabel audit admin anggota append-only (hapus ditolak)",
+  "delete from public.member_admin_audit;", "append-only");
+const semuaAuditMem = await q("select aktor, peran, aksi, detail::text d from public.member_admin_audit");
+const teksAuditMem = JSON.stringify(semuaAuditMem);
+ok("T36ah seluruh audit admin anggota bebas PII anggota",
+  semuaAuditMem.length >= 3 &&
+  !teksAuditMem.includes("Nama Baru") && !teksAuditMem.includes("Nama Dua") &&
+  !teksAuditMem.includes("baru@uji.id") && !teksAuditMem.includes("dua@uji.id") &&
+  !teksAuditMem.includes("new@uji.id") && !teksAuditMem.includes("08123456789"), teksAuditMem.slice(0, 200));
+
+// ACL: 4 RPC hanya service_role; tabel audit hanya service_role
+const rpcAdminAnggota = [
+  "public.member_admin_peran(text)",
+  "public.member_admin_siap_ubah_email(text,uuid)",
+  "public.member_admin_ubah_email(text,uuid,text)",
+  "public.member_admin_tambah(text,uuid,text,text,text,text,text,text,date,text,text,text,text)",
+];
+let aclAdminOk = true;
+for (const sig of rpcAdminAnggota) {
+  for (const [role, harap] of [["anon", false], ["authenticated", false], ["service_role", true]]) {
+    const v = (await q(`select has_function_privilege('${role}','${sig}','EXECUTE') v`))[0].v;
+    if (v !== harap) { aclAdminOk = false; console.log("  ACL salah: " + role + " " + sig + " = " + v); }
+  }
+}
+ok("T36ai 4 RPC admin anggota hanya dapat dieksekusi service_role", aclAdminOk);
+const aclAuditMem = (await q(`select
+  has_table_privilege('anon','public.member_admin_audit','SELECT') a1,
+  has_table_privilege('authenticated','public.member_admin_audit','SELECT') a2,
+  has_table_privilege('service_role','public.member_admin_audit','SELECT') a3,
+  has_table_privilege('service_role','public.member_admin_audit','INSERT') a4,
+  has_table_privilege('service_role','public.member_admin_audit','UPDATE') a5,
+  has_table_privilege('service_role','public.member_admin_audit','DELETE') a6`))[0];
+ok("T36aj tabel audit admin anggota hanya select/insert untuk service_role",
+  aclAuditMem.a1 === false && aclAuditMem.a2 === false && aclAuditMem.a3 === true &&
+  aclAuditMem.a4 === true && aclAuditMem.a5 === false && aclAuditMem.a6 === false, JSON.stringify(aclAuditMem));
+await roleDeny("T36ak anon tidak dapat memanggil RPC admin anggota", "anon",
+  "select public.member_admin_peran('admin@uji.id');");
+await roleDeny("T36al authenticated tidak dapat memanggil RPC tambah anggota", "authenticated",
+  `select public.member_admin_tambah('admin@uji.id','${uidBaru}','baru@uji.id','Nama Baru');`);
+await roleDeny("T36am anon tidak dapat membaca tabel audit admin anggota", "anon",
+  "select * from public.member_admin_audit;");
+await roleDeny("T36an authenticated tidak dapat menulis tabel audit admin anggota", "authenticated",
+  `insert into public.member_admin_audit (aktor, peran, aksi, data_id) values ('admin@uji.id','super_admin','tambah_anggota','${uidBaru}');`);
+
+// Hak kolom profiles service_role (dari 011)
+const kolSvc = (await q(`select
+  has_column_privilege('service_role','public.profiles','id','INSERT') a,
+  has_column_privilege('service_role','public.profiles','email','UPDATE') b,
+  has_column_privilege('service_role','public.profiles','status','INSERT') c,
+  has_column_privilege('service_role','public.profiles','status','UPDATE') d,
+  has_column_privilege('service_role','public.profiles','nia','UPDATE') e`))[0];
+ok("T36ao service_role: insert kolom termasuk status, update kolom data diri, bukan status/nia",
+  kolSvc.a === true && kolSvc.b === true && kolSvc.c === true && kolSvc.d === false && kolSvc.e === false, JSON.stringify(kolSvc));
+const polOwn011 = (await q(`select qual, with_check from pg_policies where schemaname='public' and tablename='profiles' and policyname='own update'`))[0];
+ok("T36ap policy own update mengizinkan pending & rejected tanpa NIA",
+  !!polOwn011 && /pending/.test(polOwn011.qual) && /rejected/.test(polOwn011.qual) &&
+  /nia is null/i.test(polOwn011.qual) && /nia is null/i.test(polOwn011.with_check) &&
+  /rejected/.test(polOwn011.with_check), JSON.stringify(polOwn011));
+
+// RLS nyata sebagai authenticated: stub mirip supabase-profiles.sql (own read + grant kolom)
+await db.exec(`
+  drop policy if exists "own read" on public.profiles;
+  create policy "own read" on public.profiles for select to authenticated using (auth.uid() = id);
+  revoke insert, update on public.profiles from anon, authenticated;
+  grant select on public.profiles to authenticated;
+  grant update (nama, hp, wadah, tingkat, ranting, alamat, tempat_lahir,
+                tanggal_lahir, jk, pekerjaan, status) on public.profiles to authenticated;`);
+const updAuth = async (uid, id, patch) => {
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+  await db.exec("set role authenticated;");
+  try {
+    const r = await db.query(`with u as (update public.profiles set ${patch} where id='${id}' returning 1) select count(*)::int n from u`);
+    return { n: r.rows[0].n };
+  } catch (e) { return { err: e.message.split("\n")[0] }; }
+  finally { await db.exec("reset role;"); }
+};
+const rlsRej = await updAuth(uidBaru, uidBaru, "nama='Nama Diperbaiki', hp='08129999999'");
+const profRejFix = (await q(`select nama, hp, status from public.profiles where id='${uidBaru}'`))[0];
+ok("T36aq pemilik profil rejected (tanpa NIA) dapat memperbaiki data diri",
+  rlsRej.n === 1 && profRejFix.nama === "Nama Diperbaiki" && profRejFix.hp === "08129999999" && profRejFix.status === "rejected",
+  JSON.stringify({ rlsRej, profRejFix }));
+const rlsPending = await updAuth(uidDua, uidDua, "alamat='Jl. Diperbaiki'");
+ok("T36ar pemilik profil pending tetap dapat mengubah data diri", rlsPending.n === 1, JSON.stringify(rlsPending));
+const rlsVerified = await updAuth(uidVer, uidVer, "nama='Coba Ubah'");
+ok("T36as pemilik profil verified tidak dapat mengubah data diri (0 baris)", rlsVerified.n === 0, JSON.stringify(rlsVerified));
+const rlsOrangLain = await updAuth(uidBaru, uidDua, "nama='Diserobot'");
+ok("T36at pemilik rejected tidak dapat mengubah profil orang lain (0 baris)", rlsOrangLain.n === 0, JSON.stringify(rlsOrangLain));
+const rlsStatus = await updAuth(uidBaru, uidBaru, "status='verified'");
+ok("T36au pemilik rejected tidak dapat menaikkan status sendiri (RLS menolak)",
+  !!rlsStatus.err && /row-level security/i.test(rlsStatus.err), JSON.stringify(rlsStatus));
+const rlsNia = await updAuth(uidBaru, uidBaru, "nia='P-9999'");
+ok("T36av pemilik rejected tidak memiliki hak mengubah NIA (kolom ditolak)",
+  !!rlsNia.err && /permission denied/i.test(rlsNia.err), JSON.stringify(rlsNia));
+await db.query("select set_config('request.jwt.claim.sub', '', false)");
+
+// Rollback 011: hanya objek 011 yang hilang; policy kembali pending saja
+await run("011_rollback", "consultation_011_rollback.sql");
+const rpcAdminAfter = await q(`select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and proname like 'member_admin_%'`);
+const auditMemAfter = (await q("select to_regclass('public.member_admin_audit') t"))[0].t;
+ok("T36aw rollback 011 menghapus 4 RPC & tabel audit admin anggota",
+  rpcAdminAfter.length === 0 && auditMemAfter === null, JSON.stringify({ rpcAdminAfter, auditMemAfter }));
+const polOwnRb = (await q(`select qual, with_check from pg_policies where schemaname='public' and tablename='profiles' and policyname='own update'`))[0];
+ok("T36ax rollback 011 mengembalikan policy own update ke pending saja",
+  !!polOwnRb && /pending/.test(polOwnRb.qual) && !/rejected/.test(polOwnRb.qual) &&
+  /pending/.test(polOwnRb.with_check) && !/rejected/.test(polOwnRb.with_check), JSON.stringify(polOwnRb));
+const profAfterRb = (await q(`select count(*)::int n from public.profiles where id='${uidBaru}'`))[0].n;
+ok("T36ay rollback 011 tidak menghapus data profiles", profAfterRb === 1, String(profAfterRb));
+ok("T36az rollback 011 idempotent (ulang tidak gagal)", await run("011_rollback ulang", "consultation_011_rollback.sql"));
 
 console.log(process.exitCode ? "\n== HASIL: ADA KEGAGALAN ==" : "\n== HASIL: SEMUA TES LOLOS ==");
 process.exit(process.exitCode || 0);
