@@ -1,6 +1,6 @@
 {
   "name": "mwcnu-pondok-aren-app",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "description": "Aplikasi Android MWCNU Pondok Aren (Capacitor)",
   "scripts": {

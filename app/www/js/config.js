@@ -5,8 +5,8 @@ window.MWC_APP = {
   supabaseUrl: 'https://wvfcifqolohfipvepxss.supabase.co',
   supabaseKey: 'sb_publishable_ZFDHQDhZfHmKeH7elEOv7g_UV83GXR7', // publishable, bukan service_role
   siteUrl: 'https://www.mwcnupondokaren.or.id',
-  version: '1.0.9',
-  versionCode: 10,
+  version: '1.0.10',
+  versionCode: 11,
 
   /* Notifikasi push Firebase. Aktif bila google-services.json sudah
      dipasang di android/app dan plugin @capacitor/push-notifications ikut
