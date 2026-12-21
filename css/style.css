@@ -11254,3 +11254,19 @@ main:focus,section:focus,h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,h3[tabi
 #unduh .dl-loading .pg-lead{margin:0}
 @media(max-width:860px){#unduh .dl-grid{grid-template-columns:1fr}}
 @media(max-width:520px){#unduh .dl-facts{grid-template-columns:1fr}#unduh .dl-act .btn{width:100%;justify-content:center}}
+
+/* Mobile: thumbnail berita tampil utuh (tidak ter-crop), tetap responsif.
+   Rasio wadah dipertahankan agar tinggi kartu tidak melompat saat gambar dimuat;
+   sisa ruang diisi warna latar yang lembut. */
+@media(max-width:700px){
+  #beranda-berita .hn-thumb-main img,
+  #beranda-berita .hn-thumb-side img,
+  #route-news .route-news-card>img,
+  #baca .news-pick>img,
+  #baca .ar-inline-th,
+  .nsth{object-fit:contain!important}
+  #berita #newsGrid .news-tile-thumb{position:relative}
+  #berita #newsGrid .news-tile-thumb img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:contain!important}
+  #baca .ar-inline-th,
+  .nsth{background:var(--bg-alt,#edf2ee)}
+}
