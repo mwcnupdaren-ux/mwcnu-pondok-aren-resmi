@@ -283,5 +283,46 @@ cek('inbox pendaftaran layanan: migrasi 010 idempotent, rollback, ACL service_ro
   }
 });
 
+cek('skrip pihak ketiga ditunda setelah load/idle dan loader AdSense dipakai bersama', () => {
+  const html = read('index.html');
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.ok(!/<script[^>]+src=["']https:\/\/pagead2\.googlesyndication\.com/i.test(head), 'AdSense masih dimuat eager di head');
+  assert.ok(!/<script[^>]+src=["']https:\/\/www\.googletagmanager\.com/i.test(head), 'GTM masih dimuat eager di head');
+  assert.ok(html.indexOf('https://www.googletagmanager.com/gtm.js?id=GTM-KH6JG9FF') > -1, 'GTM hilang dari pemuat tertunda');
+  assert.ok(html.indexOf('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9830488868765281') > -1, 'AdSense hilang dari pemuat tertunda');
+  assert.ok(html.indexOf('requestIdleCallback') > -1 && html.indexOf("addEventListener('load'") > -1, 'pemuat tertunda tidak menunggu load/idle');
+  assert.ok(html.indexOf("id='mwc-adsense-loader'") > -1, 'loader AdSense bersama tidak memakai id yang sama');
+  assert.ok(read('js/app.js').indexOf("getElementById('mwc-adsense-loader')") > -1, 'app.js tidak berbagi loader AdSense');
+});
+
+cek('backup database tersedia lewat npm run backup:db dan folder backup di-ignore', () => {
+  const pkg = json('package.json');
+  assert.ok(pkg.scripts && /backup-db\.cjs/.test(pkg.scripts['backup:db'] || ''), 'skrip backup:db belum ada');
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'backup-db.cjs')), 'scripts/backup-db.cjs tidak ada');
+  assert.match(read('.gitignore'), /^\/backups\/\s*$/m);
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'staging-observability-dan-performa.md')), 'dokumen operasional staging tidak ada');
+});
+
+cek('persiapan Fase 2E sinkron dengan public.content_items dan tanpa sisa heredoc', () => {
+  const dir = path.join(ROOT, 'PHASE-2E-BACKFILL-PREPARATION');
+  for (const f of fs.readdirSync(dir)) {
+    const t = read('PHASE-2E-BACKFILL-PREPARATION/' + f);
+    assert.ok(!/\bSQLEOF\b|^echo done\s*$/m.test(t), 'sisa heredoc di ' + f);
+  }
+  const mapping = json('PHASE-2E-BACKFILL-PREPARATION/05-APPROVED-MAPPING.json');
+  assert.strictEqual(mapping.mappings.length, 13);
+  assert.strictEqual(mapping.mappings.filter((m) => m.action === 'backfill').length, 12);
+  assert.strictEqual(mapping.mappings.filter((m) => m.action === 'preserve').length, 1);
+  for (const f of ['01-PRECHECK.sql', '02-BACKFILL.sql', '03-POSTCHECK.sql', '04-ROLLBACK.sql', '05-PRODUCTION-EXECUTE.sql']) {
+    const sql = read('PHASE-2E-BACKFILL-PREPARATION/' + f);
+    assert.ok(sql.indexOf('public.content_items') > -1, f + ' tidak menargetkan public.content_items');
+    assert.ok(!/public\.articles\b/.test(sql), f + ' masih menargetkan articles');
+  }
+  const schema = read('supabase/schema.sql');
+  assert.ok(schema.indexOf('create table if not exists public.content_items') > -1);
+  const sitemap = read('api/sitemap.js');
+  assert.ok(sitemap.indexOf("data->>'slug'") > -1 || sitemap.indexOf("data-%3E%3Eslug") > -1, 'sitemap tidak membaca data->>\'slug\'');
+});
+
 if (failed) process.exit(1);
 console.log('\nSEMUA UJI STATIS LULUS');

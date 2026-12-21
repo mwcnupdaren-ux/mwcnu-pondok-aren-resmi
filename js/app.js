@@ -1623,6 +1623,121 @@ if(p.ranting){var rt=$('pr-rt');if(rt&&!rt.options.length)fillRT();if(rt)rt.valu
 function fillRT(){var rt=$('pr-rt');if(!rt||rt.options.length)return;var o=document.createElement('option');o.value='';o.textContent='Pilih kelurahan';rt.appendChild(o);PRT.forEach(function(n){var q=document.createElement('option');q.value=n;q.textContent=n;rt.appendChild(q)})}
 function renderRO(p){var rows=[['Nama',p.nama],['Email',p.email],['Nomor HP',p.hp],['Jenis kelamin',p.jk],['Tempat, tanggal lahir',p.tempat_lahir?p.tempat_lahir+', '+ptgl(p.tanggal_lahir):''],['Alamat',p.alamat],['Asal wilayah',(p.tingkat||'')==='PRNU'?('PRNU '+(p.ranting||'')):((p.tingkat||'')==='MWCNU'?'MWCNU Kec. Pondok Aren':'')],['Wadah khidmah',p.wadah],['Pekerjaan',p.pekerjaan]]
 $('pr-ro-dl').innerHTML=rows.filter(function(r){return r[1]}).map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>'}).join('')}
+var KX_OPEN_KEY='mwc_kx_buka';
+var _kxLoading=false,_kxLastLoad=0,_kxLast=[];
+var KX_STATUS={baru:'Baru',diverifikasi:'Terverifikasi',ditolak:'Ditolak',menunggu_penugasan:'Menunggu penugasan',ditugaskan:'Sedang ditangani konsultan',menunggu_informasi:'Menunggu informasi dari Anda',menunggu_review:'Menunggu review',terjawab:'Terjawab',selesai:'Selesai'};
+function kxStoreKey(){var s=login();return s&&s.user?'mwc_kx_tiket_'+String(s.user.id||s.user.email||''):''}
+function kxRead(){var k=kxStoreKey();if(!k)return {};try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return {}}}
+function kxWrite(o){var k=kxStoreKey();if(!k)return;try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
+function kxApi(body){
+  var C=authCfg();if(!C.url||!login())return Promise.resolve({err:'Masuk ke akun terlebih dahulu untuk melihat tiket konsultasi.'});
+  return rfetch(C.url+'/functions/v1/consultation-account',{method:'POST',cache:'no-store',body:JSON.stringify(body)})
+    .then(function(r){return r.json().then(function(j){return{r:r,j:j}},function(){return{r:r,j:null}})})
+    .then(function(x){var r=x.r,j=x.j;
+      if(r.status===429)return {err:'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'};
+      if(!r.ok)return {err:(j&&j.message)||'Gagal memuat tiket konsultasi ('+r.status+').'};
+      return {ok:j&&Object.prototype.hasOwnProperty.call(j,'data')?j.data:j};
+    }).catch(function(err){var m=String(err&&err.message||'');return {err:m||'Tidak dapat terhubung ke layanan konsultasi. Periksa koneksi lalu coba lagi.'}});
+}
+function kxPubInfo(t){
+  var p=t&&t.publikasi||null;
+  if(!p)return {label:'Belum diajukan',cls:''};
+  if(p.published)return {label:'Jawaban terbit',cls:'ok'};
+  if(p.dicabut)return {label:'Publikasi dicabut',cls:'bad'};
+  if(p.persetujuan_pemohon&&p.disetujui_reviewer&&p.disetujui_admin)return {label:'Siap terbit',cls:'ok'};
+  if(p.persetujuan_pemohon)return {label:'Dalam persetujuan',cls:''};
+  return {label:'Menunggu persetujuan Anda',cls:''};
+}
+function kxRenderTiket(list){
+  var box=$('pr-kx-list');if(!box)return;
+  box.setAttribute('data-loaded','1');
+  if(!list.length){box.innerHTML='<p class="pr-kx-empty">Belum ada tiket yang tertaut ke akun ini. Tautkan tiket lama lewat nomor tiket dan kode akses di halaman Konsultasi Agama.</p>';return}
+  var st=kxRead();
+  box.innerHTML=list.map(function(t){
+    var id=String(t.id||''),pub=kxPubInfo(t),stt=KX_STATUS[t.status]||t.status||'Tiket';
+    var stCls=t.status==='ditolak'?'bad':(t.status==='baru'?'':'ok');
+    var baru=!!(st[id]&&st[id].baru);
+    return '<div class="pr-kx-row"><div class="pr-kx-info"><b>'+esc(t.judul||'Tiket konsultasi')+'</b>'+
+      '<small class="pr-kx-meta">'+esc(t.nomor_tiket||'')+(t.updated_at?' &middot; diperbarui '+esc(ptgl(t.updated_at)):'')+'</small>'+
+      '<div class="pr-kx-tags"><span class="pr-kx-tag '+stCls+'">'+esc(stt)+'</span><span class="pr-kx-tag '+pub.cls+'">'+esc(pub.label)+'</span>'+
+      (baru?'<span class="pr-kx-tag new">Jawaban baru terbit</span>':'')+'</div></div>'+
+      '<button type="button" class="btn o s" data-pr-kx-open="'+esc(id)+'">Buka tiket</button></div>';
+  }).join('');
+}
+function kxNotifBtn(){
+  var b=$('pr-kx-notif');if(!b)return;var N=window.Notification;
+  if(!N){b.hidden=true;return}
+  if(N.permission==='granted'){b.hidden=true;return}
+  b.hidden=false;
+  if(N.permission==='denied'){b.disabled=true;b.textContent='Notifikasi diblokir browser';return}
+  b.disabled=false;b.textContent='Aktifkan notifikasi jawaban';
+}
+function kxNotifyPending(){
+  var N=window.Notification;if(!N||N.permission!=='granted')return;
+  var st=kxRead(),changed=false;
+  _kxLast.forEach(function(t){
+    var id=String(t.id||''),s=st[id];if(!s||!s.baru||s.notified)return;
+    try{var n=new N('Jawaban konsultasi terbit',{body:'Jawaban untuk salah satu tiket konsultasi Anda sudah terbit di Tanya Jawab.',tag:'mwc-kx-'+id,icon:'/assets/img/icon-192.png'});
+      n.onclick=function(){try{window.focus()}catch(e){};try{n.close()}catch(e){};kxOpen(id)};
+    }catch(e){}
+    s.notified=true;changed=true;
+  });
+  if(changed)kxWrite(st);
+}
+function kxOpen(id){
+  if(!/^[0-9a-f-]{36}$/i.test(String(id||'')))return;
+  var st=kxRead();if(st[id]){st[id].baru=false;st[id].notified=true;kxWrite(st)}
+  try{sessionStorage.setItem(KX_OPEN_KEY,id)}catch(e){}
+  if(window.MWC_RUTE&&typeof window.MWC_RUTE.goto==='function')window.MWC_RUTE.goto('/konsultasi');
+  else location.href='/konsultasi';
+  if(typeof window.__mwcKonsulBukaAkun==='function'){try{window.__mwcKonsulBukaAkun(id)}catch(e){}}
+}
+function kxLoad(btn,force){
+  var s=login(),msg=$('pr-kx-msg'),box=$('pr-kx-list');if(!box)return;
+  if(msg)msg.textContent='';
+  if(!s){box.innerHTML='<p class="pr-kx-empty">Masuk untuk melihat tiket konsultasi Anda.</p>';return}
+  if(_kxLoading)return;
+  if(!force&&Date.now()-_kxLastLoad<4000)return;
+  var t=btn&&btn.textContent;
+  if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='Memuat...'}
+  _kxLoading=true;
+  kxApi({action:'list'}).then(function(res){
+    _kxLoading=false;
+    if(btn){btn.disabled=false;btn.textContent=t}
+    if(res.err){if(msg)msg.textContent=res.err;if(!box.getAttribute('data-loaded'))box.innerHTML='<p class="pr-kx-empty">Tiket belum dapat dimuat.</p>';return}
+    _kxLastLoad=Date.now();
+    var list=(res.ok&&res.ok.tiket)||[];_kxLast=list;
+    var st=kxRead(),changed=false,seen={};
+    list.forEach(function(tk){
+      var id=String(tk.id||'');if(!id)return;seen[id]=1;
+      var pub=tk.publikasi||null,pubOn=!!(pub&&pub.published),prev=st[id];
+      if(!prev){st[id]={pub:pubOn,baru:false,notified:true,updated_at:tk.updated_at||''};changed=true}
+      else{
+        if(pubOn&&!prev.pub){prev.baru=true;prev.notified=false;changed=true}
+        else if(!pubOn&&prev.pub){prev.baru=false;prev.pub=false;changed=true}
+        if(pubOn)prev.pub=true;
+        prev.updated_at=tk.updated_at||'';
+      }
+    });
+    Object.keys(st).forEach(function(id){if(!seen[id]){delete st[id];changed=true}});
+    if(changed)kxWrite(st);
+    kxRenderTiket(list);
+    kxNotifyPending();
+    kxNotifBtn();
+  }).catch(function(){
+    _kxLoading=false;
+    if(btn){btn.disabled=false;btn.textContent=t}
+    if(msg)msg.textContent='Tiket belum dapat dimuat. Periksa koneksi lalu coba lagi.';
+  });
+}
+$('pr-kx-list').addEventListener('click',function(e){var b=e.target.closest('[data-pr-kx-open]');if(b)kxOpen(b.getAttribute('data-pr-kx-open'))});
+$('pr-kx-refresh').addEventListener('click',function(){kxLoad(this,true)});
+$('pr-kx-notif').addEventListener('click',function(){
+  var N=window.Notification;if(!N)return;
+  var done=false;
+  function selesai(){if(done)return;done=true;kxNotifBtn();kxNotifyPending()}
+  try{var p=N.requestPermission(selesai);if(p&&typeof p.then==='function')p.then(selesai,selesai)}catch(e){selesai()}
+});
 function render(){var s=login();var wasHidden=$('pr-main').hidden;$('pr-anon').hidden=!!s;$('pr-main').hidden=!s
 var nl=$('nav-pr');if(nl)nl.hidden=!s;if(!s)return
 /* Tab kembali ke Ringkasan hanya saat halaman baru dibuka (form di tab lain tidak ter-reset saat render ulang). */
@@ -1638,7 +1753,7 @@ $('pr-terbit').textContent=p.issued_at?ptgl(p.issued_at):'—'
 $('pr-nia-note').textContent=x.hasNia?(x.ver?'Kartu Anda sah sebagai bukti keanggotaan aktif.':x.rej?'Pendaftaran ditolak. Hubungi sekretariat untuk informasi lebih lanjut.':'Kartu menunggu verifikasi pengurus ranting/sekretariat.'):(x.rej?'Pendaftaran ditolak. Anda dapat memperbaiki data diri di tab Data Diri lalu menyimpan ulang, atau hubungi sekretariat.':'Nomor induk diterbitkan otomatis setelah pengurus memverifikasi data Anda.');
 $('pr-copy-qr').hidden=!(x.hasNia&&x.ver);$('pr-copy-qr2').hidden=!(x.hasNia&&x.ver);drawQR()
 var ed=editable();$('pr-form').hidden=!ed;$('pr-ro').hidden=ed;var rn=$('pr-ro-note');if(rn)rn.textContent=x.hasNia?'Data keanggotaan Anda telah diverifikasi. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.':'Data keanggotaan Anda terkunci. Untuk perubahan identitas, silakan hubungi pengurus ranting atau pengurus yang berwenang.';if(ed)fillForm(p);else renderRO(p)
-loadStaff();loadConf()}
+loadStaff();loadConf();kxNotifBtn();kxLoad(null,false)}
 /* Status konfirmasi email: HANYA dari data autentikasi server (email_confirmed_at).
    Sesi lama yang belum menyimpan field ini diambil sekali lewat /auth/v1/user. */
 function drawConf(){var s=login();if(!s)return;var ok=!!s.user.email_confirmed_at
@@ -1694,7 +1809,7 @@ pwmsg('Mengirim tautan reset…')
 fetch(C.url+'/auth/v1/recover',{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify({email:(s&&s.user.email)||''})})
 .then(function(){pwmsg('Jika email terdaftar, tautan reset sudah dikirim ke email Anda.')})
 .catch(function(){pwmsg('Gagal mengirim. Periksa koneksi lalu coba lagi.',1)})})
-$('pr-out').addEventListener('click',function(){var k=profKey();sesSet(null);try{if(k)localStorage.removeItem('mwc_profile_'+k)}catch(e){}toggleAuth();render();navigasi('/')})
+$('pr-out').addEventListener('click',function(){var k=profKey();sesSet(null);try{if(k){localStorage.removeItem('mwc_profile_'+k);localStorage.removeItem('mwc_kx_tiket_'+k)}sessionStorage.removeItem(KX_OPEN_KEY)}catch(e){}toggleAuth();render();navigasi('/')})
 function copyQR(btn){var x=stRow();if(!x.hasNia)return
 var url=location.origin+'/v/'+encodeURIComponent(x.p.nia)
 function done(){if(!btn)return;var t=btn.textContent;btn.textContent='Tautan disalin ✓';setTimeout(function(){btn.textContent=t},2200)}

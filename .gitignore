@@ -9,6 +9,7 @@ node_modules/
 .vscode/
 
 # Artefak pengembangan (Q&A screenshot, skrip debug, backup) - tidak ikut di-push
+/backups/
 /mwcnu-pondok-aren/
 baseline/
 qa.mjs

@@ -191,6 +191,21 @@ async function installMock(page, base, mock) {
         }
         return;
       }
+      if (u.pathname.indexOf('/functions/v1/consultation-account') > -1) {
+        let payload = {};
+        try { payload = JSON.parse(req.postData() || '{}'); } catch (e) {}
+        let out = { ok: true, data: { tiket: [] } };
+        if (typeof mock.consultationAccount === 'function') {
+          const r = mock.consultationAccount(payload, req);
+          if (r) out = r;
+        }
+        if (out && out.__status) {
+          req.respond({ status: out.__status, contentType: 'application/json', headers: corsHeaders(), body: JSON.stringify(out.body == null ? {} : out.body) }).catch(() => {});
+        } else {
+          req.respond({ status: 200, contentType: 'application/json', headers: corsHeaders(), body: JSON.stringify(out) }).catch(() => {});
+        }
+        return;
+      }
       req.respond({ status: 404, contentType: 'application/json', headers: corsHeaders(), body: '{}' }).catch(() => {});
       return;
     }

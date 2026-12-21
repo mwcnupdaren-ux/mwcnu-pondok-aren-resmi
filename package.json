@@ -7,6 +7,7 @@
     "dev": "npx --yes serve -s . -l 8080",
     "version:sync": "node scripts/sync-version.js",
     "version:check": "node scripts/sync-version.js --check",
+    "backup:db": "node scripts/backup-db.cjs",
     "test": "node tests/run.cjs"
   },
   "dependencies": {

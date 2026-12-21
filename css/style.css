@@ -7063,6 +7063,18 @@ button.person:focus-visible{outline:3px solid color-mix(in srgb,var(--g2) 42%,tr
 .pr-qr{display:flex;gap:12px;align-items:center;justify-items:start}
 .pr-qr canvas{border-radius:10px;background:#fff;border:1px solid var(--bd,var(--line,#E3E7E1));flex:none}
 .pr-qr small{color:var(--mut);max-width:180px}
+.pr-kx{grid-column:1/-1}
+.pr-kx-list{display:grid;gap:8px}
+.pr-kx-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--bd,var(--line,#E3E7E1));border-radius:14px}
+.pr-kx-info{display:grid;gap:2px;min-width:0;flex:1}
+.pr-kx-info b{font-size:.92rem;overflow-wrap:anywhere}
+.pr-kx-meta{color:var(--mut);font-size:.78rem}
+.pr-kx-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.pr-kx-tag{display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(148,163,184,.16);color:#475569;font:700 .68rem 'Plus Jakarta Sans',sans-serif}
+.pr-kx-tag.ok{background:rgba(43,217,160,.18);color:var(--g2,#2F6B4F)}
+.pr-kx-tag.bad{background:rgba(217,83,79,.14);color:#B23B37}
+.pr-kx-tag.new{background:rgba(228,118,27,.18);color:#9A4A0B}
+.pr-kx-empty{margin:0;color:var(--mut);font-size:.88rem}
 .pr-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:-4px 0 14px;scrollbar-width:none}
 .pr-tabs::-webkit-scrollbar{display:none}
 .pr-tabs button{flex:none;padding:9px 18px;border-radius:999px;border:1px solid var(--bd,var(--line,#E3E7E1));background:var(--surf,#fff);color:var(--mut);font:700 .8rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:background .15s,color .15s,border-color .15s}

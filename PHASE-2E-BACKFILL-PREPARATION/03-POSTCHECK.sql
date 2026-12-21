@@ -35,5 +35,3 @@ BEGIN
     RAISE EXCEPTION 'Postcheck failed: approved count not 13';
   END IF;
 END $$;
-SQLEOF
-echo done

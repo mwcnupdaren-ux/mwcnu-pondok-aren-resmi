@@ -91,7 +91,7 @@ function apiAkun(body){
 }
 
 /* ---- Kredensial tiket: sessionStorage hanya bila opt-in ---- */
-var KRED_KEY='mwc_konsul_kred';
+var KRED_KEY='mwc_konsul_kred',KX_OPEN_KEY='mwc_kx_buka';
 function simpanKred(k){try{sessionStorage.setItem(KRED_KEY,JSON.stringify(k))}catch(e){}}
 function bacaKred(){try{var s=sessionStorage.getItem(KRED_KEY);if(!s)return null;var k=JSON.parse(s);return k&&k.nomor&&k.secret?k:null}catch(e){return null}}
 function hapusKred(){try{sessionStorage.removeItem(KRED_KEY)}catch(e){}}
@@ -248,6 +248,19 @@ function bukaTiketAkun(id,btn){
     render();
   });
 }
+function bukaDariProfil(id){
+  if(!/^[0-9a-f-]{36}$/i.test(String(id||'')))return;
+  try{sessionStorage.removeItem(KX_OPEN_KEY)}catch(e){}
+  if(!sesAkun()){
+    var m=$('kx-akun-msg');if(m)m.textContent='Masuk ke akun warga terlebih dahulu melalui Kartu Anggota.';
+    sesiAkunTampil();return;
+  }
+  sesiAkunTampil();
+  bukaTiketAkun(id,null);
+  var tk=$('ka-tiket');
+  if(tk){try{tk.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}
+}
+window.__mwcKonsulBukaAkun=bukaDariProfil;
 function tautkanAkun(){
   var m=$('kx-akun-msg'),nEl=$('kx-akun-nomor'),sEl=$('kx-akun-secret'),btn=$('kx-akun-tautkan');
   if(m)m.textContent='';
@@ -510,6 +523,7 @@ if(tiketPanel){
   document.addEventListener('click',function(){setTimeout(sesiAkunTampil,0)},true);
   window.addEventListener('hashchange',sesiAkunTampil);
   isiKredForm();
-  if(bacaKred())bukaTiket();
+  var bukaId=null;try{bukaId=sessionStorage.getItem(KX_OPEN_KEY);if(bukaId)sessionStorage.removeItem(KX_OPEN_KEY)}catch(e){}
+  if(bukaId)bukaDariProfil(bukaId);else if(bacaKred())bukaTiket();
 }
 }catch(e){}})();

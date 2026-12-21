@@ -105,5 +105,3 @@ BEGIN
   ]);
   IF v_collision <> 0 THEN RAISE EXCEPTION 'Precheck failed: slug collision with other records'; END IF;
 END $$;
-SQLEOF
-echo done

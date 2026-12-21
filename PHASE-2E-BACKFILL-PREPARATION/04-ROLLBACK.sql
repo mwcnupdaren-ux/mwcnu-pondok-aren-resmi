@@ -62,5 +62,3 @@ END $$;
 
 -- COMMIT; -- manual
 ROLLBACK;
-SQLEOF
-echo done
