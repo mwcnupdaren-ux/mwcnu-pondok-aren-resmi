@@ -8,12 +8,12 @@ window.MWC_APP = {
   version: '1.1.0',
   versionCode: 13,
 
-  /* Iklan AdMob (tahap 1 — memakai ID uji resmi Google). Ganti App ID di
-     AndroidManifest.xml dan unit ID di bawah dengan ID produksi setelah akun
-     AdMob tersedia. Hanya aktif di APK native; peramban biasa no-op. */
+  /* Iklan AdMob (ID produksi akun MWCNU Pondok Aren). App ID produksi
+     dipasang di AndroidManifest.xml dan harus cocok dengan publisher di
+     app-ads.txt. Hanya aktif di APK native; peramban biasa no-op. */
   adsEnabled: true,
-  adsTestMode: true,
-  adsBannerUnitId: 'ca-app-pub-3940256099942544/6300978111',
+  adsTestMode: false,
+  adsBannerUnitId: 'ca-app-pub-9830488868765281/1612887883',
 
   /* Notifikasi push Firebase. Aktif bila google-services.json sudah
      dipasang di android/app dan plugin @capacitor/push-notifications ikut

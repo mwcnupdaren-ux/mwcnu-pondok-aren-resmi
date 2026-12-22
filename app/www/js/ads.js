@@ -1,4 +1,4 @@
-/* Iklan banner AdMob native untuk APK Android (tahap 1, ID uji resmi Google).
+/* Iklan banner AdMob native untuk APK Android (ID produksi akun MWCNU Pondok Aren).
    - Di peramban biasa modul ini tidak melakukan apa pun.
    - Alur UMP: requestConsentInfo -> tampilkan formulir bila tersedia ->
      initialize sekali bila canRequestAds -> muat banner adaptif.

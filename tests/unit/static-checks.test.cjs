@@ -43,12 +43,16 @@ cek('robots.txt melengkapi Disallow /admin, /v/, /api/ dan Sitemap', () => {
   assert.match(t, /^Sitemap:\s*https:\/\/www\.mwcnupondokaren\.or\.id\/sitemap\.xml\s*$/mi);
 });
 
-cek('app-ads.txt memuat baris Google DIRECT yang valid', () => {
+cek('app-ads.txt memuat baris Google DIRECT yang cocok dengan App ID AdMob', () => {
   const lines = read('app-ads.txt').trim().split(/\r?\n/)
     .map((x) => x.trim())
     .filter((x) => x && !x.startsWith('#'));
   assert.strictEqual(lines.length, 1);
   assert.match(lines[0], /^google\.com,\s*pub-\d{16},\s*DIRECT,\s*f08c47fec0942fa0$/);
+  const manifest = read('app/android/app/src/main/AndroidManifest.xml');
+  const m = manifest.match(/com\.google\.android\.gms\.ads\.APPLICATION_ID"\s+android:value="ca-app-pub-(\d{16})~\d+"\s*\/>/);
+  assert.ok(m, 'meta-data APPLICATION_ID AdMob tidak ditemukan di AndroidManifest.xml');
+  assert.strictEqual(lines[0].split(',')[1].trim(), 'pub-' + m[1]);
 });
 
 cek('vercel.json: sitemap dinamis, detail konsultasi, dan cache immutable aset berversi', () => {

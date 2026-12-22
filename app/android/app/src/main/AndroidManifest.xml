@@ -34,11 +34,10 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- ID aplikasi AdMob untuk tahap pengembangan (ID uji resmi Google).
-             Ganti dengan App ID AdMob produksi sebelum rilis toko. -->
+        <!-- App ID AdMob produksi (harus cocok dengan publisher di app-ads.txt). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-9830488868765281~7974282101" />
     </application>
 
     <!-- Permissions -->
