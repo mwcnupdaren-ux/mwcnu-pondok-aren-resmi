@@ -224,7 +224,32 @@ async function installAdminNet(page, base, mock) {
         docLinks: Array.from(document.querySelectorAll('#kas-doc-list .kas-doc-item')).map((a) => ({ href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), text: a.textContent })),
         note: t('kas-keterangan'), noteHidden: document.getElementById('kas-keterangan').hidden,
         noteBold: document.querySelectorAll('#kas-keterangan b').length,
-        xss: window.__kasXss
+        xss: window.__kasXss,
+        siteHeader: (() => {
+          const h = document.querySelector('body > header');
+          const nv = document.getElementById('nv');
+          if (!h || !nv) return null;
+          const hr = h.getBoundingClientRect(), nr = nv.getBoundingClientRect();
+          return { pos: getComputedStyle(h).position, navDisplay: getComputedStyle(nv).display, h: Math.round(hr.height), navH: Math.round(nr.height), navW: Math.round(nr.width) };
+        })(),
+        kasHeads: Array.from(document.querySelectorAll('#kas-home .kas-card-head')).map((h) => {
+          const card = h.closest('.kas-card');
+          const hr = h.getBoundingClientRect();
+          const cr = card ? card.getBoundingClientRect() : null;
+          return {
+            pos: getComputedStyle(h).position,
+            top: Math.round(hr.top),
+            inCard: !!cr && hr.top >= cr.top - 1 && hr.bottom <= cr.bottom + 1 &&
+              hr.left >= cr.left - 1 && hr.right <= cr.right + 1 && hr.width > 0 && hr.height > 0
+          };
+        }),
+        kasHeadCover: (() => {
+          const h = document.querySelector('body > header');
+          const cards = Array.from(document.querySelectorAll('#kas-home .kas-card-head'));
+          if (!h) return -1;
+          const hr = h.getBoundingClientRect();
+          return cards.filter((c) => { const r = c.getBoundingClientRect(); return r.top < hr.bottom && r.bottom > hr.top; }).length;
+        })()
       };
     });
     rep.cek('publik lengkap: dashboard, ringkasan, saldo turunan, dan badge surplus', fullReady && full.dashVisible && full.emptyHidden &&
@@ -251,6 +276,12 @@ async function installAdminNet(page, base, mock) {
     rep.cek('publik lengkap: teks berbahaya di-escape tanpa eksekusi', full.transXssImg === 0 && full.xss === undefined &&
       full.noteBold === 0 && /<b>Bukan HTML\.<\/b>/.test(full.note) && full.noteHidden === false,
       JSON.stringify({ img: full.transXssImg, xss: full.xss, bold: full.noteBold, note: full.note }).slice(0, 300));
+    rep.cek('publik lengkap: header situs utuh & judul kartu kas tidak menutupi header',
+      !!full.siteHeader && full.siteHeader.pos === 'fixed' && full.siteHeader.navDisplay !== 'none' &&
+      full.siteHeader.navW > 0 && full.siteHeader.navH > 0 &&
+      full.kasHeads.length === 5 && full.kasHeads.every((h) => h.pos === 'static' && h.inCard) &&
+      full.kasHeadCover === 0,
+      JSON.stringify({ siteHeader: full.siteHeader, kasHeads: full.kasHeads, cover: full.kasHeadCover }).slice(0, 600));
 
     await pFull.page.click('#kas-trans-more');
     const expanded = await waitFor(async () => pFull.page.evaluate(() =>
@@ -305,6 +336,43 @@ async function installAdminNet(page, base, mock) {
       minData.note === 'Catatan laporan lama.', JSON.stringify(minData).slice(0, 500));
     rep.cek('publik data lama: tanpa error JS', pMin.errs.length === 0, pMin.errs.slice(0, 3).join(' | '));
     await pMin.page.close();
+
+    /* ===================== 2b. PUBLIK: RASIO EKSTREM ===================== */
+    const extremeKas = {
+      tampil: true,
+      periode: 'November 2026',
+      saldo: 8850143,
+      pemasukan: 1,
+      pengeluaran: 10000,
+      keterangan: 'Uji rasio ekstrem.'
+    };
+    const pExt = await newMockPage(browser, web.base, { site_settings: [{ key: 'kas', value: extremeKas }] }, { width: 1366, height: 900 });
+    await pExt.page.goto(web.base + '/?t=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const extReady = await waitFor(async () => pExt.page.evaluate(() => {
+      const s = document.getElementById('kas-home');
+      const el = document.getElementById('kas-ring-pct');
+      return !!s && !s.hidden && !!el && el.textContent.indexOf('>999%') > -1;
+    }), 12000);
+    const ext = await pExt.page.evaluate(() => {
+      const pct = document.getElementById('kas-ring-pct');
+      const hole = document.querySelector('.kas-ring-hole');
+      const ring = document.getElementById('kas-ring');
+      const pr = pct.getBoundingClientRect(), hr = hole.getBoundingClientRect();
+      return {
+        pct: (pct.textContent || '').trim(),
+        aria: ring.getAttribute('aria-label') || '',
+        overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+        fits: pr.left >= hr.left - 1 && pr.right <= hr.right + 1,
+        pctW: Math.round(pr.width), holeW: Math.round(hr.width),
+        compVisible: !document.getElementById('kas-composition').hidden
+      };
+    });
+    rep.cek('publik rasio ekstrem: label ring diringkas >999% dan tidak meluber', extReady &&
+      ext.pct === '>999%' && /lebih dari 999%/.test(ext.aria) && ext.compVisible &&
+      ext.fits && !ext.overflowX,
+      JSON.stringify(ext));
+    rep.cek('publik rasio ekstrem: tanpa error JS', pExt.errs.length === 0, pExt.errs.slice(0, 3).join(' | '));
+    await pExt.page.close();
 
     /* ===================== 3. PUBLIK: KOSONG / NONAKTIF ===================== */
     const hiddenKas = Object.assign({}, fullKas(), { tampil: false });

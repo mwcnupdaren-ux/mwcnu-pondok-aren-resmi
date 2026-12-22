@@ -228,12 +228,15 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
     var ratio=pemasukan>0?pengeluaran/pemasukan*100:100;
     var pctCapped=Math.max(0,Math.min(100,ratio));
     var pctLabel=Math.round(ratio);
+    /* Rasio sangat besar (pengeluaran jauh melebihi pemasukan) tetap
+       ditampilkan ringkas agar angka tidak meluber keluar lingkaran. */
+    var pctText=ratio>999?'>999%':pctLabel+'%';
     if(ring){
       ring.style.setProperty('--kas-p',pctCapped.toFixed(1)+'%');
       ring.classList.toggle('is-over',ratio>100);
-      ring.setAttribute('aria-label','Komposisi kas: pengeluaran '+pctLabel+'% dari pemasukan');
+      ring.setAttribute('aria-label','Komposisi kas: pengeluaran '+(ratio>999?'lebih dari 999%':pctLabel+'%')+' dari pemasukan');
     }
-    setText('kas-ring-pct',pctLabel+'%');
+    setText('kas-ring-pct',pctText);
     setText('kas-ring-label',pemasukan>0?'dari pemasukan':'tanpa pemasukan');
     setText('kas-comp-meta','Perbandingan pengeluaran terhadap pemasukan periode ini');
     var selisih=pemasukan-pengeluaran;

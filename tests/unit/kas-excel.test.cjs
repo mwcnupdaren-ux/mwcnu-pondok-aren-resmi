@@ -193,6 +193,13 @@ cek('renderer publik: diagram, transaksi, arsip, dokumen, & escape aman', () => 
   for (const token of ['kas-chart-col', 'kas-comp-list', 'laporan_pdf', 'data.laporan', 'data.transaksi', 'saldoDerived', 'escText(']) {
     assert.ok(app.indexOf(token) > -1, 'token tidak ada di app.js: ' + token);
   }
+  /* Judul kartu laporan tidak boleh memakai <header>: situs memakai pemilih
+     elemen global "header" untuk header utama, sehingga <header> di dalam
+     kartu akan ikut menjadi position:fixed dan menutupi header situs. */
+  assert.ok(!/<header\b[^>]*kas-card-head/i.test(html), 'kas-card-head tidak boleh memakai elemen <header>');
+  assert.ok((html.match(/<div class="kas-card-head">/g) || []).length === 5, 'kas-card-head harus berupa <div>');
+  /* Rasio ekstrem ditampilkan ringkas agar tidak meluber keluar ring. */
+  assert.ok(app.indexOf("ratio>999?'>999%':pctLabel+'%'") > -1, 'pembatas persentase ring tidak ada');
 });
 
 if (failed) process.exit(1);
