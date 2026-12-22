@@ -94,7 +94,22 @@ var COLS = {
   T('isi','Isi halaman',{t:'rich',req:1,h:'Format: "## Judul bagian", "- butir daftar", **tebal**, paragraf dipisah baris kosong.'})] }
 };
 var SETS = {
- kas: { l: 'Laporan Kas', F: [T('tampil','Tampilkan laporan Kas di situs publik',{t:'bool',def:false,h:'Aktifkan setelah isi laporan diperiksa dan siap dipublikasikan.'}), T('periode','Periode laporan',{h:'Contoh format: Januari–Maret 2026.'}), T('pemasukan','Total pemasukan (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('pengeluaran','Total pengeluaran (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('saldo','Saldo akhir (Rp)',{t:'num',h:'Isi angka laporan yang sudah diverifikasi. Kosongkan bila tidak ingin ditampilkan.'}), T('keterangan','Keterangan laporan',{t:'area',h:'Sumber, catatan singkat, atau penjelasan tambahan untuk warga.'})] },
+ kas: { l: 'Laporan Kas', F: [
+  T('tampil','Tampilkan laporan Kas di situs publik',{t:'bool',def:false,h:'Aktifkan setelah isi laporan diperiksa dan siap dipublikasikan.'}),
+  T('periode','Periode laporan',{h:'Contoh format: Januari\u2013Maret 2026. Terisi otomatis dari Excel bila dikenali.'}),
+  T('pembaruan','Pembaruan terakhir',{h:'Contoh: 31 Maret 2026. Tampil di samping judul laporan.'}),
+  T('impor_excel','Impor laporan dari file Excel',{t:'excel',h:'Unggah berkas .xlsx atau .csv (maks. 8 MB). Baris judul yang dikenali: Tanggal | Uraian | Jenis | Jumlah, Tanggal | Uraian | Pemasukan | Pengeluaran, atau Bulan | Pemasukan | Pengeluaran. Lembar ringkasan dapat memuat Saldo Awal dan Saldo Akhir. Berkas dibaca di peramban dan tidak diunggah ke penyimpanan; data hasil impor disimpan di pengaturan situs setelah klik Simpan.'}),
+  T('saldo_awal','Saldo awal (Rp)',{t:'num',min:0,h:'Opsional. Terisi otomatis dari Excel bila tersedia.'}),
+  T('pemasukan','Total pemasukan (Rp)',{t:'num',min:0,h:'Terisi otomatis dari Excel; tetap dapat diubah manual. Kosongkan bila tidak ingin ditampilkan.'}),
+  T('pengeluaran','Total pengeluaran (Rp)',{t:'num',min:0,h:'Terisi otomatis dari Excel; tetap dapat diubah manual. Kosongkan bila tidak ingin ditampilkan.'}),
+  T('saldo','Saldo akhir (Rp)',{t:'num',h:'Terisi otomatis dari Excel atau dihitung dari saldo awal + pemasukan \u2212 pengeluaran. Boleh negatif bila defisit.'}),
+  T('transaksi','Transaksi terbaru',{t:'kasdata',h:'Rincian transaksi hasil impor Excel. Tampil di situs publik sebagai daftar transaksi.'}),
+  T('arus_kas','Arus kas bulanan',{t:'kasdata',h:'Data diagram arus kas per bulan hasil impor Excel.'}),
+  T('laporan','Riwayat impor laporan',{t:'kasdata',h:'Rekaman berkas Excel yang pernah diimpor. Tampil sebagai riwayat laporan di situs publik.'}),
+  T('keterangan','Keterangan laporan',{t:'area',h:'Sumber, catatan singkat, atau penjelasan tambahan untuk warga.'}),
+  T('laporan_pdf','Dokumen laporan PDF',{t:'files',max:6,h:'Opsional. Unggah PDF laporan keuangan resmi (maks. 10 MB per berkas). Tampil sebagai daftar dokumen di situs publik.'}),
+  T('dokumen','Tautan dokumen laporan (URL)',{t:'url',h:'Opsional. Tautan lama atau eksternal dokumen laporan keuangan.'})
+] },
  kontak: { l: 'Kontak & Alamat', F: [T('alamat','Alamat sekretariat',{t:'area'}), T('wa','Nomor WhatsApp (format 62…)',{h:'Contoh: 6285161033689. Dipakai pada semua tautan WhatsApp situs.'}), T('wa_tampil','Nomor WhatsApp (tampilan)',{h:'Contoh: 0851-6103-3689'}), T('email','Email')] },
  medsos: { l: 'Media Sosial', F: [T('facebook','Facebook',{t:'url'}), T('instagram','Instagram',{t:'url'}), T('tiktok','TikTok',{t:'url'}), T('youtube','YouTube',{t:'url'})] },
  sambutan: { l: 'Sambutan Ketua', F: [T('salam1','Salam pembuka 1'), T('salam2','Salam pembuka 2'), T('kutipan','Kutipan utama',{t:'area'}), T('isi','Isi sambutan',{t:'rich',h:'Kata/kalimat yang diapit **dua bintang** akan ditandai (stabilo).'}), T('penutup','Salam penutup',{t:'area'}), T('nama','Nama pada foto'), T('jabatan','Jabatan pada foto'), T('foto','Foto ketua',{t:'image',f:'sambutan'})] },
@@ -235,6 +250,129 @@ var STATUS_INFO = {
 };
 function statusChip(x) { var s = STATUS_INFO[itemStatus(x)] || STATUS_INFO.draft; return '<span class="chip ' + s.cls + '">' + s.l + '</span>'; }
 
+/* ---------- laporan kas: format & ringkasan data impor ---------- */
+function rpKas(v) {
+  if (v === '' || v === null || v === undefined) return '\u2014';
+  var n = Number(v);
+  if (!isFinite(n)) return '\u2014';
+  return (n < 0 ? '-Rp ' : 'Rp ') + new Intl.NumberFormat('id-ID').format(Math.abs(Math.round(n)));
+}
+function kasDateLabel(iso) {
+  var s = String(iso || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? fd(s) : s;
+}
+function excelPreviewHTML(res) {
+  var stats = [
+    ['Total pemasukan', rpKas(res.pemasukan)],
+    ['Total pengeluaran', rpKas(res.pengeluaran)],
+    ['Saldo awal', rpKas(res.saldo_awal)],
+    ['Saldo akhir', rpKas(res.saldo)]
+  ].map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('');
+  var meta = [];
+  if (res.sheet) meta.push('Lembar: ' + res.sheet);
+  if (res.sumber) meta.push('Sumber: ' + res.sumber);
+  meta.push((Number(res.baris) || 0) + ' baris data');
+  if (res.periode) meta.push('Periode: ' + res.periode);
+  var notes = (Array.isArray(res.catatan) && res.catatan.length) ? '<ul class="xls-notes">' + res.catatan.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '';
+  var sample = Array.isArray(res.transaksi) && res.transaksi.length ? '<ul class="xls-tx">' + res.transaksi.slice(0, 4).map(function (t) {
+    var out = t.jenis === 'keluar';
+    return '<li><span><b>' + esc(String(t.uraian || '').slice(0, 70)) + '</b>' + (t.tanggal ? ' <small>' + esc(kasDateLabel(t.tanggal)) + '</small>' : '') + '</span><em class="' + (out ? 'out' : 'in') + '">' + (out ? '-' : '+') + ' ' + esc(rpKas(t.jumlah)) + '</em></li>';
+  }).join('') + '</ul>' + (res.transaksiTotal > 4 ? '<p class="kasdata-more">+' + (res.transaksiTotal - 4) + ' transaksi lainnya (menampilkan 4 terbaru).</p>' : '') : '';
+  return '<div class="xls-head"><b>' + esc(res.fileName || 'Berkas Excel') + '</b><small>' + esc(meta.join(' \u00b7 ')) + '</small></div>' +
+    '<dl class="xls-stats">' + stats + '</dl>' + notes + sample +
+    '<div class="xls-actions"><button type="button" class="btn s g" data-act="xls-apply">Terapkan ke formulir</button><button type="button" class="btn s o" data-act="xls-cancel">Batalkan</button></div>';
+}
+function kasDataBodyHTML(kind, arr) {
+  arr = Array.isArray(arr) ? arr : [];
+  if (!arr.length) return '<p class="kasdata-empty">Belum ada data tersimpan.</p>';
+  var LIMIT = 6, rows = [], sum = '';
+  if (kind === 'transaksi') {
+    var sin = 0, sout = 0;
+    arr.forEach(function (t) { var n = Number(t && t.jumlah) || 0; if (t && (t.jenis === 'keluar' || t.jenis === 'pengeluaran')) sout += n; else sin += n; });
+    sum = '<div class="kasdata-sum"><span>Masuk: <b>' + esc(rpKas(sin)) + '</b></span><span>Keluar: <b>' + esc(rpKas(sout)) + '</b></span><span>' + arr.length + ' transaksi</span></div>';
+    rows = arr.slice(0, LIMIT).map(function (t, i) {
+      var out = t && (t.jenis === 'keluar' || t.jenis === 'pengeluaran');
+      var tgl = t && t.tanggal ? kasDateLabel(t.tanggal) : '';
+      return '<li class="kasdata-row"><span class="kd-main"><b>' + esc(String((t && t.uraian) || 'Tanpa uraian').slice(0, 90)) + '</b><small>' + esc([tgl, t && t.kategori ? String(t.kategori).slice(0, 40) : ''].filter(Boolean).join(' \u00b7 ') || 'Tanpa tanggal') + '</small></span><span class="kd-amt ' + (out ? 'out' : 'in') + '">' + (out ? '-' : '+') + ' ' + esc(rpKas(t && t.jumlah)) + '</span><button type="button" class="act d" data-act="kasrowdel" data-i="' + i + '" aria-label="Hapus baris">&times;</button></li>';
+    });
+  } else if (kind === 'arus_kas') {
+    sum = '<div class="kasdata-sum"><span>' + arr.length + ' bulan arus kas</span></div>';
+    rows = arr.slice(0, LIMIT).map(function (m, i) {
+      return '<li class="kasdata-row"><span class="kd-main"><b>' + esc(String((m && m.bulan) || '').slice(0, 40) || 'Bulan') + '</b><small>Masuk ' + esc(rpKas(m && m.masuk)) + ' \u00b7 Keluar ' + esc(rpKas(m && m.keluar)) + '</small></span><button type="button" class="act d" data-act="kasrowdel" data-i="' + i + '" aria-label="Hapus baris">&times;</button></li>';
+    });
+  } else {
+    sum = '<div class="kasdata-sum"><span>' + arr.length + ' laporan tercatat</span></div>';
+    rows = arr.slice(0, 12).map(function (r, i) {
+      var meta = [r && r.diunggah ? kasDateLabel(r.diunggah) : '', r && r.periode ? String(r.periode).slice(0, 60) : '', r && r.baris ? (Number(r.baris) || 0) + ' baris' : ''].filter(Boolean).join(' \u00b7 ') || 'Rekaman impor';
+      var amounts = [];
+      if (r && r.pemasukan !== null && r.pemasukan !== undefined && r.pemasukan !== '') amounts.push('Masuk ' + rpKas(r.pemasukan));
+      if (r && r.pengeluaran !== null && r.pengeluaran !== undefined && r.pengeluaran !== '') amounts.push('Keluar ' + rpKas(r.pengeluaran));
+      return '<li class="kasdata-row"><span class="kd-main"><b>' + esc(String((r && r.nama) || 'Laporan keuangan').slice(0, 110)) + '</b><small>' + esc(meta) + (amounts.length ? ' \u00b7 ' + esc(amounts.join(' \u00b7 ')) : '') + '</small></span><button type="button" class="act d" data-act="kasrowdel" data-i="' + i + '" aria-label="Hapus baris">&times;</button></li>';
+    });
+  }
+  var more = arr.length > rows.length ? '<p class="kasdata-more">+' + (arr.length - rows.length) + ' baris lain tersimpan. Hapus satu per satu atau kosongkan data.</p>' : '';
+  return sum + '<ul class="kasdata-list">' + rows.join('') + '</ul>' + more;
+}
+function setKasData(form, key, arr) {
+  var w = fieldWrap(form, key); if (!w) return;
+  arr = Array.isArray(arr) ? arr : [];
+  var hid = $('.in', w); if (hid) hid.value = JSON.stringify(arr);
+  var body = $('.kasdata-body', w); if (body) body.innerHTML = kasDataBodyHTML(key, arr);
+  var btn = $('[data-act="kasclear"]', w); if (btn) btn.hidden = !arr.length;
+}
+function readExcelInto(box, file) {
+  var resEl = $('.xls-result', box);
+  if (!resEl || !file) return;
+  if (!window.MWCExcel) { toast('Pembaca Excel belum termuat. Muat ulang halaman admin.', 1); return; }
+  box.__parsed = null;
+  resEl.hidden = false;
+  resEl.innerHTML = '<p class="xls-status">Membaca ' + esc(file.name) + '\u2026</p>';
+  window.MWCExcel.parseFile(file).then(function (res) {
+    box.__parsed = res;
+    resEl.innerHTML = excelPreviewHTML(res);
+    if (resEl.scrollIntoView) resEl.scrollIntoView({ block: 'nearest' });
+  }).catch(function (er) {
+    box.__parsed = null;
+    resEl.innerHTML = '<div class="xls-error"><b>Berkas belum dapat dibaca.</b><p>' + esc(er && er.message ? er.message : String(er)) + '</p></div>';
+  });
+}
+function applyExcelToForm(box) {
+  var res = box && box.__parsed; if (!res) return;
+  var form = box.closest('form'); if (!form) return;
+  var setVal = function (k, v) {
+    var w = fieldWrap(form, k), el = w && $('.in', w);
+    if (el) el.value = (v === null || v === undefined) ? '' : String(v);
+  };
+  setVal('periode', res.periode || '');
+  setVal('saldo_awal', res.saldo_awal);
+  setVal('pemasukan', res.pemasukan);
+  setVal('pengeluaran', res.pengeluaran);
+  setVal('saldo', res.saldo);
+  setKasData(form, 'transaksi', res.transaksi || []);
+  setKasData(form, 'arus_kas', res.arus_kas || []);
+  var arsipW = fieldWrap(form, 'laporan'), arsip = [];
+  if (arsipW) { try { arsip = JSON.parse($('.in', arsipW).value || '[]'); } catch (e) { arsip = []; } }
+  if (!Array.isArray(arsip)) arsip = [];
+  var rec = {
+    nama: String(res.fileName || 'Laporan Excel').slice(0, 120),
+    diunggah: new Date().toISOString().slice(0, 10),
+    periode: String(res.periode || '').slice(0, 80),
+    baris: Number(res.baris) || 0,
+    sumber: String(res.sumber || '').slice(0, 60),
+    pemasukan: res.pemasukan === null || res.pemasukan === undefined ? null : Math.round(res.pemasukan),
+    pengeluaran: res.pengeluaran === null || res.pengeluaran === undefined ? null : Math.round(res.pengeluaran),
+    saldo_awal: res.saldo_awal === null || res.saldo_awal === undefined ? null : Math.round(res.saldo_awal),
+    saldo: res.saldo === null || res.saldo === undefined ? null : Math.round(res.saldo)
+  };
+  arsip = [rec].concat(arsip).slice(0, 12);
+  setKasData(form, 'laporan', arsip);
+  S.dirty = true;
+  var input = $('.xls-file', box); if (input) input.value = '';
+  var out = $('.xls-result', box); if (out) { out.hidden = true; out.innerHTML = ''; }
+  box.__parsed = null;
+  toast('Data Excel diterapkan ke formulir. Periksa lalu klik Simpan.');
+}
+
 /* ---------- pembuat formulir ---------- */
 function fieldHTML(f, v) {
   var id = 'f' + Math.random().toString(36).slice(2, 8), h = '<div class="fld" data-k="' + f.k + '" data-t="' + f.t + '">', lab = '<label for="' + id + '">' + esc(f.l) + (f.req ? ' *' : '') + '</label>', hint = f.h ? '<small class="h">' + esc(f.h) + '</small>' : '';
@@ -262,6 +400,8 @@ function fieldHTML(f, v) {
   if (f.t === 'image') return h + '<span class="lab">' + esc(f.l) + (f.req ? ' *' : '') + '</span><div class="img" data-f="' + (f.f || 'umum') + '" data-png="' + (f.png ? 1 : '') + '" data-max="' + (f.max || 1600) + '"><div class="thumb" style="' + (v ? 'background-image:url(\'' + esc(v) + '\')' : '') + '">' + (v ? '' : 'Belum ada') + '</div><div><label class="btn s g">Pilih gambar<input type="file" accept="image/*" hidden></label> <button type="button" class="btn s o" data-act="imgdel">Hapus</button><input class="in" type="hidden" value="' + esc(v) + '"></div></div>' + hint + '<span class="em"></span></div>';
   if (f.t === 'images') { v = Array.isArray(v) ? v : []; return h + '<span class="lab">' + esc(f.l) + '</span><div class="imgs" data-f="' + (f.f || 'umum') + '" data-max="' + (f.max || 0) + '" data-size="1600">' + v.map(imgItem).join('') + '<label class="btn s g">Tambah gambar<input type="file" accept="image/*" multiple hidden></label></div>' + hint + '<span class="em"></span></div>'; }
   if (f.t === 'files') { v = Array.isArray(v) ? v : []; return h + '<span class="lab">' + esc(f.l) + '</span><div class="files" data-max="' + (f.max || 5) + '">' + v.map(fileItem).join('') + '<label class="btn s g">Tambah PDF<input type="file" accept="application/pdf,.pdf" multiple hidden></label></div>' + hint + '<span class="em"></span></div>'; }
+  if (f.t === 'excel') return h + '<span class="lab">' + esc(f.l) + '</span><div class="xls"><label class="btn s g xls-pick">Pilih file Excel (.xlsx/.csv)<input class="xls-file" type="file" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><div class="xls-result" hidden></div></div>' + hint + '<span class="em"></span></div>';
+  if (f.t === 'kasdata') { v = Array.isArray(v) ? v : []; return h + '<span class="lab">' + esc(f.l) + '</span><div class="kasdata" data-kind="' + esc(f.k) + '"><input class="in" type="hidden" value="' + esc(JSON.stringify(v)) + '"><div class="kasdata-body">' + kasDataBodyHTML(f.k, v) + '</div><button type="button" class="btn s o" data-act="kasclear"' + (v.length ? '' : ' hidden') + '>Kosongkan data</button></div>' + hint + '<span class="em"></span></div>'; }
   if (f.t === 'repeat') { v = Array.isArray(v) ? v : []; while (f.fixed && v.length < f.fixed) v.push({}); return h + '<span class="lab">' + esc(f.l) + '</span>' + hint + '<div class="rep" data-fixed="' + (f.fixed || '') + '">' + v.map(function (r, i) { return rowHTML(f, r, i); }).join('') + '</div>' + (f.fixed ? '' : '<button type="button" class="btn s o" data-act="radd" data-k="' + f.k + '">+ Tambah</button>') + '</div>'; }
   if (f.t === 'color') return h + lab + '<input class="in" id="' + id + '" type="color" value="' + esc(v || '#17352A') + '">' + hint + '</div>';
   var type = f.t === 'date' ? 'date' : f.t === 'num' ? 'number' : f.t === 'url' ? 'url' : 'text';
@@ -820,15 +960,17 @@ async function uniqueBeritaSlug(base, excludeId) {
   return s;
 }
 function readField(w, f) {
+  if (f.t === 'excel') return undefined;
   var el = f.t === 'editor' ? $('.article-source', w) : $('.in', w);
   if (f.t === 'bool') return el.checked;
   if (f.t === 'images') return $$('.it', w).map(function (e) { return e.getAttribute('data-u'); });
   if (f.t === 'files') return $$('.fileit', w).map(function (e) { return { url: e.getAttribute('data-u'), nama: e.getAttribute('data-n'), ukuran: Number(e.getAttribute('data-s')) || 0 }; });
+  if (f.t === 'kasdata') { try { var arr = JSON.parse(el.value || '[]'); return Array.isArray(arr) ? arr : []; } catch (e) { return []; } }
   if (f.t === 'repeat') return $$('.rrow', w).map(function (row) { return readForm(row, f.sub); });
   if (f.t === 'num') return el.value === '' ? '' : Number(el.value);
   var v = el.value.trim(); if (f.k === 'youtube') v = ytId(v); return v;
 }
-function readForm(rootEl, F) { var o = {}; F.forEach(function (f) { var w = fieldWrap(rootEl, f.k); if (w) o[f.k] = readField(w, f); }); return o; }
+function readForm(rootEl, F) { var o = {}; F.forEach(function (f) { var w = fieldWrap(rootEl, f.k); if (!w) return; var v = readField(w, f); if (v !== undefined) o[f.k] = v; }); return o; }
 function validate(rootEl, F, data) {
   var ok = true;
   F.forEach(function (f) {
@@ -882,7 +1024,9 @@ function uploadDoc(file) {
 function bindForm(el) {
   el.addEventListener('input', function () { S.dirty = true; });
   el.addEventListener('change', function (e) {
-    var t = e.target; S.dirty = true;
+    var t = e.target;
+    if (t.type === 'file' && t.closest && t.closest('.xls')) { if (t.files && t.files.length) readExcelInto(t.closest('.xls'), t.files[0]); return; }
+    S.dirty = true;
     if (t.type !== 'file' || !t.files.length) return;
     var fbox = t.closest('.files');
     if (fbox) {
@@ -912,6 +1056,31 @@ function bindForm(el) {
     if (a === 'imgdel') { var bx = b.closest('.img'); $('.in', bx).value = ''; var th = $('.thumb', bx); th.style.backgroundImage = ''; th.textContent = 'Belum ada'; S.dirty = true; }
     if (a === 'imgrm') { b.closest('.it').remove(); S.dirty = true; }
     if (a === 'filedel') { b.closest('.fileit').remove(); S.dirty = true; }
+    if (a === 'xls-apply') { applyExcelToForm(b.closest('.xls')); }
+    if (a === 'xls-cancel') {
+      var xb = b.closest('.xls'); if (!xb) return;
+      xb.__parsed = null;
+      var xi = $('.xls-file', xb); if (xi) xi.value = '';
+      var xr = $('.xls-result', xb); if (xr) { xr.hidden = true; xr.innerHTML = ''; }
+    }
+    if (a === 'kasclear') {
+      var kd = b.closest('.kasdata'); if (!kd) return;
+      setKasData(el, kd.getAttribute('data-kind'), []);
+      S.dirty = true;
+      toast('Data dikosongkan dari formulir. Klik Simpan untuk menyimpan.');
+    }
+    if (a === 'kasrowdel') {
+      var kd2 = b.closest('.kasdata'); if (!kd2) return;
+      var hid = $('.in', kd2), list = [];
+      try { list = JSON.parse(hid.value || '[]'); } catch (er) { list = []; }
+      var idx = Number(b.getAttribute('data-i'));
+      if (Array.isArray(list) && idx >= 0 && idx < list.length) {
+        list.splice(idx, 1);
+        setKasData(el, kd2.getAttribute('data-kind'), list);
+        S.dirty = true;
+        toast('Satu baris data dihapus dari formulir. Klik Simpan untuk menyimpan.');
+      }
+    }
     if (a === 'rdel') { b.closest('.rrow').remove(); S.dirty = true; }
     if (a === 'radd') { var f = el.__F.filter(function (x) { return x.k === b.getAttribute('data-k'); })[0], rep = $('.rep', b.parentNode); rep.insertAdjacentHTML('beforeend', rowHTML(f, {}, $$('.rrow', rep).length)); S.dirty = true; }
   });

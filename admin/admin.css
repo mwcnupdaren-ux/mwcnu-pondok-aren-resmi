@@ -312,3 +312,46 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .fopen:hover,.fopen:focus-visible{background:#DCEDE3}
 .files .btn{margin-top:2px;justify-self:start}
 @media(max-width:520px){.fileit{padding:8px 10px}.fmeta{flex-basis:100%;order:2}.fopen,.fileit .act{order:3}}
+
+/* ---------- Impor Excel & data keuangan tersimpan ---------- */
+.xls{display:grid;gap:10px}
+.xls .xls-pick{justify-self:start}
+.xls-result{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#F7FAF8}
+.xls-result[hidden],.xls [hidden],.kasdata [hidden]{display:none!important}
+.xls-head{display:grid;gap:2px}
+.xls-head b{font:700 .9rem/1.35 var(--fz);color:var(--g1);overflow-wrap:anywhere}
+.xls-head small{color:var(--mut);font-size:.76rem;line-height:1.5}
+.xls-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
+.xls-stats>div{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;min-width:0}
+.xls-stats dt{color:var(--mut);font-size:.7rem;font-weight:600}
+.xls-stats dd{margin:2px 0 0;font:700 .9rem var(--fz);font-variant-numeric:tabular-nums;color:var(--g1);overflow-wrap:anywhere}
+.xls-notes{margin:0;padding-left:18px;color:#76551f;font-size:.8rem;line-height:1.55}
+.xls-actions{display:flex;gap:8px;flex-wrap:wrap}
+.xls-status{margin:0;color:var(--mut);font-size:.84rem}
+.xls-error{padding:10px 12px;border-radius:8px;background:#FDECEC;border:1px solid #F3C7C3;color:#8F231B}
+.xls-error b{display:block;font-size:.84rem}
+.xls-error p{margin:3px 0 0;font-size:.8rem;line-height:1.5}
+.xls-tx{display:grid;gap:0;margin:0;padding:0;list-style:none;font-size:.8rem}
+.xls-tx li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}
+.xls-tx li:first-child{border-top:0}
+.xls-tx span{min-width:0;overflow-wrap:anywhere}
+.xls-tx small{color:var(--mut);white-space:nowrap}
+.xls-tx em{font-style:normal;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.xls-tx em.in,.kd-amt.in{color:var(--g2)}
+.xls-tx em.out,.kd-amt.out{color:#B3261E}
+.kasdata{display:grid;gap:8px}
+.kasdata-body{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#F7FAF8}
+.kasdata-empty{margin:0;color:var(--mut);font-size:.8rem}
+.kasdata-sum{display:flex;gap:6px;flex-wrap:wrap;font-size:.76rem;color:var(--mut)}
+.kasdata-sum span{padding:3px 8px;border-radius:99px;background:#fff;border:1px solid var(--line)}
+.kasdata-sum b{color:var(--g1);font-weight:700}
+.kasdata-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.kasdata-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.kd-main{flex:1;min-width:0;display:grid;gap:1px}
+.kd-main b{font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.kd-main small{color:var(--mut);font-size:.7rem;line-height:1.45;overflow-wrap:anywhere}
+.kd-amt{font:700 .76rem var(--fz);white-space:nowrap;font-variant-numeric:tabular-nums}
+.kasdata-row .act{min-width:28px;height:28px;padding:0 7px;margin:0;flex:none}
+.kasdata-more{margin:0;color:var(--mut);font-size:.74rem;line-height:1.5}
+.kasdata .btn{justify-self:start}
+@media(max-width:520px){.kasdata-row{align-items:flex-start}.kd-amt{white-space:normal}}

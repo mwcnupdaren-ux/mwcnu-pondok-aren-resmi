@@ -37,102 +37,278 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
   if(d) document.documentElement.style.setProperty('--hcover-des', 'url("' + d + '")');
   if(m) document.documentElement.style.setProperty('--hcover-mob', 'url("' + m + '")');
 })();
-/* Laporan Kas hanya ditampilkan ke publik setelah toggle CMS diaktifkan.
-   FASE 12A: bila angka laporan belum tersedia, tampilkan pesan yang jelas
-   dan jangan tampilkan baris angka kosong. */
+/* Laporan Keuangan: ringkasan utama, diagram arus kas, komposisi, rincian
+   transaksi, riwayat impor, dan dokumen resmi. Semua angka berasal dari CMS;
+   tidak ada angka contoh. */
 (function(){
-  var section=document.getElementById('kas-home'),data=MW.set('kas')||{};
+  var section=document.getElementById('kas-home');
   if(!section)return;
-  function setText(id,value){var el=document.getElementById(id);if(el)el.textContent=value||''}
-  function money(v){
-    if(v===''||v===null||v===undefined)return '';
-    var n=Number(v);
-    if(!Number.isFinite(n)||n<0)return '';
-    return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+  var data=MW.set('kas')||{};
+  function byId(id){return document.getElementById(id)}
+  function setText(id,v){var el=byId(id);if(el)el.textContent=v}
+  function num(v){
+    if(typeof v==='number')return isFinite(v)?v:null;
+    if(typeof v!=='string')return null;
+    var s=v.trim().replace(/^rp\.?\s*/i,'').replace(/\s+/g,'');
+    if(!s)return null;
+    if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+    else if(/^-?\d+,\d+$/.test(s))s=s.replace(',','.');
+    var n=Number(s);
+    return isFinite(n)?n:null;
   }
+  var curFmt=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
+  function rp(v){
+    if(v===null||v===undefined||!isFinite(Number(v)))return '';
+    return curFmt.format(Math.round(Number(v))).replace(/\u00a0/g,' ');
+  }
+  function signedRp(v){return (v<0?'-':'')+rp(Math.abs(v))}
+  function escText(v){return esc(String(v===null||v===undefined?'':v))}
+  function clampText(v,max){v=String(v===null||v===undefined?'':v).replace(/\s+/g,' ').trim();return v.length>max?v.slice(0,max-1)+'\u2026':v}
+  var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  function fmtDate(s){
+    s=clampText(s,40);
+    var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    if(m){var mi=+m[2];if(mi>=1&&mi<=12)return (+m[3])+' '+BLN[mi-1]+' '+m[1]}
+    return s;
+  }
+  function docURL(s){
+    s=String(s||'').trim();if(!s)return '';
+    if(s.charAt(0)==='/'&&s.charAt(1)!=='/')return s;
+    try{var u=new URL(s,location.href);if(u.protocol==='https:'||u.protocol==='http:')return u.href}catch(e){}
+    return '';
+  }
+  function sizeLabel(n){
+    n=Number(n);if(!isFinite(n)||n<=0)return '';
+    var kb=n/1024;
+    if(kb<1024)return Math.max(1,Math.round(kb))+' KB';
+    return (kb/1024).toFixed(1).replace('.',',')+' MB';
+  }
+
   var enabled=data.tampil===true;
   section.hidden=false;
-  setText('kas-periode',enabled?data.periode:'');
-  var updatedRow=document.getElementById('kas-updated');
-  if(updatedRow){
-    var upd=enabled&&data.pembaruan?String(data.pembaruan).trim():'';
-    if(upd){
-      updatedRow.textContent='Pembaruan terakhir: '+upd;
-      updatedRow.hidden=false;
-    }else{
-      updatedRow.hidden=true;
+  var empty=byId('kas-empty'),dash=byId('kas-dashboard');
+  var periode=enabled?clampText(data.periode,80):'';
+  var perEl=byId('kas-periode');
+  if(perEl){perEl.textContent=periode;perEl.hidden=!periode}
+  var upd=enabled?clampText(data.pembaruan,60):'';
+  var updEl=byId('kas-updated');
+  if(updEl){
+    if(upd){updEl.textContent='Pembaruan terakhir: '+upd;updEl.hidden=false}
+    else updEl.hidden=true;
+  }
+
+  /* Ringkasan angka. Saldo hanya dihitung bila saldo awal resmi tersedia. */
+  var saldoAwal=num(data.saldo_awal),pemasukan=num(data.pemasukan),pengeluaran=num(data.pengeluaran),saldo=num(data.saldo),saldoDerived=false;
+  if(enabled&&saldo===null&&saldoAwal!==null&&(pemasukan!==null||pengeluaran!==null)){
+    saldo=saldoAwal+(pemasukan||0)-(pengeluaran||0);saldoDerived=true;
+  }
+
+  /* Arus kas bulanan */
+  var months=[];
+  if(enabled&&Array.isArray(data.arus_kas)){
+    for(var mi=0;mi<data.arus_kas.length;mi++){
+      var mo=data.arus_kas[mi];
+      if(!mo||typeof mo!=='object')continue;
+      var label=clampText(mo.bulan,32),inN=num(mo.masuk),outN=num(mo.keluar);
+      if(!label)continue;
+      inN=inN!==null&&inN>0?inN:0;outN=outN!==null&&outN>0?outN:0;
+      if(!inN&&!outN)continue;
+      months.push({bulan:label,masuk:inN,keluar:outN});
+    }
+    if(months.length>18)months=months.slice(-18);
+  }
+
+  /* Rincian transaksi */
+  var txs=[];
+  if(enabled&&Array.isArray(data.transaksi)){
+    for(var ti=0;ti<data.transaksi.length&&txs.length<500;ti++){
+      var t=data.transaksi[ti];
+      if(!t||typeof t!=='object')continue;
+      var uraian=clampText(t.uraian,160),jumlah=num(t.jumlah);
+      if(!uraian||jumlah===null||jumlah<=0)continue;
+      txs.push({tanggal:fmtDate(t.tanggal),uraian:uraian,out:t.jenis==='keluar'||t.jenis==='pengeluaran',jumlah:jumlah,kategori:t.kategori?clampText(t.kategori,60):''});
     }
   }
 
-  var shown=0;
+  /* Riwayat impor laporan */
+  var arsip=[];
+  if(enabled&&Array.isArray(data.laporan)){
+    for(var ai=0;ai<data.laporan.length&&arsip.length<12;ai++){
+      var r=data.laporan[ai];
+      if(!r||typeof r!=='object')continue;
+      var nama=clampText(r.nama,120)||'Laporan keuangan';
+      var rec={nama:nama,diunggah:fmtDate(r.diunggah),periode:clampText(r.periode,80),baris:num(r.baris),sumber:clampText(r.sumber,60),pemasukan:num(r.pemasukan),pengeluaran:num(r.pengeluaran)};
+      if(!rec.nama&&!rec.periode)continue;
+      arsip.push(rec);
+    }
+  }
+
+  /* Dokumen PDF resmi (laporan_pdf + tautan lama dokumen) */
+  var docs=[],seenDoc={};
+  function addDoc(url,nama,ukuran){
+    var u=docURL(url);
+    if(!u||seenDoc[u]||docs.length>=8)return;
+    seenDoc[u]=1;
+    docs.push({url:u,nama:clampText(nama,120)||'Dokumen laporan keuangan',ukuran:sizeLabel(ukuran)});
+  }
   if(enabled){
-    [['saldo_awal','saldo-awal'],['pemasukan','pemasukan'],['pengeluaran','pengeluaran'],['saldo','saldo']].forEach(function(pair){
-      var amount=money(data[pair[0]]),row=document.getElementById('kas-'+pair[1]+'-row');
-      if(amount&&row){row.hidden=false;setText('kas-'+pair[1],amount);shown++}
-    });
+    if(Array.isArray(data.laporan_pdf))data.laporan_pdf.forEach(function(d){if(d&&typeof d==='object')addDoc(d.url,d.nama,Number(d.ukuran)||0)});
+    if(typeof data.dokumen==='string'&&data.dokumen.trim())addDoc(data.dokumen,'Dokumen laporan keuangan',0);
   }
 
-  /* Diagram arus kas bulanan & ringkasan transaksi (hanya render jika data terstruktur resmi tersedia) */
-  var chartBox=document.getElementById('kas-flow-chart'),chartBody=document.getElementById('kas-chart-body');
-  if(chartBox&&chartBody){
-    var months=enabled&&Array.isArray(data.arus_kas)?data.arus_kas.filter(function(m){return m&&m.bulan&&(Number(m.masuk)||Number(m.keluar))}):[];
-    if(months.length){
-      var maxVal=Math.max.apply(Math,months.map(function(m){return Math.max(Number(m.masuk)||0,Number(m.keluar)||0)}));
-      chartBody.innerHTML=months.map(function(m){
-        var inH=maxVal>0?Math.round(((Number(m.masuk)||0)/maxVal)*100):0;
-        var outH=maxVal>0?Math.round(((Number(m.keluar)||0)/maxVal)*100):0;
-        return '<div class="kas-chart-col"><div class="kas-chart-bars"><span class="kas-bar in" style="height:'+inH+'%" title="Masuk: '+money(m.masuk)+'"></span><span class="kas-bar out" style="height:'+outH+'%" title="Keluar: '+money(m.keluar)+'"></span></div><small class="kas-chart-label">'+esc(m.bulan)+'</small></div>';
-      }).join('');
-      chartBox.hidden=false;
-    }else{
-      chartBox.hidden=true;
-    }
-  }
-
-  var transBox=document.getElementById('kas-transactions'),transList=document.getElementById('kas-trans-list');
-  if(transBox&&transList){
-    var txs=enabled&&Array.isArray(data.transaksi)?data.transaksi.filter(function(t){return t&&t.uraian&&t.jumlah}):[];
-    if(txs.length){
-      transList.innerHTML=txs.slice(0,5).map(function(t){
-        var isOut=t.jenis==='keluar'||t.jenis==='pengeluaran';
-        return '<div class="kas-trans-item"><div class="kas-trans-info"><b>'+esc(t.uraian)+'</b><small>'+esc(t.tanggal||'')+'</small></div><span class="kas-trans-amount '+(isOut?'out':'in')+'">'+(isOut?'-':'+')+' '+money(t.jumlah)+'</span></div>';
-      }).join('');
-      transBox.hidden=false;
-    }else{
-      transBox.hidden=true;
-    }
-  }
-
-  var empty=document.getElementById('kas-empty'),dashboard=document.getElementById('kas-dashboard');
-  if(!shown){
+  var hasTotals=saldoAwal!==null||pemasukan!==null||pengeluaran!==null||saldo!==null;
+  var hasContent=enabled&&(hasTotals||months.length>0||txs.length>0||arsip.length>0||docs.length>0);
+  var note=byId('kas-keterangan');
+  if(!hasContent){
     if(empty)empty.hidden=false;
-    if(dashboard)dashboard.hidden=true;
+    if(dash)dash.hidden=true;
+    if(note)note.hidden=true;
     section.classList.add('kas-pending');
-  }else{
-    if(empty)empty.hidden=true;
-    if(dashboard)dashboard.hidden=false;
-    section.classList.remove('kas-pending');
+    return;
+  }
+  if(empty)empty.hidden=true;
+  if(dash)dash.hidden=false;
+  section.classList.remove('kas-pending');
+
+  /* Kartu utama: saldo + pemasukan/pengeluaran/saldo awal */
+  var hero=byId('kas-hero'),stats=byId('kas-stats');
+  var anyStat=false;
+  var saldoRow=byId('kas-saldo-row');
+  if(saldoRow){
+    if(saldo!==null){
+      saldoRow.hidden=false;setText('kas-saldo',rp(saldo));
+      if(saldo<0)saldoRow.classList.add('is-neg');else saldoRow.classList.remove('is-neg');
+      var net=(pemasukan!==null&&pengeluaran!==null)?pemasukan-pengeluaran:null;
+      var badge=byId('kas-saldo-badge');
+      if(badge){
+        if(net!==null&&net!==0){badge.textContent=net>0?'Surplus':'Defisit';badge.className='kas-balance-badge '+(net>0?'pos':'neg');badge.hidden=false}
+        else badge.hidden=true;
+      }
+      setText('kas-balance-foot',saldoDerived?'Dihitung dari saldo awal + pemasukan \u2212 pengeluaran':'Saldo akhir periode laporan');
+    }else saldoRow.hidden=true;
+  }
+  [['pemasukan',pemasukan,'kas-pemasukan-row','kas-pemasukan'],['pengeluaran',pengeluaran,'kas-pengeluaran-row','kas-pengeluaran'],['saldo_awal',saldoAwal,'kas-saldo-awal-row','kas-saldo-awal']].forEach(function(it){
+    var row=byId(it[2]);
+    if(!row)return;
+    if(it[1]!==null){row.hidden=false;setText(it[3],rp(it[1]));anyStat=true}else row.hidden=true;
+  });
+  if(stats)stats.hidden=!anyStat;
+  if(hero){
+    hero.hidden=saldo===null&&!anyStat;
+    hero.classList.toggle('kas-hero--solo',saldo===null||!anyStat);
   }
 
-  var note=document.getElementById('kas-keterangan');
+  /* Diagram arus kas bulanan */
+  var chartBox=byId('kas-flow-chart'),chartBody=byId('kas-chart-body'),chartDetails=byId('kas-chart-details'),chartRows=byId('kas-chart-rows');
+  if(months.length){
+    var maxVal=0,sumIn=0,sumOut=0;
+    months.forEach(function(m){if(m.masuk>maxVal)maxVal=m.masuk;if(m.keluar>maxVal)maxVal=m.keluar;sumIn+=m.masuk;sumOut+=m.keluar});
+    var bars='',rowsHtml='';
+    months.forEach(function(m){
+      var inH=m.masuk>0&&maxVal>0?Math.max(3,Math.round(m.masuk/maxVal*100)):0;
+      var outH=m.keluar>0&&maxVal>0?Math.max(3,Math.round(m.keluar/maxVal*100)):0;
+      bars+='<div class="kas-chart-col"><div class="kas-chart-bars" role="img" aria-label="'+escText(m.bulan+': pemasukan '+rp(m.masuk)+', pengeluaran '+rp(m.keluar))+'">'+
+        '<span class="kas-bar in" style="height:'+inH+'%" title="Pemasukan: '+escText(rp(m.masuk))+'"></span>'+
+        '<span class="kas-bar out" style="height:'+outH+'%" title="Pengeluaran: '+escText(rp(m.keluar))+'"></span></div><span class="kas-chart-label">'+escText(m.bulan)+'</span></div>';
+      var diff=m.masuk-m.keluar;
+      rowsHtml+='<tr><th scope="row">'+escText(m.bulan)+'</th><td>'+escText(rp(m.masuk))+'</td><td>'+escText(rp(m.keluar))+'</td><td class="'+(diff<0?'neg':'pos')+'">'+escText(signedRp(diff))+'</td></tr>';
+    });
+    rowsHtml+='<tr class="kas-table-total"><th scope="row">Total</th><td>'+escText(rp(sumIn))+'</td><td>'+escText(rp(sumOut))+'</td><td class="'+(sumIn-sumOut<0?'neg':'pos')+'">'+escText(signedRp(sumIn-sumOut))+'</td></tr>';
+    if(chartBody)chartBody.innerHTML=bars;
+    if(chartRows)chartRows.innerHTML=rowsHtml;
+    if(chartDetails)chartDetails.hidden=false;
+    setText('kas-chart-meta',months.length+' bulan \u00b7 total masuk '+rp(sumIn)+' \u00b7 keluar '+rp(sumOut));
+    if(chartBox)chartBox.hidden=false;
+  }else if(chartBox)chartBox.hidden=true;
+
+  /* Komposisi kas: hanya bila pemasukan & pengeluaran sama-sama tersedia */
+  var compBox=byId('kas-composition'),ring=byId('kas-ring'),compList=byId('kas-comp-list');
+  var hasComp=pemasukan!==null&&pengeluaran!==null&&(pemasukan>0||pengeluaran>0);
+  if(hasComp){
+    var ratio=pemasukan>0?pengeluaran/pemasukan*100:100;
+    var pctCapped=Math.max(0,Math.min(100,ratio));
+    var pctLabel=Math.round(ratio);
+    if(ring){
+      ring.style.setProperty('--kas-p',pctCapped.toFixed(1)+'%');
+      ring.classList.toggle('is-over',ratio>100);
+      ring.setAttribute('aria-label','Komposisi kas: pengeluaran '+pctLabel+'% dari pemasukan');
+    }
+    setText('kas-ring-pct',pctLabel+'%');
+    setText('kas-ring-label',pemasukan>0?'dari pemasukan':'tanpa pemasukan');
+    setText('kas-comp-meta','Perbandingan pengeluaran terhadap pemasukan periode ini');
+    var selisih=pemasukan-pengeluaran;
+    var selLabel=selisih>0?'Surplus':selisih<0?'Defisit':'Seimbang';
+    if(compList)compList.innerHTML=
+      '<div><dt>Pemasukan</dt><dd class="in">'+escText(rp(pemasukan))+'</dd></div>'+
+      '<div><dt>Pengeluaran</dt><dd class="out">'+escText(rp(pengeluaran))+'</dd></div>'+
+      '<div><dt>'+selLabel+'</dt><dd class="'+(selisih<0?'neg':'pos')+'">'+escText(rp(Math.abs(selisih)))+'</dd></div>';
+    if(compBox)compBox.hidden=false;
+  }else if(compBox)compBox.hidden=true;
+
+  var grid=byId('kas-grid');
+  if(grid){
+    var chartOn=!!(chartBox&&!chartBox.hidden),compOn=!!(compBox&&!compBox.hidden);
+    grid.hidden=!(chartOn||compOn);
+    grid.classList.toggle('kas-grid--single',chartOn!==compOn);
+  }
+
+  /* Rincian transaksi */
+  var transBox=byId('kas-transactions'),transList=byId('kas-trans-list'),transMore=byId('kas-trans-more'),transMeta=byId('kas-trans-meta');
+  if(txs.length){
+    var LIMIT=8,shownCount=Math.min(LIMIT,txs.length);
+    if(transMeta)transMeta.textContent=txs.length+' transaksi'+(txs.length>LIMIT?' \u00b7 '+shownCount+' terbaru ditampilkan':'');
+    if(transList)transList.innerHTML=txs.map(function(t,i){
+      return '<div class="kas-trans-item'+(i>=LIMIT?' kas-extra':'')+'"'+(i>=LIMIT?' hidden':'')+'>'+
+        '<span class="kas-trans-dot '+(t.out?'out':'in')+'" aria-hidden="true"></span>'+
+        '<div class="kas-trans-info"><b>'+escText(t.uraian)+'</b><span class="kas-trans-meta">'+(t.tanggal?'<span>'+escText(t.tanggal)+'</span>':'')+(t.kategori?'<span class="kas-trans-cat">'+escText(t.kategori)+'</span>':'')+'</span></div>'+
+        '<span class="kas-trans-amount '+(t.out?'out':'in')+'">'+(t.out?'-':'+')+' '+escText(rp(t.jumlah))+'</span></div>';
+    }).join('');
+    if(transMore){
+      if(txs.length>LIMIT){
+        transMore.hidden=false;
+        transMore.textContent='Lihat semua transaksi ('+txs.length+')';
+        transMore.addEventListener('click',function(){
+          if(transList)Array.prototype.forEach.call(transList.querySelectorAll('.kas-extra'),function(el){el.hidden=false});
+          transMore.hidden=true;
+          if(transMeta)transMeta.textContent=txs.length+' transaksi \u00b7 semua ditampilkan';
+        });
+      }else transMore.hidden=true;
+    }
+    if(transBox)transBox.hidden=false;
+  }else if(transBox)transBox.hidden=true;
+
+  /* Riwayat impor laporan */
+  var arsipBox=byId('kas-arsip'),arsipList=byId('kas-arsip-list');
+  if(arsip.length){
+    if(arsipList)arsipList.innerHTML=arsip.map(function(r){
+      var meta=[];
+      if(r.diunggah)meta.push('Diunggah '+r.diunggah);
+      if(r.periode)meta.push(r.periode);
+      if(r.baris!==null&&r.baris>0)meta.push(r.baris+' baris');
+      if(r.sumber)meta.push(r.sumber);
+      var sums=[];
+      if(r.pemasukan!==null)sums.push('<span class="in">Masuk '+escText(rp(r.pemasukan))+'</span>');
+      if(r.pengeluaran!==null)sums.push('<span class="out">Keluar '+escText(rp(r.pengeluaran))+'</span>');
+      return '<li class="kas-arsip-item"><div class="kas-arsip-main"><b>'+escText(r.nama)+'</b><small>'+escText(meta.join(' \u00b7 ')||'Rekaman laporan')+'</small>'+(sums.length?'<span class="kas-arsip-sums">'+sums.join('')+'</span>':'')+'</div><span class="kas-arsip-tag" aria-hidden="true">XLSX</span></li>';
+    }).join('');
+    if(arsipBox)arsipBox.hidden=false;
+  }else if(arsipBox)arsipBox.hidden=true;
+
+  /* Dokumen laporan PDF */
+  var docsBox=byId('kas-docs'),docList=byId('kas-doc-list');
+  if(docs.length){
+    if(docList)docList.innerHTML=docs.map(function(d){
+      return '<a class="kas-doc-item" href="'+escText(d.url)+'" target="_blank" rel="noopener"><span class="kas-doc-ico" aria-hidden="true">PDF</span><span class="kas-doc-meta"><b>'+escText(d.nama)+'</b><small>'+escText(d.ukuran||'Dokumen PDF')+'</small></span><span class="kas-doc-go" aria-hidden="true">\u2193</span></a>';
+    }).join('');
+    if(docsBox)docsBox.hidden=false;
+  }else if(docsBox)docsBox.hidden=true;
+
+  var footGrid=byId('kas-foot-grid');
+  if(footGrid)footGrid.hidden=!(arsip.length||docs.length);
+
   if(note){
-    if(enabled&&String(data.keterangan||'').trim()){
-      note.textContent=String(data.keterangan).trim();
-      note.hidden=false;
-    }else{
-      note.hidden=true;
-    }
-  }
-
-  var docRow=document.getElementById('kas-doc-row'),docLink=document.getElementById('kas-doc-link');
-  if(docRow&&docLink){
-    var docUrl=enabled&&data.dokumen?String(data.dokumen).trim():'';
-    if(docUrl){
-      docLink.href=safeURL(docUrl);
-      docRow.hidden=false;
-    }else{
-      docRow.hidden=true;
-    }
+    var ket=enabled?String(data.keterangan||'').trim():'';
+    if(ket){note.textContent=ket;note.hidden=false}else note.hidden=true;
   }
 })();
 var ICONS={"ambulans": "<path d=\"M10 10H6\"/><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.28a1 1 0 0 0-.684-.948l-1.923-.641a1 1 0 0 1-.578-.502l-1.539-3.076A1 1 0 0 0 16.382 8H14\"/><path d=\"M8 8v4\"/><path d=\"M9 18h6\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>", "zakat": "<path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\"/><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\"/><path d=\"m2 13 6 6\"/>", "majelis": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>", "konsultasi": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>", "beasiswa": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "kesehatan": "<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>", "info": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>", "kalender": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/>", "buku": "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>", "hati": "<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>", "telepon": "<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z\"/>", "lokasi": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>"};
@@ -2220,7 +2396,7 @@ if(io)document.documentElement.classList.add('js-rv');
    70–100ms via --rvd; elemen tidak pernah di-observe dua kali (guard .rv).
    Hero (.hero2) tidak termasuk dalam selektor mana pun di sini. */
 function rev(){
-  [].forEach.call(document.querySelectorAll('.ho .wrap > *, .ho .stc, .ho .bncard, .ho .lycard, .ho .kcard, .ho .news article, .ho .ag, .ho .kas-panel, .ho .cats a, .ho .strow .stc, .vw .wrap > *, .fx'),function(e){
+  [].forEach.call(document.querySelectorAll('.ho .wrap > *, .ho .stc, .ho .bncard, .ho .lycard, .ho .kcard, .ho .news article, .ho .ag, .ho .kas-shell, .ho .cats a, .ho .strow .stc, .vw .wrap > *, .fx'),function(e){
     if(e.classList.contains('rv')||e.closest('.dd'))return;
     /* Hero dipertahankan: tidak pernah dianimasikan (FASE 14A §12). */
     if(e.closest('.hero2'))return;

@@ -8943,23 +8943,6 @@ footer.cie-footer {
 }
 @media(prefers-reduced-motion:reduce){#kegiatan .home-video-card,#kegiatan .home-video-play{transition:none!important}#kegiatan .home-video-card:hover,#kegiatan .home-video-card:hover .home-video-play{transform:none!important}}
 
-/* Laporan kas publik: ringkasan transparansi, bukan buku transaksi. */
-#kas-home[hidden]{display:none!important}
-#kas-home{padding:clamp(42px,6vw,76px) 0;background:var(--surf,#fff)}
-#kas-home .kas-panel{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(0,1.15fr);gap:18px 7%;align-items:center;padding:clamp(24px,4vw,46px);border:1px solid color-mix(in srgb,var(--g2,#087144) 18%,transparent);border-radius:28px;background:linear-gradient(115deg,#fff 10%,#f1f7f3 100%)}
-#kas-home .kas-heading .sec-kicker{display:inline-block;margin-bottom:12px;color:var(--g2,#087144);font-size:.72rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
-#kas-home .kas-heading h2{margin:0;color:var(--ink,#10231a);font:800 clamp(1.55rem,3vw,2.35rem)/1.13 var(--fh,'Plus Jakarta Sans',sans-serif);letter-spacing:-.045em}
-#kas-home .kas-period{margin:10px 0 0;color:var(--mut,#65756d);font-size:.9rem}
-#kas-home .kas-totals{margin:0;padding:0}
-#kas-home .kas-totals>div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:13px 0;border-bottom:1px solid rgba(12,59,43,.12)}
-#kas-home .kas-totals>div:last-child{border-bottom:0}
-#kas-home .kas-totals dt{color:var(--mut,#65756d);font-size:.9rem}
-#kas-home .kas-totals dd{margin:0;color:var(--g2,#087144);font-weight:750;font-variant-numeric:tabular-nums;text-align:right}
-#kas-home .kas-totals .kas-saldo{margin-top:6px;padding:15px 18px;border:0;border-radius:14px;background:#e5f2e9}
-#kas-home .kas-saldo dt{color:#174a34;font-weight:700}
-#kas-home .kas-saldo dd{color:#07683e;font-size:1.16rem}
-#kas-home .kas-note{grid-column:1/-1;margin:0;padding-top:16px;border-top:1px solid rgba(12,59,43,.12);color:var(--mut,#65756d);font-size:.88rem;line-height:1.7;white-space:pre-line}
-@media(max-width:680px){#kas-home .kas-panel{grid-template-columns:1fr;gap:20px;border-radius:20px;padding:22px}#kas-home .kas-totals>div{gap:12px}#kas-home .kas-totals dt{font-size:.82rem}#kas-home .kas-totals dd{font-size:.9rem}#kas-home .kas-note{grid-column:1}}
 
 
 /* Artikel: satu kartu baca yang ringkas, dengan pilihan berita di bagian akhir. */
@@ -9810,262 +9793,399 @@ footer.cie-footer {
   .agenda-home-empty{padding:20px!important;gap:14px!important}
 }
 
-/* --- 3. Laporan kas: elegan, profesional, transparan & tanpa data palsu --- */
+/* --- 3. Laporan keuangan: dashboard modern, transparan & tanpa data palsu --- */
 #kas-home{
-  padding:clamp(56px,7vw,88px) 0!important;
-  background:var(--bg)!important;
-  border-top:1px solid var(--hair)!important;
+  --kas-out:#BE4F48;
+  --kas-out-soft:rgba(190,79,72,.12);
+  --kas-gold-ink:#8A6A12;
+  padding:clamp(52px,6vw,84px) 0;
+  background:var(--bg);
+  border-top:1px solid var(--hair);
 }
-#kas-home[hidden]{display:none!important}
-#kas-home .kas-panel{
-  display:grid!important;
-  grid-template-columns:minmax(260px,.85fr) minmax(0,1.15fr)!important;
-  gap:28px 5%!important;
-  align-items:center!important;
-  padding:clamp(28px,4vw,44px)!important;
-  border:1px solid var(--line)!important;
-  border-radius:24px!important;
-  background:linear-gradient(145deg,var(--surf) 40%,#f0f6f2 100%)!important;
-  box-shadow:0 12px 36px -24px rgba(12,59,43,.25)!important;
-}
-#kas-home .kas-heading .sec-kicker{
-  display:inline-block!important;
-  margin-bottom:10px!important;
-  color:var(--g2)!important;
-  font:800 .74rem var(--fz)!important;
-  letter-spacing:.14em!important;
-  text-transform:uppercase!important;
-}
-#kas-home .kas-heading h2{
-  margin:0!important;
-  color:var(--ink)!important;
-  font:800 clamp(1.55rem,2.8vw,2.2rem)/1.15 var(--fh)!important;
-  letter-spacing:-.04em!important;
-}
-#kas-home .kas-updated{
-  margin:4px 0 0!important;
-  color:var(--mut)!important;
-  font-size:.8rem!important;
-}
+#kas-home[hidden],
+#kas-home [hidden]{display:none!important}
+#kas-home .kas-shell{display:grid;gap:clamp(18px,2.4vw,26px);min-width:0}
 
-/* Dashboard Kas (saat data resmi aktif) */
-#kas-home .kas-dashboard[hidden],
-#kas-home .kas-flow-chart[hidden],
-#kas-home .kas-transactions[hidden],
-#kas-home .kas-totals > div[hidden]{
-  display:none!important;
+/* Kepala seksi */
+#kas-home .kas-head{
+  display:flex;align-items:flex-end;justify-content:space-between;
+  gap:14px 24px;flex-wrap:wrap;
 }
-#kas-home .kas-dashboard{
-  display:grid!important;
-  gap:24px!important;
-  min-width:0!important;
-  width:100%!important;
+#kas-home .kas-head-copy{min-width:0}
+#kas-home .kas-head h2{
+  margin:0;color:var(--ink);
+  font-family:var(--fh);letter-spacing:-.02em;
 }
-#kas-home .kas-subhead{
-  margin:0 0 12px!important;
-  font:700 .92rem var(--fh)!important;
-  color:var(--ink)!important;
-  letter-spacing:-.01em!important;
+#kas-home .kas-lead{
+  margin:8px 0 0;max-width:62ch;color:var(--mut);
+  font-size:.92rem;line-height:1.6;
 }
+#kas-home .kas-head-meta{
+  display:flex;flex-direction:column;align-items:flex-end;gap:5px;
+  min-width:0;
+}
+#kas-home .kas-period{
+  display:inline-flex;align-items:center;gap:7px;margin:0;
+  padding:7px 13px;border:1px solid var(--acc-line);border-radius:999px;
+  background:var(--acc-soft);color:var(--acc-deep);
+  font:700 .78rem/1.25 var(--fz);
+}
+#kas-home .kas-updated{margin:0;color:var(--mut);font-size:.78rem;line-height:1.4}
 
-/* Diagram arus kas bulanan */
-#kas-home .kas-flow-chart{
-  padding:16px!important;
-  border:1px solid var(--line)!important;
-  border-radius:16px!important;
-  background:var(--surf)!important;
-}
-#kas-home .kas-chart-body{
-  display:flex!important;
-  align-items:flex-end!important;
-  justify-content:space-around!important;
-  gap:12px!important;
-  height:120px!important;
-  padding-top:10px!important;
-}
-#kas-home .kas-chart-col{
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  gap:6px!important;
-  height:100%!important;
-}
-#kas-home .kas-chart-bars{
-  display:flex!important;
-  align-items:flex-end!important;
-  gap:4px!important;
-  flex:1!important;
-  height:100%!important;
-  width:24px!important;
-}
-#kas-home .kas-bar{
-  width:10px!important;
-  border-radius:4px 4px 0 0!important;
-  min-height:4px!important;
-  transition:height .3s ease!important;
-}
-#kas-home .kas-bar.in{background:var(--g2)!important}
-#kas-home .kas-bar.out{background:#c85a54!important}
-#kas-home .kas-chart-label{font-size:.72rem!important;color:var(--mut)!important}
-
-/* Ringkasan transaksi */
-#kas-home .kas-transactions{
-  padding:16px!important;
-  border:1px solid var(--line)!important;
-  border-radius:16px!important;
-  background:var(--surf)!important;
-}
-#kas-home .kas-trans-list{display:grid!important;gap:10px!important}
-#kas-home .kas-trans-item{
-  display:flex!important;
-  justify-content:space-between!important;
-  align-items:center!important;
-  gap:14px!important;
-  padding-bottom:8px!important;
-  border-bottom:1px solid rgba(12,59,43,.08)!important;
-}
-#kas-home .kas-trans-item:last-child{border-bottom:0!important;padding-bottom:0!important}
-#kas-home .kas-trans-info{display:grid!important;gap:2px!important}
-#kas-home .kas-trans-info b{font-size:.84rem!important;color:var(--ink)!important}
-#kas-home .kas-trans-info small{font-size:.74rem!important;color:var(--mut)!important}
-#kas-home .kas-trans-amount{
-  font:700 .86rem var(--fh)!important;
-  font-variant-numeric:tabular-nums!important;
-  white-space:nowrap!important;
-}
-#kas-home .kas-trans-amount.in{color:var(--g2)!important}
-#kas-home .kas-trans-amount.out{color:#c85a54!important}
-
-/* Empty state kas (ketika data keuangan belum dipublikasikan) */
+/* Empty state */
 #kas-home .kas-empty{
-  display:flex!important;
-  align-items:flex-start!important;
-  gap:16px!important;
-  padding:20px 24px!important;
-  border:1px solid var(--line)!important;
-  border-radius:18px!important;
-  background:var(--surf)!important;
-  box-shadow:0 4px 14px -8px rgba(12,59,43,.12)!important;
-  color:inherit!important;
+  display:flex;align-items:flex-start;gap:16px;
+  padding:22px 24px;border:1px solid var(--line);border-radius:20px;
+  background:var(--surf);box-shadow:0 1px 2px rgba(6,32,23,.03);
 }
-#kas-home .kas-empty[hidden]{display:none!important}
 #kas-home .kas-empty-icon{
-  width:44px!important;
-  height:44px!important;
-  flex:none!important;
-  display:grid!important;
-  place-items:center!important;
-  border-radius:12px!important;
-  background:var(--acc-soft)!important;
-  color:var(--g2)!important;
-  border:1px solid var(--acc-line)!important;
+  flex:none;width:44px;height:44px;display:grid;place-items:center;
+  border:1px solid var(--acc-line);border-radius:13px;
+  background:var(--acc-soft);color:var(--acc);
 }
 #kas-home .kas-empty-icon svg{
-  width:22px!important;
-  height:22px!important;
-  fill:none!important;
-  stroke:currentColor!important;
-  stroke-width:2!important;
-  stroke-linecap:round!important;
-  stroke-linejoin:round!important;
+  width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;
 }
-#kas-home .kas-empty-copy{display:grid!important;gap:4px!important}
-#kas-home .kas-empty-copy b{
-  font:750 .98rem var(--fh)!important;
-  color:var(--ink)!important;
-  letter-spacing:-.01em!important;
+#kas-home .kas-empty-copy{display:grid;gap:4px;min-width:0}
+#kas-home .kas-empty-copy b{font:700 .98rem/1.4 var(--fh);color:var(--ink);letter-spacing:-.01em}
+#kas-home .kas-empty-copy p{margin:0;font-size:.88rem;line-height:1.6;color:var(--mut)}
+
+/* Dashboard */
+#kas-home .kas-dashboard{display:grid;gap:16px;min-width:0}
+
+/* Kartu utama */
+#kas-home .kas-hero{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  gap:16px;align-items:stretch;min-width:0;
 }
-#kas-home .kas-empty-copy p{
-  margin:0!important;
-  font-size:.88rem!important;
-  color:var(--mut)!important;
-  line-height:1.6!important;
+#kas-home .kas-hero--solo{grid-template-columns:minmax(0,1fr)}
+#kas-home .kas-balance{
+  position:relative;overflow:hidden;min-width:0;
+  display:flex;flex-direction:column;justify-content:space-between;gap:14px;
+  padding:clamp(22px,2.6vw,30px);border-radius:22px;
+  background:
+    radial-gradient(circle at 92% 8%,rgba(255,255,255,.16),transparent 42%),
+    radial-gradient(circle at 4% 100%,rgba(199,154,30,.24),transparent 46%),
+    linear-gradient(135deg,#0C3B2B 0%,#0F5138 55%,#168250 100%);
+  color:#fff;
+  box-shadow:0 24px 50px -32px rgba(12,59,43,.75);
+}
+#kas-home .kas-balance::after{
+  content:"";position:absolute;right:-38px;top:-38px;width:150px;height:150px;
+  border:1px solid rgba(255,255,255,.14);border-radius:50%;pointer-events:none;
+}
+#kas-home .kas-balance-top{
+  position:relative;z-index:1;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+#kas-home .kas-balance-label{
+  font:600 .78rem/1.3 var(--fz);letter-spacing:.05em;text-transform:uppercase;
+  color:rgba(255,255,255,.8);
+}
+#kas-home .kas-balance-badge{
+  flex:none;padding:4px 10px;border-radius:999px;
+  background:rgba(255,255,255,.16);color:#fff;
+  font:700 .66rem/1.2 var(--fz);letter-spacing:.05em;text-transform:uppercase;
+}
+#kas-home .kas-balance-badge.pos{background:rgba(199,154,30,.32);color:#FFE9B0}
+#kas-home .kas-balance-badge.neg{background:rgba(255,255,255,.22);color:#FFE1DC}
+#kas-home .kas-balance-value{
+  position:relative;z-index:1;margin:0;
+  font:800 clamp(1.7rem,3.4vw,2.55rem)/1.12 var(--fh);
+  letter-spacing:-.035em;font-variant-numeric:tabular-nums;
+  color:#fff;overflow-wrap:anywhere;
+}
+#kas-home .kas-balance.is-neg .kas-balance-value{color:#FFDDD8}
+#kas-home .kas-balance-foot{
+  position:relative;z-index:1;margin:0;color:rgba(255,255,255,.74);
+  font-size:.78rem;line-height:1.5;
+}
+#kas-home .kas-stats{display:flex;flex-wrap:wrap;gap:12px;min-width:0}
+#kas-home .kas-stat{
+  flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:12px;
+  padding:16px 18px;border:1px solid var(--line);border-radius:18px;
+  background:var(--surf);box-shadow:0 1px 2px rgba(6,32,23,.03);
+}
+#kas-home .kas-stat-icon{
+  flex:none;width:40px;height:40px;display:grid;place-items:center;
+  border-radius:12px;background:var(--acc-soft);color:var(--acc);
+}
+#kas-home .kas-stat-icon svg{
+  width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+#kas-home .kas-stat-out .kas-stat-icon{background:var(--kas-out-soft);color:var(--kas-out)}
+#kas-home .kas-stat-neutral .kas-stat-icon{
+  background:color-mix(in srgb,var(--gold) 18%,var(--surf));color:var(--kas-gold-ink);
+}
+#kas-home .kas-stat-body{display:grid;gap:3px;min-width:0}
+#kas-home .kas-stat-label{font-size:.76rem;font-weight:600;line-height:1.35;color:var(--mut)}
+#kas-home .kas-stat-value{
+  font:700 clamp(1rem,1.5vw,1.2rem)/1.25 var(--fh);
+  font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere;
+}
+#kas-home .kas-stat-in .kas-stat-value{color:var(--acc-deep)}
+#kas-home .kas-stat-out .kas-stat-value{color:var(--kas-out)}
+
+/* Kartu umum */
+#kas-home .kas-card{
+  min-width:0;padding:clamp(18px,2vw,24px);
+  border:1px solid var(--line);border-radius:20px;
+  background:var(--surf);box-shadow:0 1px 2px rgba(6,32,23,.03);
+}
+#kas-home .kas-card-head{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  gap:10px 14px;flex-wrap:wrap;margin-bottom:16px;
+}
+#kas-home .kas-card-head h3{
+  margin:0;color:var(--ink);font:700 1.02rem/1.3 var(--fh);letter-spacing:-.015em;
+}
+#kas-home .kas-card-sub{margin:4px 0 0;color:var(--mut);font-size:.78rem;line-height:1.5}
+
+/* Grid diagram */
+#kas-home .kas-grid{
+  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,.85fr);
+  gap:16px;align-items:stretch;min-width:0;
+}
+#kas-home .kas-grid--single{grid-template-columns:minmax(0,1fr)}
+#kas-home .kas-legend{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  color:var(--mut);font-size:.74rem;
+}
+#kas-home .kas-legend span{display:inline-flex;align-items:center;gap:6px}
+#kas-home .kas-legend span::before{content:"";width:9px;height:9px;border-radius:3px}
+#kas-home .kas-legend .in::before{background:var(--acc)}
+#kas-home .kas-legend .out::before{background:var(--kas-out)}
+
+/* Diagram arus kas bulanan */
+#kas-home .kas-chart-body{
+  display:flex;align-items:stretch;gap:10px;
+  min-height:196px;overflow-x:auto;padding:4px 2px 2px;
+  scrollbar-width:thin;
+}
+#kas-home .kas-chart-col{
+  flex:1 0 54px;min-width:54px;display:flex;flex-direction:column;
+  align-items:center;gap:8px;
+}
+#kas-home .kas-chart-bars{
+  flex:1;width:100%;height:152px;min-height:140px;
+  display:flex;align-items:flex-end;justify-content:center;gap:5px;
+  padding:0 2px;border-bottom:1px solid var(--line);
+}
+#kas-home .kas-bar{
+  width:min(14px,38%);border-radius:6px 6px 3px 3px;
+  transition:height .35s var(--ease),filter .2s;
+}
+#kas-home .kas-bar.in{background:var(--acc)}
+#kas-home .kas-bar.out{background:var(--kas-out)}
+#kas-home .kas-chart-col:hover .kas-bar{filter:brightness(1.06)}
+#kas-home .kas-chart-label{
+  max-width:100%;color:var(--mut);font-size:.7rem;line-height:1.25;
+  text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+#kas-home .kas-details{
+  margin-top:14px;padding-top:12px;border-top:1px solid var(--line);
+}
+#kas-home .kas-details summary{
+  cursor:pointer;color:var(--acc-deep);font:600 .8rem/1.4 var(--fz);
+}
+#kas-home .kas-table-wrap{overflow-x:auto;margin-top:10px}
+#kas-home .kas-table{width:100%;border-collapse:collapse;font-size:.8rem}
+#kas-home .kas-table th,#kas-home .kas-table td{
+  padding:8px 10px;text-align:right;white-space:nowrap;
+  border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;
+}
+#kas-home .kas-table th:first-child,#kas-home .kas-table td:first-child{text-align:left}
+#kas-home .kas-table thead th{
+  color:var(--mut);font:700 .68rem/1.3 var(--fz);
+  letter-spacing:.08em;text-transform:uppercase;
+}
+#kas-home .kas-table tbody th{color:var(--ink);font-weight:600}
+#kas-home .kas-table td.pos{color:var(--acc-deep)}
+#kas-home .kas-table td.neg{color:var(--kas-out)}
+#kas-home .kas-table .kas-table-total th,
+#kas-home .kas-table .kas-table-total td{
+  font-weight:700;color:var(--ink);border-bottom:0;
 }
 
-#kas-home.kas-pending .kas-panel{
-  grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important;
-  gap:24px 36px!important;
+/* Komposisi kas */
+#kas-home .kas-comp{
+  display:flex;align-items:center;gap:clamp(14px,2vw,22px);
+  flex-wrap:wrap;min-width:0;
 }
+#kas-home .kas-ring{
+  --kas-p:0%;flex:none;width:132px;height:132px;border-radius:50%;
+  display:grid;place-items:center;
+  background:conic-gradient(var(--kas-out) 0 var(--kas-p),var(--acc) var(--kas-p) 100%);
+}
+#kas-home .kas-ring.is-over{
+  background:conic-gradient(var(--kas-out) 0 var(--kas-p),color-mix(in srgb,var(--acc) 18%,var(--surf)) var(--kas-p) 100%);
+}
+#kas-home .kas-ring-hole{
+  width:96px;height:96px;border-radius:50%;background:var(--surf);
+  display:grid;place-items:center;align-content:center;gap:1px;
+  text-align:center;box-shadow:inset 0 0 0 1px var(--line);
+}
+#kas-home .kas-ring-hole b{
+  font:700 1.3rem/1.1 var(--fh);color:var(--ink);font-variant-numeric:tabular-nums;
+}
+#kas-home .kas-ring.is-over .kas-ring-hole b{color:var(--kas-out)}
+#kas-home .kas-ring-hole small{
+  max-width:74px;color:var(--mut);font-size:.66rem;line-height:1.25;
+}
+#kas-home .kas-comp-list{
+  flex:1 1 150px;min-width:150px;margin:0;display:grid;gap:9px;
+}
+#kas-home .kas-comp-list>div{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding-bottom:8px;border-bottom:1px solid var(--line);
+}
+#kas-home .kas-comp-list>div:last-child{padding-bottom:0;border-bottom:0}
+#kas-home .kas-comp-list dt{color:var(--mut);font-size:.8rem}
+#kas-home .kas-comp-list dd{
+  margin:0;font:700 .86rem/1.3 var(--fh);font-variant-numeric:tabular-nums;
+  text-align:right;overflow-wrap:anywhere;
+}
+#kas-home .kas-comp-list dd.in,
+#kas-home .kas-comp-list dd.pos{color:var(--acc-deep)}
+#kas-home .kas-comp-list dd.out,
+#kas-home .kas-comp-list dd.neg{color:var(--kas-out)}
 
-/* Totals bila aktif */
-#kas-home .kas-totals{margin:0!important;padding:0!important}
-#kas-home .kas-totals>div{
-  display:flex!important;
-  justify-content:space-between!important;
-  align-items:baseline!important;
-  gap:20px!important;
-  padding:12px 0!important;
-  border-bottom:1px solid rgba(12,59,43,.1)!important;
+/* Rincian transaksi */
+#kas-home .kas-trans-list{display:grid}
+#kas-home .kas-trans-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 0;border-top:1px solid var(--line);min-width:0;
 }
-#kas-home .kas-totals>div:last-child{border-bottom:0!important}
-#kas-home .kas-totals dt{color:var(--mut)!important;font-size:.9rem!important}
-#kas-home .kas-totals dd{
-  margin:0!important;
-  color:var(--g2)!important;
-  font:750 1.05rem var(--fh)!important;
-  font-variant-numeric:tabular-nums!important;
-  text-align:right!important;
+#kas-home .kas-trans-item:first-child{border-top:0;padding-top:2px}
+#kas-home .kas-trans-dot{flex:none;width:9px;height:9px;border-radius:50%}
+#kas-home .kas-trans-dot.in{background:var(--acc)}
+#kas-home .kas-trans-dot.out{background:var(--kas-out)}
+#kas-home .kas-trans-info{flex:1;min-width:0;display:grid;gap:3px}
+#kas-home .kas-trans-info b{
+  font:600 .88rem/1.4 var(--fz);color:var(--ink);overflow-wrap:anywhere;
 }
-#kas-home .kas-totals .kas-saldo{
-  margin-top:8px!important;
-  padding:14px 18px!important;
-  border:1px solid var(--acc-line)!important;
-  border-radius:14px!important;
-  background:var(--acc-soft)!important;
+#kas-home .kas-trans-meta{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;
+  color:var(--mut);font-size:.74rem;line-height:1.4;
 }
-#kas-home .kas-saldo dt{color:var(--g1)!important;font-weight:700!important}
-#kas-home .kas-saldo dd{color:var(--acc-deep)!important;font-size:1.22rem!important}
+#kas-home .kas-trans-cat{
+  padding:1px 8px;border-radius:999px;
+  background:var(--acc-soft);color:var(--acc-deep);font-weight:600;
+}
+#kas-home .kas-trans-amount{
+  flex:none;font:700 .86rem/1.3 var(--fh);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#kas-home .kas-trans-amount.in{color:var(--acc-deep)}
+#kas-home .kas-trans-amount.out{color:var(--kas-out)}
+#kas-home .kas-more{
+  display:inline-flex;align-items:center;gap:6px;margin-top:14px;
+  padding:9px 16px;border:1px solid var(--acc-line);border-radius:999px;
+  background:var(--surf);color:var(--acc-deep);
+  font:700 .8rem/1.3 var(--fz);cursor:pointer;
+  transition:background .2s,border-color .2s,transform .2s;
+}
+#kas-home .kas-more:hover{background:var(--acc-soft);transform:translateY(-1px)}
 
+/* Riwayat laporan & dokumen */
+#kas-home .kas-foot-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:16px;align-items:start;min-width:0;
+}
+#kas-home .kas-arsip-list{
+  list-style:none;margin:0;padding:0;display:grid;gap:10px;
+}
+#kas-home .kas-arsip-item{
+  display:flex;align-items:flex-start;gap:10px;padding:11px 12px;
+  border:1px solid var(--line);border-radius:12px;
+  background:color-mix(in srgb,var(--bg) 60%,var(--surf));
+}
+#kas-home .kas-arsip-main{flex:1;min-width:0;display:grid;gap:3px}
+#kas-home .kas-arsip-main b{
+  font:600 .84rem/1.4 var(--fz);color:var(--ink);overflow-wrap:anywhere;
+}
+#kas-home .kas-arsip-main small{
+  color:var(--mut);font-size:.72rem;line-height:1.45;overflow-wrap:anywhere;
+}
+#kas-home .kas-arsip-sums{
+  display:flex;flex-wrap:wrap;gap:4px 12px;
+  font-size:.74rem;font-weight:600;font-variant-numeric:tabular-nums;
+}
+#kas-home .kas-arsip-sums .in{color:var(--acc-deep)}
+#kas-home .kas-arsip-sums .out{color:var(--kas-out)}
+#kas-home .kas-arsip-tag{
+  flex:none;padding:3px 7px;border:1px solid var(--acc-line);border-radius:6px;
+  background:var(--acc-soft);color:var(--acc-deep);
+  font:800 .58rem/1.2 var(--fz);letter-spacing:.06em;
+}
+#kas-home .kas-doc-list{display:grid;gap:10px}
+#kas-home .kas-doc-item{
+  display:flex;align-items:center;gap:11px;padding:11px 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surf);
+  color:inherit;text-decoration:none;
+  transition:border-color .2s,background .2s,transform .2s;
+}
+#kas-home .kas-doc-item:hover{
+  border-color:var(--acc-line);background:var(--acc-soft);transform:translateY(-1px);
+}
+#kas-home .kas-doc-ico{
+  flex:none;width:38px;height:38px;display:grid;place-items:center;
+  border-radius:9px;background:var(--kas-out-soft);color:var(--kas-out);
+  font:800 .58rem/1 var(--fz);letter-spacing:.04em;
+}
+#kas-home .kas-doc-meta{flex:1;min-width:0;display:grid;gap:2px}
+#kas-home .kas-doc-meta b{
+  font:600 .84rem/1.4 var(--fz);color:var(--ink);overflow-wrap:anywhere;
+}
+#kas-home .kas-doc-meta small{color:var(--mut);font-size:.72rem;line-height:1.4}
+#kas-home .kas-doc-go{flex:none;color:var(--acc-deep);font-weight:700}
+
+/* Keterangan */
 #kas-home .kas-note{
-  grid-column:1/-1!important;
-  margin:12px 0 0!important;
-  padding-top:16px!important;
-  border-top:1px solid var(--line)!important;
-  color:var(--mut)!important;
-  font-size:.88rem!important;
-  line-height:1.7!important;
-  white-space:pre-line!important;
+  margin:0;padding:16px 18px;border:1px solid var(--line);border-radius:16px;
+  background:var(--surf);color:var(--mut);font-size:.86rem;line-height:1.7;
+  white-space:pre-line;
 }
 
-#kas-home .kas-doc-row{
-  grid-column:1/-1!important;
-  margin-top:14px!important;
+/* Tema gelap: warna pengeluaran & ikon emas dibuat lebih terbaca */
+:root[data-theme="dark"] #kas-home{
+  --kas-out:#E58C85;
+  --kas-out-soft:rgba(229,140,133,.16);
+  --kas-gold-ink:#E3C77A;
 }
-#kas-home .kas-doc-link{
-  display:inline-flex!important;
-  align-items:center!important;
-  gap:8px!important;
-  padding:10px 18px!important;
-  border:1px solid var(--acc-line)!important;
-  border-radius:999px!important;
-  background:var(--surf)!important;
-  color:var(--acc-deep)!important;
-  font:700 .84rem var(--fz)!important;
-  text-decoration:none!important;
-  transition:background .2s,border-color .2s,transform .2s!important;
-}
-#kas-home .kas-doc-link:hover{
-  background:var(--acc-soft)!important;
-  border-color:var(--g2)!important;
-  transform:translateY(-1px)!important;
-}
-#kas-home .kas-doc-link svg{
-  width:16px!important;
-  height:16px!important;
-  fill:none!important;
-  stroke:currentColor!important;
-  stroke-width:2!important;
-  stroke-linecap:round!important;
-  stroke-linejoin:round!important;
-}
-
-@media(max-width:880px){
-  #kas-home .kas-panel,
-  #kas-home.kas-pending .kas-panel{
-    grid-template-columns:minmax(0,1fr)!important;
-    gap:22px!important;
-    padding:24px!important;
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #kas-home{
+    --kas-out:#E58C85;
+    --kas-out-soft:rgba(229,140,133,.16);
+    --kas-gold-ink:#E3C77A;
   }
+}
+
+/* Responsif */
+@media(max-width:980px){
+  #kas-home .kas-hero{grid-template-columns:minmax(0,1fr)}
+  #kas-home .kas-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:700px){
+  #kas-home{padding:44px 0}
+  #kas-home .kas-head-meta{align-items:flex-start}
+  #kas-home .kas-balance{padding:20px;border-radius:20px}
+  #kas-home .kas-stat{flex-basis:100%;padding:14px 16px}
+  #kas-home .kas-chart-bars{height:132px;min-height:124px}
+  #kas-home .kas-empty{padding:18px;border-radius:18px}
+  #kas-home .kas-foot-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:420px){
+  #kas-home .kas-trans-item{gap:10px}
+  #kas-home .kas-trans-amount{font-size:.8rem}
+  #kas-home .kas-comp{justify-content:center}
+  #kas-home .kas-comp-list{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  #kas-home .kas-bar,#kas-home .kas-more,#kas-home .kas-doc-item{transition:none!important}
+  #kas-home .kas-more:hover,#kas-home .kas-doc-item:hover{transform:none!important}
 }
 
 /* --- 4. Arsip /berita: tanpa intro, toolbar satu baris & ringkas --- */
@@ -10411,7 +10531,7 @@ header .rv,
 #layanan-home .sh2 h2,
 #beranda-berita .sh2 .kt2,
 #agenda-home .agenda-home-head h2,
-#kas-home .kas-heading h2,
+#kas-home .kas-head h2,
 #kegiatan .sh2 h2,
 #banom .sh2 h2{
   font-size:clamp(1.5rem,2.2vw,1.95rem)!important;
@@ -10537,15 +10657,6 @@ header .rv,
   }
 }
 
-/* 6. Panel kas: gradien terang dibuat netral di tema gelap. */
-:root[data-theme="dark"] #kas-home .kas-panel{
-  background:linear-gradient(145deg,var(--surf) 40%,color-mix(in srgb,var(--acc) 10%,var(--surf)) 100%)!important;
-}
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]):not([data-theme="dark"]) #kas-home .kas-panel{
-    background:linear-gradient(145deg,var(--surf) 40%,color-mix(in srgb,var(--acc) 10%,var(--surf)) 100%)!important;
-  }
-}
 
 /* ===============================================================
    HALAMAN AGENDA — #agenda
