@@ -283,15 +283,17 @@ cek('inbox pendaftaran layanan: migrasi 010 idempotent, rollback, ACL service_ro
   }
 });
 
-cek('skrip pihak ketiga ditunda setelah load/idle dan loader AdSense dipakai bersama', () => {
+cek('GTM ditunda setelah load/idle dan cuplikan AdSense resmi terpasang di head', () => {
   const html = read('index.html');
   const head = html.slice(0, html.indexOf('</head>'));
-  assert.ok(!/<script[^>]+src=["']https:\/\/pagead2\.googlesyndication\.com/i.test(head), 'AdSense masih dimuat eager di head');
   assert.ok(!/<script[^>]+src=["']https:\/\/www\.googletagmanager\.com/i.test(head), 'GTM masih dimuat eager di head');
   assert.ok(html.indexOf('https://www.googletagmanager.com/gtm.js?id=GTM-KH6JG9FF') > -1, 'GTM hilang dari pemuat tertunda');
-  assert.ok(html.indexOf('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9830488868765281') > -1, 'AdSense hilang dari pemuat tertunda');
   assert.ok(html.indexOf('requestIdleCallback') > -1 && html.indexOf("addEventListener('load'") > -1, 'pemuat tertunda tidak menunggu load/idle');
-  assert.ok(html.indexOf("id='mwc-adsense-loader'") > -1, 'loader AdSense bersama tidak memakai id yang sama');
+  const ads = head.match(/<script\b[^>]*src=["']https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-9830488868765281["'][^>]*>/g) || [];
+  assert.strictEqual(ads.length, 1, 'cuplikan AdSense resmi harus ada tepat satu kali di head');
+  assert.ok(/\basync\b/.test(ads[0]), 'cuplikan AdSense harus async');
+  assert.ok(/\bcrossorigin=["']anonymous["']/.test(ads[0]), 'cuplikan AdSense harus crossorigin anonymous');
+  assert.ok(/id=["']mwc-adsense-loader["']/.test(ads[0]), 'cuplikan AdSense harus memakai id mwc-adsense-loader');
   assert.ok(read('js/app.js').indexOf("getElementById('mwc-adsense-loader')") > -1, 'app.js tidak berbagi loader AdSense');
 });
 

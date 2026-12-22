@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
-  /* GTM & AdSense dimuat setelah load + idle oleh blok di akhir halaman agar
-     tidak berebut bandwidth dengan LCP. */
+  /* GTM dimuat setelah load + idle oleh blok di akhir halaman agar tidak
+     berebut bandwidth dengan LCP. Cuplikan AdSense resmi dipasang langsung
+     di bawah ini agar sesuai pemeriksaan AdSense. */
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
@@ -14,6 +15,7 @@
 <meta name="description" content="Laman resmi Majelis Wakil Cabang Nahdlatul Ulama Kecamatan Pondok Aren, Kota Tangerang Selatan: pengurus, agenda, kabar, galeri, dan ranting.">
 <meta name="theme-color" content="#0C3B2B">
 <meta name="google-adsense-account" content="ca-pub-9830488868765281">
+<script id="mwc-adsense-loader" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9830488868765281" crossorigin="anonymous" onload="window.__MWC_ADSENSE_READY=true"></script>
 <meta property="og:title" content="Portal Resmi Majelis Wakil Cabang Nahdlatul Ulama Kecamatan Pondok Aren"><meta property="og:description" content="Portal resmi Majelis Wakil Cabang Nahdlatul Ulama (MWCNU) Kecamatan Pondok Aren, Kota Tangerang Selatan: pengurus, agenda, kabar, galeri, layanan, dan ranting.">
 <!-- SEO & berbagi tautan: kanonik + Open Graph + Twitter Card -->
 <link rel="canonical" href="https://www.mwcnupondokaren.or.id/">
@@ -657,9 +659,8 @@
 <script defer src="/js/konsultasi.js?v=2c858cff17"></script>
 <script defer src="/js/unduh.js?v=ab2f3f7efa"></script>
 <script>
-/* Muat skrip pihak ketiga setelah halaman selesai dimuat dan browser idle.
-   Id 'mwc-adsense-loader' dipakai bersama dengan app.js supaya AdSense tidak
-   dimuat dua kali saat slot iklan CMS dirender. */
+/* Muat GTM setelah halaman selesai dimuat dan browser idle agar tidak berebut
+   bandwidth dengan LCP. AdSense sudah dimuat lewat cuplikan resmi di <head>. */
 (function(){
   var started=false;
   function muatPihakKetiga(){
@@ -668,12 +669,6 @@
       var g=document.createElement('script');g.async=true;
       g.src='https://www.googletagmanager.com/gtm.js?id=GTM-KH6JG9FF';
       document.head.appendChild(g);
-    }
-    if(!window.__MWC_ADSENSE_READY&&!document.getElementById('mwc-adsense-loader')){
-      var a=document.createElement('script');a.id='mwc-adsense-loader';a.async=true;a.crossOrigin='anonymous';
-      a.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9830488868765281';
-      a.onload=function(){window.__MWC_ADSENSE_READY=true};
-      document.head.appendChild(a);
     }
   }
   function jadwalkan(){

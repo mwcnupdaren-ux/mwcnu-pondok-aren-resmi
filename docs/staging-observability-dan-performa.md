@@ -85,13 +85,14 @@ monitor uptime). Yang perlu disiapkan pemilik layanan:
 
 ## 4. Core Web Vitals (perubahan yang diterapkan)
 
-- Skrip eksternal GTM (`gtm.js`) dan AdSense (`adsbygoogle.js`) tidak lagi
-  dipasang langsung di `<head>`. Keduanya dimuat setelah event `load` dan saat
+- Cuplikan resmi AdSense (`adsbygoogle.js?client=ca-pub-9830488868765281`,
+  `async`, `crossorigin="anonymous"`) dipasang langsung di `<head>` sesuai
+  panduan AdSense. Tag memakai id `mwc-adsense-loader` yang sama dengan loader
+  di `js/app.js`, sehingga slot iklan CMS tidak memicu unduhan ganda;
+  `window.__MWC_ADSENSE_READY` diisi lewat atribut `onload` saat skrip selesai.
+- Skrip eksternal GTM (`gtm.js`) tetap dimuat setelah event `load` dan saat
   browser idle (`requestIdleCallback` dengan fallback `setTimeout`) melalui
   blok kecil di akhir `index.html`.
-- Loader AdSense memakai id `mwc-adsense-loader` yang sama dengan loader
-  dinamis di `js/app.js`, sehingga slot iklan CMS tidak memicu unduhan ganda;
-  `window.__MWC_ADSENSE_READY` tetap diisi saat skrip selesai dimuat.
 - `window.dataLayer` dan fungsi `gtag` tetap tersedia sejak awal sehingga
   antrean event tidak hilang.
 - Aset lokal tetap berversi hash (`?v=`) dan di-cache `immutable` oleh Vercel;
