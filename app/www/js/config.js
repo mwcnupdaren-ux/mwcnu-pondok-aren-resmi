@@ -5,8 +5,15 @@ window.MWC_APP = {
   supabaseUrl: 'https://wvfcifqolohfipvepxss.supabase.co',
   supabaseKey: 'sb_publishable_ZFDHQDhZfHmKeH7elEOv7g_UV83GXR7', // publishable, bukan service_role
   siteUrl: 'https://www.mwcnupondokaren.or.id',
-  version: '1.0.11',
-  versionCode: 12,
+  version: '1.1.0',
+  versionCode: 13,
+
+  /* Iklan AdMob (tahap 1 — memakai ID uji resmi Google). Ganti App ID di
+     AndroidManifest.xml dan unit ID di bawah dengan ID produksi setelah akun
+     AdMob tersedia. Hanya aktif di APK native; peramban biasa no-op. */
+  adsEnabled: true,
+  adsTestMode: true,
+  adsBannerUnitId: 'ca-app-pub-3940256099942544/6300978111',
 
   /* Notifikasi push Firebase. Aktif bila google-services.json sudah
      dipasang di android/app dan plugin @capacitor/push-notifications ikut

@@ -44,24 +44,28 @@ function makeContext() {
 }
 
 (async () => {
-  await cek('versi terpasang di config.js sesuai manifes rilis', async () => {
+  await cek('versi kerja di config.js sesuai package.json dan tidak tertinggal dari manifes rilis', async () => {
     const ctx = makeContext();
     const cur = ctx.MWC_UPDATE.current();
-    assert.strictEqual(cur.versionName, manifest.versionName);
-    assert.strictEqual(cur.versionCode, manifest.versionCode);
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/package.json'), 'utf8'));
+    assert.strictEqual(cur.versionName, pkg.version);
+    assert.ok(cur.versionCode >= manifest.versionCode, 'config.js lebih lama dari manifes rilis');
+    const nextCode = cur.versionCode + 1;
+    assert.ok(nextCode > manifest.versionCode);
   });
 
   await cek('manifes lebih baru -> hasUpdate true; sama -> false', async () => {
     const ctx = makeContext();
+    const nextCode = ctx.MWC_UPDATE.current().versionCode + 1;
     let requested = '';
     ctx.fetch = (url, opts) => {
       requested = url;
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, manifest, { versionCode: manifest.versionCode + 1 })) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, manifest, { versionCode: nextCode })) });
     };
     const info = await ctx.MWC_UPDATE.latest();
     assert.ok(requested.indexOf('/app-version.json?t=') > -1);
     assert.strictEqual(ctx.MWC_UPDATE.compare(info).hasUpdate, true);
-    ctx.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(manifest) });
+    ctx.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, manifest, { versionCode: ctx.MWC_UPDATE.current().versionCode })) });
     const same = await ctx.MWC_UPDATE.latest();
     assert.strictEqual(ctx.MWC_UPDATE.compare(same).hasUpdate, false);
   });
@@ -82,7 +86,7 @@ function makeContext() {
 
   await cek('check() menampilkan sheet pembaruan dengan tombol unduh resmi', async () => {
     const ctx = makeContext();
-    ctx.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, manifest, { versionCode: manifest.versionCode + 1 })) });
+    ctx.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, manifest, { versionCode: ctx.MWC_UPDATE.current().versionCode + 1 })) });
     ctx.MWC_UPDATE.check();
     await sleep(30);
     assert.strictEqual(ctx.__sheets.length, 1);

@@ -404,10 +404,20 @@
         '<p>Anda sendiri dan pengurus yang berwenang di wilayah Anda. Halaman verifikasi publik hanya menampilkan inisial nama dan wilayah.</p>' +
         '<h3>Kendali Anda</h3>' +
         '<p>Anda dapat meminta perbaikan atau penghapusan data melalui sekretariat. Penghapusan akun diproses setelah verifikasi identitas.</p>' +
+        '<h3>Iklan di aplikasi</h3>' +
+        '<p>Aplikasi Android dapat menampilkan iklan banner dari Google AdMob (Google Mobile Ads SDK) di Beranda dan akhir artikel. ' +
+        'SDK dapat memproses pengenal perangkat dan iklan, alamat IP, informasi teknis perangkat/aplikasi, serta data interaksi iklan ' +
+        'untuk menayangkan, mengukur, dan mengamankan iklan. Kami tidak menerima data pembayaran Anda dari Google.</p>' +
+        '<p>Di wilayah yang mewajibkan persetujuan, formulir Google muncul sebelum iklan dimuat. Anda dapat meninjau atau menarik ' +
+        'pilihan kapan saja melalui tombol <b>Pengaturan Privasi Iklan</b> bila formulir tersebut tersedia. Tanpa persetujuan, ' +
+        'iklan tidak dipersonalisasi atau tidak dimuat; fitur aplikasi tetap dapat digunakan. Pelajari ' +
+        '<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Kebijakan Privasi Google</a> dan ' +
+        '<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">cara Google menggunakan informasi</a>.</p>' +
       '</div>' +
       '<div class="pad" style="display:flex;flex-direction:column;gap:8px;margin-top:14px">' +
         '<button type="button" class="btn block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button>' +
         '<button type="button" class="btn out block" data-act="del">' + U.ic('shieldlock') + 'Minta penghapusan data</button>' +
+        '<button type="button" class="btn out block" data-act="ads-privacy">' + U.ic('shieldlock') + 'Pengaturan Privasi Iklan</button>' +
       '</div>' +
       '<div class="pad" style="margin-top:12px">' + UI.note('Permintaan diteruskan ke WhatsApp sekretariat dengan ringkasan akun Anda. ' +
         'Aplikasi tidak menghapus data secara langsung tanpa verifikasi identitas.') + '</div>' +
@@ -431,6 +441,21 @@
           ok: 'Lanjutkan ke WhatsApp', danger: true
         });
         if (ok) U.openExternal(U.waSekretariat(text('meminta penghapusan')));
+      }
+      if (e.target.closest('[data-act="ads-privacy"]')) {
+        if (!window.MWC_ADS) {
+          U.toast('Pengaturan privasi iklan hanya tersedia di aplikasi Android.');
+          return;
+        }
+        try {
+          var res = await MWC_ADS.openPrivacyOptions();
+          if (res && res.ok) U.toast('Preferensi privasi iklan diperbarui.');
+          else if (res && res.reason === 'not-required') U.toast('Formulir privasi iklan tidak diwajibkan untuk wilayah ini.');
+          else if (res && (res.reason === 'native-only' || res.reason === 'unavailable')) U.toast('Pengaturan privasi iklan hanya tersedia di aplikasi Android.');
+          else if (!res || res.reason !== 'busy') U.toast('Pengaturan privasi iklan belum dapat dibuka. Coba lagi.');
+        } catch (err) {
+          U.toast('Pengaturan privasi iklan belum dapat dibuka. Coba lagi.');
+        }
       }
     });
   }

@@ -1662,6 +1662,26 @@ body.sheet-open { overflow: hidden; }
   .sheet-wrap.on .sheet { transform: none; }
 }
 
+/* ---------------------------------------------------------------- iklan AdMob */
+/* Banner native digambar di tepi bawah WebView di atas konten. Saat aktif,
+   ruang bawah body disisihkan agar tab bar, konten, tombol ke atas, dan toast
+   tidak tertutup. Tinggi banner berasal dari ukuran adaptive banner native.
+   Slot .ad-slot di layar hanya penanda penempatan, tidak menambah ruang kosong. */
+.ad-slot { display: none; }
+body.ad-banner-on { padding-bottom: calc(var(--ad-banner-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+body.ad-banner-on .tabbar { padding-bottom: 8px; }
+body.ad-banner-on .to-top {
+  bottom: calc(var(--ad-banner-h, 0px) + env(safe-area-inset-bottom, 0px) + 18px);
+}
+body.ad-banner-on .toast {
+  bottom: calc(var(--tab-h) + 18px + var(--ad-banner-h, 0px) + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 560px) {
+  body.ad-banner-on .app {
+    height: min(800px, calc(100dvh - 108px - var(--ad-banner-h, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
 /* ---------------------------------------------------------------- linimasa */
 .avatar { position: relative; overflow: hidden; }
 .avatar img {

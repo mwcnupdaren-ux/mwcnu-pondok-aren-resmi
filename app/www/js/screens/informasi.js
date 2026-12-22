@@ -595,6 +595,7 @@
           '</div>' +
         '</div>' +
       '</article>' +
+      '<div class="ad-slot" data-ad-slot="artikel" aria-hidden="true"></div>' +
       (related.length ? UI.sec('Baca juga') + '<div class="art-related">' + related.map(relatedRow).join('') + '</div>' : '') +
       '<div style="height:20px"></div></div>' +
       '<button type="button" class="to-top" id="to-top" data-act="top" aria-label="Kembali ke atas">' + U.ic('chevron') + '</button>';

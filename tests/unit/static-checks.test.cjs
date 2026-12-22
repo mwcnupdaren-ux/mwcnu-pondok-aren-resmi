@@ -198,11 +198,16 @@ cek('manifes rilis APK sinkron dengan config/version.properties dan jalur /unduh
   const vm = props.match(/^versionCode=(\d+)\s*$/m);
   const vn = props.match(/^versionName=([^\s]+)\s*$/m);
   assert.ok(vm && vn, 'version.properties tidak lengkap');
-  assert.strictEqual(v.versionCode, Number(vm[1]));
-  assert.strictEqual(v.versionName, vn[1]);
-  assert.strictEqual(pkg.version, v.versionName);
-  assert.match(conf, new RegExp("version: '" + v.versionName.replace(/\./g, '\\.') + "'"));
-  assert.match(conf, new RegExp('versionCode:\\s*' + v.versionCode + '\\b'));
+  const workCode = Number(vm[1]);
+  /* Versi kerja (version.properties, config.js, package.json) boleh lebih
+     baru dari manifes rilis selama APK baru belum diunggah. Manifes rilis
+     tidak boleh lebih baru dari versi kerja. */
+  assert.strictEqual(pkg.version, vn[1]);
+  assert.match(conf, new RegExp("version: '" + vn[1].replace(/\./g, '\\.') + "'"));
+  assert.match(conf, new RegExp('versionCode:\\s*' + workCode + '\\b'));
+  assert.ok(Number.isInteger(v.versionCode) && v.versionCode > 0);
+  assert.ok(v.versionCode <= workCode, 'manifes rilis lebih baru dari versi kerja');
+  if (v.versionCode === workCode) assert.strictEqual(v.versionName, vn[1]);
   assert.match(v.downloadUrl, /^https:\/\/github\.com\/mwcnupdaren-ux\/mwcnu-pondok-aren-resmi\/releases\/download\/v[0-9.]+\/[a-z0-9.-]+\.apk$/);
   assert.ok(v.downloadUrl.indexOf(v.versionName) > -1);
   assert.ok(Number.isInteger(v.sizeBytes) && v.sizeBytes > 0);

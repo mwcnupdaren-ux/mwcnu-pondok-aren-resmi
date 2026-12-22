@@ -154,6 +154,9 @@
         U.toast('Sebagian layar tidak dapat dimuat.');
       }
     }
+    try {
+      document.dispatchEvent(new CustomEvent('mwc:route', { detail: { path: path } }));
+    } catch (e) {}
   }
 
   function go(path, opts) {

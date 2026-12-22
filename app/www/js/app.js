@@ -52,6 +52,7 @@
     setChrome(false);
     clearTimeout(coverTimer);
     coverTimer = setTimeout(function () { if (cover) cover.hidden = true; }, 560);
+    try { document.dispatchEvent(new CustomEvent('mwc:cover')); } catch (e) {}
   }
 
   function showCover() {
@@ -61,6 +62,7 @@
     cover.classList.remove('out');
     document.body.classList.add('cover-open');
     setChrome(true);
+    try { document.dispatchEvent(new CustomEvent('mwc:cover')); } catch (e) {}
   }
 
   if (cover) {
@@ -102,6 +104,9 @@
     nativeChrome();
     bindLocalTap();
     if (global.MWC_PUSH) MWC_PUSH.init();
+    if (global.MWC_ADS) {
+      try { MWC_ADS.init(); } catch (e) {}
+    }
   }
 
   /* ------------------------------------------------------------- interaksi */

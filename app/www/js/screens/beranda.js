@@ -237,6 +237,7 @@
           '<em>' + U.esc(ST.setting('identitas', {}).slogan || 'Tradisi, Harmoni, Masa Depan') + '</em></span>' +
           U.ic('chevron', 'chev') + '</button>' +
       '</div>' +
+      '<div class="ad-slot" data-ad-slot="beranda" aria-hidden="true"></div>' +
       '<div class="foot">MWCNU Pondok Aren · <button type="button" class="foot-link" data-act="update" aria-label="Periksa pembaruan aplikasi">v' + U.esc((window.MWC_APP || {}).version || '') + '</button></div>' +
       '<div style="height:16px"></div></div>';
 
