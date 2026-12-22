@@ -1,14 +1,14 @@
 {
-  "versionName": "1.0.10",
-  "versionCode": 11,
-  "releasedAt": "2026-12-21",
+  "versionName": "1.0.11",
+  "versionCode": 12,
+  "releasedAt": "2026-12-22",
   "minAndroid": "8.0",
-  "downloadUrl": "https://github.com/mwcnupdaren-ux/mwcnu-pondok-aren-resmi/releases/download/v1.0.10/mwcnu-pondok-aren-v1.0.10.apk",
-  "sizeBytes": 2545193,
-  "sha256": "52fb7fe5fda88eca49802e2e9badff5eb57e82c47dc66e29b0e118d4084252b0",
+  "downloadUrl": "https://github.com/mwcnupdaren-ux/mwcnu-pondok-aren-resmi/releases/download/v1.0.11/mwcnu-pondok-aren-v1.0.11.apk",
+  "sizeBytes": 2547717,
+  "sha256": "2f6505ebae62791b5014a308b9afa5432f0b9225efa901ded100e845429a1225",
   "notes": [
-    "Anggota berstatus ditolak kini dapat memperbaiki data diri dan menyimpan ulang kartu KTA dari aplikasi.",
-    "Penyimpanan profil lebih aman: data terkunci tidak ditimpa dan tidak membuat profil ganda.",
-    "Status verifikasi dan NIA di layar Profil diperbarui otomatis saat halaman dibuka."
+    "Unggah foto KTA langsung dari aplikasi dengan aturan pas foto tegak 3x4 berlatar putih; foto tampil di kartu KTA dan avatar profil.",
+    "Perbaikan tampilan mobile situs serta slot iklan Beranda di bawah Sambutan Ketua.",
+    "Iklan isi artikel tampil minimal dua titik secara proporsional dan tipografi Sambutan Ketua diselaraskan dengan referensi."
   ]
 }
