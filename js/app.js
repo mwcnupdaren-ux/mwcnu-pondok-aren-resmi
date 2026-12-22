@@ -670,20 +670,74 @@ var pool=N.filter(function(n,i){return ok(i)}).slice().sort(newsNewestFirst),pic
 if(cat&&cat!=='Semua'){pool.forEach(function(n){if(n[0]===cat&&picks.length<3)picks.push(n)})}
 pool.forEach(function(n){if(picks.indexOf(n)<0&&picks.length<3)picks.push(n)});
 picks=picks.slice(0,3);if(!picks.length){put(grid,'');if(opts.exclude)section.hidden=true;return}put(grid,picks.map(function(n){var i=N.indexOf(n),thumb=n[4]==null?'<span class="route-news-placeholder" aria-hidden="true"></span>':nImg(PH[n[4]],n[1],'');return '<a class="route-news-card" href="'+newsHref(n)+'">'+thumb+'<span class="route-news-copy"><small>'+esc(n[0])+' &middot; '+esc(n[2])+'</small><b>'+esc(n[1])+'</b></span></a>'}).join(''))}
-var AD_POS_CLS={top:'ads-top',inline:'ads-inline',side:'ads-side',bottom:'ads-bottom'};
+var AD_POS_CLS={top:'ads-top',inline:'ads-inline',side:'ads-side',bottom:'ads-bottom',sambutan:'ads-sambutan'};
 var AD_SIZE_CLS={leaderboard:'ads-leaderboard',billboard:'ads-billboard',rectangle:'ads-rectangle',halfpage:'ads-halfpage',mobile:'ads-mobile'};
 function adInsertAfter(ref,node){if(ref&&ref.parentNode)ref.parentNode.insertBefore(node,ref.nextSibling)}
 function adBox(ad,cfg){var box=document.createElement('aside');box.className='mwc-ad-slot '+(AD_POS_CLS[ad.pos]||'ads-top')+(AD_SIZE_CLS[ad.size]?' '+AD_SIZE_CLS[ad.size]:'');box.setAttribute('data-mwc-ad-slot','');box.setAttribute('aria-label','Iklan');var label=document.createElement('span');label.className='mwc-ad-label';label.textContent='Iklan';box.appendChild(label);
 if(ad.mode==='Google AdSense'){var client=String(cfg.client||''),unit=String(ad.ad_slot||'');if(!/^ca-pub-\d{16}$/.test(client)||!/^\d{4,20}$/.test(unit))return null;var ins=document.createElement('ins');ins.className='adsbygoogle';ins.style.display='block';ins.setAttribute('data-ad-client',client);ins.setAttribute('data-ad-slot',unit);ins.setAttribute('data-ad-format','auto');ins.setAttribute('data-full-width-responsive','true');box.appendChild(ins);var push=function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}};if(window.__MWC_ADSENSE_READY){push()}else{var loader=document.getElementById('mwc-adsense-loader');if(loader){loader.addEventListener('load',function(){window.__MWC_ADSENSE_READY=true;push()},{once:true})}else{loader=document.createElement('script');loader.id='mwc-adsense-loader';loader.async=true;loader.crossOrigin='anonymous';loader.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(client);loader.onload=function(){window.__MWC_ADSENSE_READY=true;push()};loader.onerror=function(){box.classList.add('mwc-ad-error')};document.head.appendChild(loader)}}
 }else{var src=MW.safeImage(ad.image);if(!src)return null;var img=document.createElement('img');img.src=src;img.alt=String(ad.alt||'Iklan');img.loading='lazy';img.decoding='async';var href=String(ad.href||'').trim();if(href){var a=document.createElement('a');a.href=safeURL(href);a.rel='sponsored noopener';a.target='_blank';a.appendChild(img);box.appendChild(a)}else box.appendChild(img)}
 return box}
-function renderPrimaryAd(page){[].forEach.call(document.querySelectorAll('[data-mwc-ad-slot]'),function(e){e.remove()});if(!page)return;var cfg=MW.set('iklan')||{},rows=(cfg.slots||[]).filter(function(x){return x&&x.page===page&&x.active});if(!rows.length)return;var routeId=page==='banom'?(document.getElementById('banom-profile')&&!document.getElementById('banom-profile').hidden?'banom-profile':'banom-page'):page==='ranting'?(document.getElementById('ranting-detail')&&!document.getElementById('ranting-detail').hidden?'ranting-detail':'ranting'):page;var host=page==='baca'?document.getElementById('arBody'):document.querySelector('#'+routeId+' .wrap');if(!host)return;
-rows.forEach(function(ad){var box=adBox(ad,cfg);if(!box)return;var pos=ad.pos||'top';
+function adInlineAnchors(body,host){
+if(body)return [].filter.call(body.children,function(el){return el.tagName==='P'&&String(el.textContent||'').replace(/\s+/g,' ').trim()});
+var paras=[].filter.call(host.children,function(el){return el.tagName==='P'&&String(el.textContent||'').replace(/\s+/g,' ').trim()});
+if(paras.length)return paras;
+var main=host.querySelector('.tlist')||host.querySelector('.pgmain')||host.querySelector('.pgbody')||host.querySelector('.pgblocks');
+return main?[].filter.call(main.children,function(el){return el.tagName!=='SCRIPT'&&el.tagName!=='STYLE'&&!el.classList.contains('pgbar')&&!el.classList.contains('mwc-ad-slot')}):[];
+}
+/* Pilih paragraf sisip berdasarkan panjang teks kumulatif agar jarak iklan
+   mengikuti proporsi isi, bukan sekadar nomor paragraf. */
+function adWeightedSlots(anchors,count){
+var n=anchors.length;if(!n||count<1)return [];
+count=Math.min(count,n);
+var lens=anchors.map(function(el){return Math.max(30,String(el.textContent||'').replace(/\s+/g,' ').trim().length)}),total=lens.reduce(function(a,b){return a+b},0),acc=0,cum=lens.map(function(x){acc+=x;return acc}),out=[],used={};
+for(var j=1;j<=count;j++){
+var target=total*j/(count+1),best=-1,bestScore=Infinity;
+for(var i=0;i<n;i++){
+if(used[i])continue;
+if(i===n-1&&count>1&&n>2)continue;
+var score=Math.abs(cum[i]-target),next=anchors[i].nextElementSibling;
+if(next&&next.classList&&next.classList.contains('ar-inline'))score+=total*.03;
+if(score<bestScore){bestScore=score;best=i}
+}
+if(best<0){for(var k=0;k<n;k++)if(!used[k]){best=k;break}}
+if(best>=0){used[best]=1;out.push(best)}
+}
+return out.sort(function(a,b){return a-b});
+}
+function renderPrimaryAd(page){[].forEach.call(document.querySelectorAll('[data-mwc-ad-slot]'),function(e){e.remove()});if(!page)return;var cfg=MW.set('iklan')||{},rows=(cfg.slots||[]).filter(function(x){return x&&x.page===page&&x.active});
+if(page==='beranda'){var adHome=document.getElementById('home-ad-sambutan'),adWrap=document.getElementById('home-ad-sambutan-wrap');if(adHome)adHome.hidden=true;if(!rows.length||!adWrap)return;adWrap.textContent='';for(var hi=0;hi<rows.length;hi++){var hr=rows[hi];if((hr.pos||'top')!=='sambutan')continue;var hbox=adBox(hr,cfg);if(hbox){adWrap.appendChild(hbox);if(adHome)adHome.hidden=false}}return}
+if(!rows.length)return;var routeId=page==='banom'?(document.getElementById('banom-profile')&&!document.getElementById('banom-profile').hidden?'banom-profile':'banom-page'):page==='ranting'?(document.getElementById('ranting-detail')&&!document.getElementById('ranting-detail').hidden?'ranting-detail':'ranting'):page;var host=page==='baca'?document.getElementById('arBody'):document.querySelector('#'+routeId+' .wrap');if(!host)return;
+var inlineAds=rows.filter(function(ad){return (ad.pos||'top')==='inline'});
+rows.forEach(function(ad){var pos=ad.pos||'top';if(pos==='inline')return;var box=adBox(ad,cfg);if(!box)return;
 if(pos==='side'){var side=page==='baca'?document.getElementById('arSide'):page==='berita'?document.getElementById('nside'):null;if(side)side.insertBefore(box,side.firstChild);return}
-if(pos==='inline'){var body=page==='baca'?host.querySelector('.abody'):null;if(body){var ps=[].filter.call(body.children,function(el){return el.tagName==='P'});var ref=ps.length?ps[Math.min(2,ps.length-1)]:null;if(ref){adInsertAfter(ref,box);return}body.appendChild(box);return}var paras=[].filter.call(host.children,function(el){return el.tagName==='P'});if(paras.length){adInsertAfter(paras[Math.min(2,paras.length-1)],box);return}var main=host.querySelector('.tlist')||host.querySelector('.pgmain')||host.querySelector('.pgbody')||host.querySelector('.pgblocks');if(main){var blocks=[].filter.call(main.children,function(el){return el.tagName!=='SCRIPT'&&el.tagName!=='STYLE'&&!el.classList.contains('pgbar')&&!el.classList.contains('mwc-ad-slot')});if(blocks.length){adInsertAfter(blocks[Math.min(1,blocks.length-1)],box);return}main.appendChild(box);return}}
 if(pos==='bottom'){host.appendChild(box);return}
 if(page==='baca'){var anchor=host.querySelector('figure.af')||host.querySelector('.article-head');if(anchor){adInsertAfter(anchor,box)}else{host.insertBefore(box,host.firstChild)}return}
-var head=host.querySelector('h1,h2');if(head){var anchor=head;while(anchor.parentNode&&anchor.parentNode!==host){anchor=anchor.parentNode}var next=anchor.nextElementSibling;while(next&&(next.classList.contains('lead')||next.classList.contains('toolbar')||next.classList.contains('pg-head')||next.classList.contains('pg-service-head'))){anchor=next;next=next.nextElementSibling}adInsertAfter(anchor,box)}else{host.insertBefore(box,host.firstChild)}})}
+var head=host.querySelector('h1,h2');if(head){var anchor=head;while(anchor.parentNode&&anchor.parentNode!==host){anchor=anchor.parentNode}var next=anchor.nextElementSibling;while(next&&(next.classList.contains('lead')||next.classList.contains('toolbar')||next.classList.contains('pg-head')||next.classList.contains('pg-service-head'))){anchor=next;next=next.nextElementSibling}adInsertAfter(anchor,box)}else{host.insertBefore(box,host.firstChild)}});
+if(!inlineAds.length)return;
+if(page==='baca'){
+var body=host.querySelector('.abody');if(!body)return;
+var anchors=adInlineAnchors(body);
+if(!anchors.length){var fallback=adBox(inlineAds[0],cfg);if(fallback)body.appendChild(fallback);return}
+/* Halaman baca selalu mengisi minimal dua titik iklan isi artikel. Bila CMS
+   hanya menyediakan satu bahan, iklan yang sama diulang di titik kedua;
+   tambahkan baris posisi Tengah artikel untuk bahan berbeda tiap titik. */
+var wanted=Math.max(2,inlineAds.length),placed=[];
+for(var i=0;i<wanted;i++){var box=adBox(inlineAds[i%inlineAds.length],cfg);if(box)placed.push(box)}
+if(!placed.length)return;
+var idxs=adWeightedSlots(anchors,placed.length);
+for(var j=0;j<idxs.length&&j<placed.length;j++){
+var ref=anchors[idxs[j]],next=ref.nextElementSibling,slot=placed[j];
+if(next&&next.classList&&next.classList.contains('ar-inline'))adInsertAfter(next,slot);else adInsertAfter(ref,slot);
+}
+return;
+}
+var anchors2=adInlineAnchors(null,host),placed2=[];
+inlineAds.forEach(function(ad){var box=adBox(ad,cfg);if(box)placed2.push(box)});
+if(!placed2.length)return;
+if(!anchors2.length){host.appendChild(placed2[0]);return}
+var idxs2=adWeightedSlots(anchors2,placed2.length);
+for(var j2=0;j2<idxs2.length&&j2<placed2.length;j2++)adInsertAfter(anchors2[idxs2[j2]],placed2[j2]);
+}
 /* ===== RUTE BERSIH (alamat tanpa "#") =====
    Situs tetap satu halaman. vercel.json menulis ulang /konsultasi → /, lalu
    route() membaca location.pathname. Tautan lama berbasis "#" tetap dikenali
@@ -772,7 +826,7 @@ var mobileNews=isMobileNews();
 var routeNewsTitle=document.getElementById('route-news-title');if(routeNewsTitle)routeNewsTitle.textContent=(v==='berita'&&mobileNews)?'Berita Rekomendasi':'Berita pilihan';
 VW.forEach(function(id){document.getElementById(id).hidden=id!=v});
 [].forEach.call(document.querySelectorAll('.ho'),function(e){e.hidden=!!v});document.body.classList.toggle('inview',!!v);
-if(m)setG(m);if(mm||sm){var _ref=mm?mm[1]:sm[1];if(articleByRef(_ref)){/* Render penuh dari data klien: SSR hanya cangkang awal/cadangan tanpa JS. */renderArticle(_ref)}else{var _sr=document.getElementById('arBody');if(!(_sr&&_sr.getAttribute('data-server-rendered')==='true'))renderArticleMissing()}}else if(v==='baca')renderArticleMissing();if(v){if(v==='berita')renderRouteNews(-1,{category:curCat,exclude:newsPickIdx});else renderRouteNews(articleIndex(mm?mm[1]:sm?sm[1]:-1))}var adPage=(v==='banom-page'||v==='banom-profile')?'banom':v==='ranting-detail'?'ranting':v;if(anchorTarget){window.scrollTo(0,0);requestAnimationFrame(function(){anchorTarget.scrollIntoView({behavior:'smooth',block:'start'})})}else if(h=='sambutan'){var sb=document.getElementById('sambutan');if(sb)sb.scrollIntoView()}else if(!v&&h&&h!='top'&&document.getElementById(h)){document.getElementById(h).scrollIntoView({behavior:'smooth',block:'start'})}else window.scrollTo(0,0);mark(v=='baca'?'berita':((v=='banom-page'||v=='banom-profile')?'banom':(v=='struktur-organisasi'?'struktur-organisasi':(v=='pengurus'?'struktur':(v=='ranting-detail'?'ranting':((v=='galeri'&&m==='Video')?'video':(v||'top')))))));closeDD();
+if(m)setG(m);if(mm||sm){var _ref=mm?mm[1]:sm[1];if(articleByRef(_ref)){/* Render penuh dari data klien: SSR hanya cangkang awal/cadangan tanpa JS. */renderArticle(_ref)}else{var _sr=document.getElementById('arBody');if(!(_sr&&_sr.getAttribute('data-server-rendered')==='true'))renderArticleMissing()}}else if(v==='baca')renderArticleMissing();if(v){if(v==='berita')renderRouteNews(-1,{category:curCat,exclude:newsPickIdx});else renderRouteNews(articleIndex(mm?mm[1]:sm?sm[1]:-1))}var adPage=(v==='banom-page'||v==='banom-profile')?'banom':v==='ranting-detail'?'ranting':v||'beranda';if(anchorTarget){window.scrollTo(0,0);requestAnimationFrame(function(){anchorTarget.scrollIntoView({behavior:'smooth',block:'start'})})}else if(h=='sambutan'){var sb=document.getElementById('sambutan');if(sb)sb.scrollIntoView()}else if(!v&&h&&h!='top'&&document.getElementById(h)){document.getElementById(h).scrollIntoView({behavior:'smooth',block:'start'})}else window.scrollTo(0,0);mark(v=='baca'?'berita':((v=='banom-page'||v=='banom-profile')?'banom':(v=='struktur-organisasi'?'struktur-organisasi':(v=='pengurus'?'struktur':(v=='ranting-detail'?'ranting':((v=='galeri'&&m==='Video')?'video':(v||'top')))))));closeDD();
 if(v=='banom-profile')bpRender(bIndex);
 if(v=='sejarah')pgRenderSejarah();
 if(v=='visi')pgRenderVisi();

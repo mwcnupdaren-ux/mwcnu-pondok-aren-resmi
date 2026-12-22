@@ -846,6 +846,24 @@ body.cover-open { overflow: hidden; }
 
 .card-tools { display: flex; gap: 8px; margin-top: 12px; }
 .card-tools .btn { flex: 1; padding: 0 10px; }
+/* Panel unggah pas foto KTA 3×4 di layar Kartu Anggota. Jangan memakai
+   kelas .kta-photo karena sudah dipakai kotak foto mini pada kartu. */
+.kta-photo-panel {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 13px; padding: 11px 12px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surf);
+}
+.kta-photo-thumb {
+  width: 54px; height: 72px; flex: none; overflow: hidden;
+  display: grid; place-items: center;
+  border-radius: 10px; border: 1px solid var(--line); background: #F4F8F5; color: var(--mut);
+}
+.kta-photo-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 28%; display: block; }
+.kta-photo-thumb.empty .ic { width: 24px; height: 24px; opacity: .55; }
+.kta-photo-info { flex: 1; min-width: 0; }
+.kta-photo-info b { display: block; font-size: 12.5px; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--ink); }
+.kta-photo-info small { display: block; margin: 2px 0 8px; font-size: 10.8px; line-height: 1.45; color: var(--mut); }
+.kta-photo-info .btn { width: auto; }
 .side-toggle { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 .side-toggle button {
   font-size: 11.5px; font-weight: 700; color: var(--mut);
@@ -1802,6 +1820,7 @@ body.sheet-open { overflow: hidden; }
   border-radius: 20px; padding: 0; line-height: 0;
 }
 .prof-ava .avatar { border-radius: 20px; }
+.prof-ava .avatar img { object-position: center 28%; }
 .prof-cam {
   position: absolute; right: -3px; bottom: -3px;
   width: 22px; height: 22px; border-radius: 50%;
@@ -1894,6 +1913,7 @@ body.sheet-open { overflow: hidden; }
 [data-theme="dark"] .banom .chev { color: #6E8478; }
 
 [data-theme="dark"] .avatar { background: #16342C; }
+[data-theme="dark"] .kta-photo-thumb { background: #16241D; }
 [data-theme="dark"] .sambutan img,
 [data-theme="dark"] .gal-card .cover,
 [data-theme="dark"] .lightbox img,

@@ -18,7 +18,22 @@
 
   function profileKey(p) {
     return [p.nia, p.nama, p.tempat_lahir, p.tanggal_lahir, p.alamat, p.ranting,
-      p.tingkat, p.pekerjaan, p.wadah, p.status, p.issued_at].join('|');
+      p.tingkat, p.pekerjaan, p.wadah, p.status, p.issued_at, p.foto_url].join('|');
+  }
+
+  function photoPanel(p) {
+    var src = U.img(p && p.foto_url);
+    return '<div class="kta-photo-panel">' +
+      '<div class="kta-photo-thumb' + (src ? '' : ' empty') + '" aria-hidden="true">' +
+        (src ? '<img src="' + U.attr(src) + '" alt="" onerror="this.parentNode.classList.add(\'empty\');this.remove()">' : U.ic('camera')) +
+      '</div>' +
+      '<div class="kta-photo-info">' +
+        '<b>Foto KTA (pas foto 3×4)</b>' +
+        '<small>Latar belakang putih polos, menghadap depan, wajah terlihat jelas, kepala dan bahu masuk bingkai.</small>' +
+        '<button type="button" class="btn sm out" data-act="foto">' + U.ic('camera') + (src ? 'Ganti foto KTA' : 'Unggah foto KTA') + '</button>' +
+      '</div>' +
+      '<input type="file" id="kta-foto" accept="image/*" hidden>' +
+    '</div>';
   }
 
   function cardSettings() {
@@ -143,6 +158,7 @@
           '<button type="button" class="btn out" disabled>' + U.ic('gallery') + 'Gambar</button>' +
           '<button type="button" class="btn out" disabled>' + U.ic('share') + 'Bagikan</button>' +
         '</div>' +
+        photoPanel(p) +
       '</div>' +
       msg +
       steps('pending') +
@@ -176,6 +192,7 @@
           '<button type="button" class="btn out" data-act="png">' + U.ic('gallery') + 'Gambar</button>' +
           '<button type="button" class="btn out" data-act="share">' + U.ic('share') + 'Bagikan</button>' +
         '</div>' +
+        photoPanel(p) +
         '<button type="button" class="btn block qr-promo" data-act="qr">' + U.ic('qr') + 'Tampilkan QR besar untuk dipindai</button>' +
       '</div>' +
       steps('verified') +
@@ -238,6 +255,41 @@
     var state = ST.ktaState();
     side = 'front';
     if (state !== 'guest' && p) drawStage(el, side);
+
+    var fotoInput = el.querySelector('#kta-foto');
+    var fotoBtn = el.querySelector('[data-act="foto"]');
+    if (fotoBtn && fotoInput) {
+      fotoBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        fotoInput.click();
+      });
+      fotoInput.addEventListener('change', async function () {
+        var file = fotoInput.files && fotoInput.files[0];
+        fotoInput.value = '';
+        if (!file) return;
+        if (!window.MWC_MEDIA || !MWC_MEDIA.passport) { U.toast('Pemroses foto belum siap. Muat ulang aplikasi.'); return; }
+        var undo = busy(fotoBtn, 'Mengunggah…');
+        U.toast('Memeriksa foto KTA…');
+        var unggah = null;
+        try {
+          var hasil = await MWC_MEDIA.passport(file);
+          unggah = await MWC.api.uploadImage(hasil.blob, 'avatar');
+          var lama = (ST.profile && ST.profile.foto_url) || '';
+          await MWC.api.setProfilePhoto(unggah.url);
+          if (lama && MWC.api.imagePath && MWC.api.imagePath(lama)) MWC.api.deleteImage(MWC.api.imagePath(lama));
+          await ST.refreshUser();
+          stage.key = ''; stage.pair = null;
+          U.toast('Foto KTA diperbarui.');
+          R.rerender();
+        } catch (err) {
+          if (unggah && unggah.path) MWC.api.deleteImage(unggah.path);
+          var pesan = String((err && err.message) || '').toLowerCase();
+          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto KTA.');
+          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah)/.test(pesan)) U.toast(err.message);
+          else U.toast('Foto KTA belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
+        } finally { undo(); }
+      });
+    }
 
     el.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;

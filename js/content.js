@@ -216,7 +216,12 @@
     function get(p) { var v = S, a = p.split('.'); for (var i = 0; i < a.length && v != null; i++) v = v[a[i]]; return v; }
     [].forEach.call(document.querySelectorAll('[data-cms]'), function (e) {
       var v = get(e.getAttribute('data-cms')); if (v == null || v === '') return;
-      if (e.hasAttribute('data-cms-md')) e.innerHTML = M.mark(v); else e.textContent = v;
+      var ac = e.getAttribute('data-cms-accent');
+      if (e.hasAttribute('data-cms-md')) e.innerHTML = M.mark(v);
+      else if (ac && String(v).indexOf(ac) > -1) {
+        var s = String(v), i = s.indexOf(ac);
+        e.innerHTML = M.esc(s.slice(0, i)) + '<span class="sm-hl">' + M.esc(ac) + '</span>' + M.esc(s.slice(i + ac.length));
+      } else e.textContent = v;
     });
     [].forEach.call(document.querySelectorAll('[data-cms-src]'), function (e) {
       var v = M.safeImage(get(e.getAttribute('data-cms-src'))); if (v) e.setAttribute('src', v);
@@ -267,7 +272,7 @@
   function go(d) {
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=507d897bde' : '/js/app.js?v=507d897bde');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=157e123b01' : '/js/app.js?v=157e123b01');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }

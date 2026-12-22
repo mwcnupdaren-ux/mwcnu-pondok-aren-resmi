@@ -29,14 +29,15 @@ var LINKS = ['#layanan','#ambulans','#zis','#majelis','#konsultasi','#daftar','#
 var IKON = ['ambulans','zakat','majelis','konsultasi','beasiswa','kesehatan','info','kalender','buku','hati','telepon','lokasi'];
 var HALAMAN = ['sejarah','visi','banom-gpansor','banom-fatayat','banom-ipnu','banom-ippnu'];
 var AD_ROUTES = [
-  {v:'berita',l:'Berita'}, {v:'baca',l:'Baca berita'}, {v:'sejarah',l:'Sejarah'}, {v:'visi',l:'Visi & misi'},
+  {v:'beranda',l:'Beranda'}, {v:'berita',l:'Berita'}, {v:'baca',l:'Baca berita'}, {v:'sejarah',l:'Sejarah'}, {v:'visi',l:'Visi & misi'},
   {v:'struktur',l:'Struktur'}, {v:'ranting',l:'Ranting'}, {v:'banom',l:'Badan otonom'}, {v:'program',l:'Program'},
   {v:'galeri',l:'Galeri'}, {v:'layanan',l:'Layanan'}, {v:'majelis',l:'Majelis'}, {v:'konsultasi',l:'Konsultasi'},
   {v:'zis',l:'ZIS'}, {v:'kontak',l:'Kontak'}
 ];
 var AD_POS = [
-  {v:'top',l:'Atas (setelah judul halaman)'}, {v:'inline',l:'Tengah artikel'},
-  {v:'side',l:'Samping (sidebar)'}, {v:'bottom',l:'Bawah konten'}
+  {v:'top',l:'Atas (setelah judul halaman)'}, {v:'inline',l:'Tengah artikel (isi artikel)'},
+  {v:'side',l:'Samping (sidebar)'}, {v:'bottom',l:'Bawah konten'},
+  {v:'sambutan',l:'Bawah Sambutan Ketua (khusus Beranda)'}
 ];
 var AD_SIZES = [
   {v:'auto',l:'Otomatis (responsif)'}, {v:'leaderboard',l:'Leaderboard 728 × 90'},
@@ -110,13 +111,13 @@ var SETS = {
   T('client','Publisher ID AdSense',{h:'Format ca-pub- diikuti 16 digit. Biarkan kosong jika hanya memakai gambar.'}),
   T('slots','Slot iklan',{t:'repeat',sub:[
   T('page','Halaman',{t:'select',o:AD_ROUTES,req:1}),
-  T('pos','Posisi',{t:'select',o:AD_POS,req:1,h:'Samping hanya tampil di halaman Berita dan Baca berita; di layar kecil slot mengikuti di bawah konten.'}),
+  T('pos','Posisi',{t:'select',o:AD_POS,req:1,h:'Tengah artikel ditempatkan otomatis di antara paragraf secara proporsional. Halaman Baca berita menampilkan minimal dua titik iklan isi artikel; tambah baris Tengah artikel untuk bahan berbeda di tiap titik. Samping hanya tampil di halaman Berita dan Baca berita; di layar kecil slot mengikuti di bawah konten. Halaman Beranda memakai posisi Bawah Sambutan Ketua.'}),
   T('size','Ukuran',{t:'select',o:AD_SIZES,req:1,h:'Pilih ukuran sesuai bahan iklan. Gambar tidak dipotong dan tetap proporsional.'}),
   T('active','Tampilkan slot ini',{t:'bool'}),
   T('mode','Jenis iklan',{t:'select',o:['Gambar','Google AdSense'],req:1}),
   T('image','Gambar iklan',{t:'image',f:'ads',max:1600}),
   T('alt','Teks alternatif gambar'), T('href','Tautan tujuan gambar',{t:'url',h:'Gunakan alamat HTTPS.'}), T('ad_slot','ID unit iklan AdSense',{h:'Diambil dari kode unit iklan AdSense; angka saja.'})
-],h:'Satu halaman boleh memiliki beberapa slot selama posisinya berbeda. Tambahkan baris baru untuk menambah slot; hapus baris untuk menghapusnya.'})] }
+],h:'Satu halaman boleh memiliki beberapa slot. Posisi selain Tengah artikel hanya boleh satu per halaman; Tengah artikel boleh diulang hingga empat bahan per halaman. Tambahkan baris baru untuk menambah slot; hapus baris untuk menghapusnya.'})] }
 };
 var GROUPS = [['Konten', ['berita','agenda','video','galeri','kegiatan','majelis','tanya_jawab']], ['Beranda & layanan', ['layanan','program']], ['Organisasi', ['pengurus','ranting','banom','halaman']]];
 var S = { dirty: false, set: {}, items: {}, staff: [], me: null, memPage: 0 };
@@ -1248,15 +1249,30 @@ function viewSet(key) {
      melihat contoh nyata yang tinggal diedit. Bila pengaturan sudah ada,
      isinya dipakai apa adanya (termasuk kategori kustom). */
   if (key === 'taksonomi') data = Object.assign({}, data, { subkategori: Array.isArray(data.subkategori) ? data.subkategori : KATEGORI.map(function (k) { return { kategori: k, daftar: SUBCAT_DEFAULT[k].join('\n') }; }) });
-  var intro = key === 'iklan' ? '<div class="note">Atur lokasi dan ukuran iklan per halaman. Satu halaman boleh memiliki beberapa slot selama posisinya berbeda. Pilih Gambar untuk mengunggah bahan iklan, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
+  var intro = key === 'iklan' ? '<div class="note">Atur lokasi dan ukuran iklan per halaman, termasuk slot di bawah Sambutan Ketua pada Beranda. Satu halaman boleh memiliki beberapa slot; posisi Tengah artikel ditampilkan di antara paragraf secara proporsional dan halaman Baca berita memakai minimal dua titik iklan isi artikel. Pilih Gambar untuk mengunggah bahan iklan, atau Google AdSense lalu masukkan ID unit. Publisher ID dipakai bersama untuk semua slot AdSense.</div>'
     : key === 'taksonomi' ? '<div class="note">Kategori dan subkategori artikel sepenuhnya dapat Anda atur sendiri. Tambahkan baris untuk kategori baru, isi subkategori satu per baris, dan hapus baris untuk menghapus kategori. Urutan baris menentukan urutan pilihan pada formulir artikel. Minimal satu kategori harus tersedia.</div>'
     : '';
   shell(c.l, 'set/' + key, intro + '<form class="form panel" id="form" novalidate>' + formHTML(c.F, data) + '<div class="foot"><button class="btn g" id="save" type="submit">Simpan</button></div></form>');
   var form = $('#form'); form.__F = c.F; bindForm(form);
   if (key === 'iklan') {
+    var slotsWrap = fieldWrap(form, 'slots');
+    var adPosOptions = function (page) {
+      return AD_POS.filter(function (p) { return page === 'beranda' ? p.v === 'sambutan' : p.v !== 'sambutan'; });
+    };
+    var syncPosSelect = function (row) {
+      var pageSel = $('.in', fieldWrap(row, 'page'));
+      var posSel = $('.in', fieldWrap(row, 'pos'));
+      if (!pageSel || !posSel) return;
+      var allowed = adPosOptions(pageSel.value), cur = posSel.value;
+      var keep = allowed.some(function (p) { return p.v === cur; }) ? cur : (allowed[0] ? allowed[0].v : '');
+      posSel.innerHTML = '<option value="">Pilih.</option>' + allowed.map(function (p) {
+        return '<option value="' + esc(p.v) + '"' + (p.v === keep ? ' selected' : '') + '>' + esc(p.l) + '</option>';
+      }).join('');
+    };
     var syncAdFields = function () {
       var hasAdSense = false;
-      $$('.rrow', fieldWrap(form, 'slots')).forEach(function (row) {
+      $$('.rrow', slotsWrap).forEach(function (row) {
+        syncPosSelect(row);
         var mode = $('.in', fieldWrap(row, 'mode')), imageMode = !mode || mode.value === 'Gambar';
         if (!imageMode) hasAdSense = true;
         ['image','alt','href'].forEach(function (k) { var w = fieldWrap(row, k); if (w) w.hidden = !imageMode; });
@@ -1265,6 +1281,9 @@ function viewSet(key) {
       var client = fieldWrap(form, 'client'); if (client) client.hidden = !hasAdSense;
     };
     form.addEventListener('change', syncAdFields); syncAdFields();
+    form.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-act="radd"]')) setTimeout(syncAdFields, 0);
+    });
   }
   form.addEventListener('submit', async function (e) {
     e.preventDefault(); var d = readForm(form, c.F); if (!isAdmin()) { toast('Hanya Super Admin dapat mengubah pengaturan situs.', 1); return; } if (!validate(form, c.F, d)) { toast('Periksa isian yang ditandai merah.', 1); return; }
@@ -1275,10 +1294,18 @@ function viewSet(key) {
         if (!slot || (!slot.active && !slot.image && !slot.ad_slot && !slot.href)) continue;
         if (!slot.page) return toast('Pilih halaman untuk setiap slot iklan.', 1);
         var pageLabel = (AD_ROUTES.filter(function (r) { return r.v === slot.page; })[0] || {}).l || slot.page;
-        var pos = slot.pos || 'top', useKey = slot.page + '|' + pos;
+        var pos = slot.pos || 'top';
         var posLabel = (AD_POS.filter(function (r) { return r.v === pos; })[0] || {}).l || pos;
-        if (used[useKey]) return toast('Posisi ' + posLabel + ' di halaman ' + pageLabel + ' sudah dipakai. Pilih posisi lain atau hapus baris ganda.', 1);
-        used[useKey] = true;
+        if (slot.page === 'beranda' && pos !== 'sambutan') return toast('Halaman Beranda hanya memakai posisi Bawah Sambutan Ketua.', 1);
+        if (pos === 'sambutan' && slot.page !== 'beranda') return toast('Posisi Bawah Sambutan Ketua hanya untuk halaman Beranda.', 1);
+        if (pos === 'inline') {
+          used[slot.page + '|inline'] = (used[slot.page + '|inline'] || 0) + 1;
+          if (used[slot.page + '|inline'] > 4) return toast('Maksimal 4 slot Tengah artikel di halaman ' + pageLabel + '. Hapus baris ganda atau pilih posisi lain.', 1);
+        } else {
+          var useKey = slot.page + '|' + pos;
+          if (used[useKey]) return toast('Posisi ' + posLabel + ' di halaman ' + pageLabel + ' sudah dipakai. Pilih posisi lain atau hapus baris ganda.', 1);
+          used[useKey] = true;
+        }
         adRows.push(slot);
         if (slot.active && slot.mode === 'Gambar' && !slot.image) return toast('Unggah gambar untuk slot aktif di ' + pageLabel + ' (' + posLabel + ').', 1);
         if (slot.active && slot.mode === 'Google AdSense' && !/^\d{4,20}$/.test(slot.ad_slot || '')) return toast('Isi ID unit AdSense berupa angka untuk setiap slot aktif.', 1);

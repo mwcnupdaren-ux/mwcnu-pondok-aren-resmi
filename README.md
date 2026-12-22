@@ -123,7 +123,7 @@ atau diturunkan. Semua perubahan tercatat di **Riwayat perubahan**.
 
 ### Slot iklan utama
 
-Super Admin dapat membuka **Pengaturan situs → Iklan & Slot Utama** untuk mengatur satu slot pada Berita, Baca berita, Sejarah, Visi & Misi, Struktur, Ranting, Badan otonom, Program, Galeri, Layanan, Majelis, Konsultasi, ZIS, dan Kontak. Slot dapat menampilkan banner gambar (diunggah ke bucket `media`) atau unit Google AdSense.
+Super Admin dapat membuka **Pengaturan situs → Iklan & Slot Utama** untuk mengatur slot iklan pada Beranda (di bawah Sambutan Ketua), Berita, Baca berita, Sejarah, Visi & Misi, Struktur, Ranting, Badan otonom, Program, Galeri, Layanan, Majelis, Konsultasi, ZIS, dan Kontak. Setiap halaman boleh memiliki beberapa slot; posisi Tengah artikel diisi otomatis di antara paragraf secara proporsional (halaman Baca berita minimal dua titik). Slot dapat menampilkan banner gambar (diunggah ke bucket `media`) atau unit Google AdSense.
 
 Untuk AdSense, isi Publisher ID `ca-pub-…` dan ID unit iklan pada setiap halaman yang diaktifkan. Situs membangun tag AdSense dari kedua nilai itu; tidak perlu menempelkan JavaScript bebas. Situs/domain harus sudah ditambahkan dan berstatus siap di akun AdSense agar iklan dapat tayang.
 

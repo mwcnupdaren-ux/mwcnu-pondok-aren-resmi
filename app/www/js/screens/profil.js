@@ -153,7 +153,7 @@
 
     var html = '<div class="scroll" id="scroll">' +
       '<div class="prof-head">' +
-        '<button type="button" class="prof-ava" data-act="foto" aria-label="Ganti foto profil" title="Ketuk untuk mengganti foto profil">' +
+        '<button type="button" class="prof-ava" data-act="foto" aria-label="Ganti foto KTA (pas foto 3×4 latar putih)" title="Ketuk untuk mengganti foto KTA (pas foto 3×4 latar putih)">' +
           UI.avatar(p.nama || ST.displayName(), 'lg', p.foto_url) +
           '<span class="prof-cam">' + U.ic('camera') + '</span>' +
         '</button>' +
@@ -265,23 +265,23 @@
         if (!window.MWC_MEDIA) { U.toast('Pemroses foto belum siap. Muat ulang aplikasi.'); return; }
         fotoBtn.disabled = true;
         fotoBtn.classList.add('busy');
-        U.toast('Menyiapkan foto profil…');
+        U.toast('Memeriksa foto KTA…');
         var unggah = null;
         try {
-          var hasil = await MWC_MEDIA.compress(file, { max: 640, square: 512, quality: 0.86, type: 'image/jpeg' });
+          var hasil = await MWC_MEDIA.passport(file);
           unggah = await MWC.api.uploadImage(hasil.blob, 'avatar');
           var lama = (ST.profile && ST.profile.foto_url) || '';
           await MWC.api.setProfilePhoto(unggah.url);
           if (lama && MWC.api.imagePath(lama)) MWC.api.deleteImage(MWC.api.imagePath(lama));
           await ST.refreshUser();
-          U.toast('Foto profil diperbarui.');
+          U.toast('Foto KTA diperbarui.');
           R.rerender();
         } catch (err) {
           if (unggah && unggah.path) MWC.api.deleteImage(unggah.path);
           var pesan = String((err && err.message) || '').toLowerCase();
-          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto.');
-          else if (pesan.indexOf('ukuran') > -1 || pesan.indexOf('foto') > -1) U.toast(err.message);
-          else U.toast('Foto profil belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
+          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto KTA.');
+          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah)/.test(pesan)) U.toast(err.message);
+          else U.toast('Foto KTA belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
         } finally {
           fotoBtn.disabled = false;
           fotoBtn.classList.remove('busy');

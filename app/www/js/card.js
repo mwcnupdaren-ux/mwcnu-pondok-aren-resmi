@@ -110,12 +110,23 @@
     c.save();
     rr(c, x, y, w, h, 20);
     c.clip();
-    c.fillStyle = '#1C4A38';
-    c.fillRect(x, y, w, h);
-    c.fillStyle = '#2E6B52';
-    c.beginPath(); c.arc(x + w / 2, y + h * .38, w * .2, 0, 6.2832); c.fill();
-    c.beginPath(); c.ellipse(x + w / 2, y + h * .95, w * .42, h * .3, 0, 0, 6.2832); c.fill();
-    txt(c, 'FOTO 3\u00d74', x + w / 2, y + h - 18, '700 14px ' + BF, 'rgba(255,255,255,.55)', 2, 'center');
+    var p = S.imgs && S.imgs.photo;
+    if (p) {
+      c.fillStyle = '#FFFFFF';
+      c.fillRect(x, y, w, h);
+      var sc = Math.max(w / p.width, h / p.height);
+      var dw = p.width * sc, dh = p.height * sc;
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(p, x + (w - dw) / 2, y + (h - dh) / 2 - (dh - h) * .08, dw, dh);
+    } else {
+      c.fillStyle = '#1C4A38';
+      c.fillRect(x, y, w, h);
+      c.fillStyle = '#2E6B52';
+      c.beginPath(); c.arc(x + w / 2, y + h * .38, w * .2, 0, 6.2832); c.fill();
+      c.beginPath(); c.ellipse(x + w / 2, y + h * .95, w * .42, h * .3, 0, 0, 6.2832); c.fill();
+      txt(c, 'FOTO 3\u00d74', x + w / 2, y + h - 18, '700 14px ' + BF, 'rgba(255,255,255,.55)', 2, 'center');
+    }
     c.restore();
   }
 
@@ -418,6 +429,7 @@
       kerja: p.pekerjaan || '',
       wadah: p.wadah || '',
       hp: p.hp || '',
+      foto: p.foto_url || '',
       terbit: fmt(p.issued_at ? new Date(p.issued_at) : new Date()),
       status: p.status || 'pending'
     };
@@ -444,7 +456,8 @@
     var t1 = p1 === p0 ? t0 : await li(mediaSrc(p1.ttd));
     ttd = [ink(t0, [23, 53, 42]), ink(t1, [23, 53, 42])];
     var stempel = await li(CFG.stempel);
-    S.imgs = { lw: lw, ttd: ttd, stempel: stempel };
+    var foto = await li(mediaSrc(profile && profile.foto_url));
+    S.imgs = { lw: lw, ttd: ttd, stempel: stempel, photo: foto };
     return profileData(profile);
   }
 
