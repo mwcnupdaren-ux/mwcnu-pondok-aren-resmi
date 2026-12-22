@@ -11282,3 +11282,439 @@ main:focus,section:focus,h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,h3[tabi
   #baca .ar-inline-th,
   .nsth{background:var(--bg-alt,#edf2ee)}
 }
+
+/* ===============================================================
+   SAMBUTAN KETUA - Modern Editorial Institutional (redesign)
+   Cover masjid + logo NU, palet hijau/tinta, tipografi serif
+   editorial + sans, dan kurva organik beropasitas rendah.
+   =============================================================== */
+#sambutan{
+  --sm-canvas:#F7F8F3;
+  --sm-text:#10211A;
+  --sm-muted:#4F6459;
+  --sm-soft:#DCEFE4;
+  --sm-gold:#D8D1B7;
+  --sm-deep:#07583C;
+  --sm-green:#087B50;
+  --sm-accent:#07583C;
+  --sm-cta:#07583C;
+  --sm-cta-hover:#087B50;
+  --sm-mark:rgba(216,209,183,.48);
+  --sm-rule:rgba(7,88,60,.14);
+  --sm-blob:rgba(220,239,228,.66);
+  --sm-fade:rgba(4,29,20,.92);
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden!important;
+  background:var(--sm-canvas)!important;
+  border-top:1px solid var(--sm-rule)!important;
+  border-bottom:1px solid var(--sm-rule)!important;
+  padding:clamp(72px,8vw,108px) 0!important;
+}
+:root:root[data-theme="dark"] #sambutan{
+  --sm-canvas:#0B1612;
+  --sm-text:#E8F1EC;
+  --sm-muted:#9DB5A8;
+  --sm-soft:#13261E;
+  --sm-accent:#9AD8B8;
+  --sm-cta:#087B50;
+  --sm-cta-hover:#0B9566;
+  --sm-mark:rgba(216,209,183,.22);
+  --sm-rule:rgba(232,241,236,.14);
+  --sm-blob:rgba(79,199,140,.08);
+  background:var(--sm-canvas)!important;
+  border-color:var(--sm-rule)!important;
+}
+@media(prefers-color-scheme:dark){
+  :root:root:not([data-theme="light"]):not([data-theme="dark"]) #sambutan{
+    --sm-canvas:#0B1612;
+    --sm-text:#E8F1EC;
+    --sm-muted:#9DB5A8;
+    --sm-soft:#13261E;
+    --sm-accent:#9AD8B8;
+    --sm-cta:#087B50;
+    --sm-cta-hover:#0B9566;
+    --sm-mark:rgba(216,209,183,.22);
+    --sm-rule:rgba(232,241,236,.14);
+    --sm-blob:rgba(79,199,140,.08);
+    background:var(--sm-canvas)!important;
+    border-color:var(--sm-rule)!important;
+  }
+}
+#sambutan::before,
+#sambutan::after{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  z-index:0!important;
+  pointer-events:none!important;
+}
+#sambutan::before{
+  width:min(640px,72vw);
+  aspect-ratio:1;
+  top:-330px;
+  right:-190px;
+  border-radius:42% 58% 64% 36% / 46% 40% 60% 54%;
+  background:var(--sm-blob);
+  opacity:.9;
+}
+#sambutan::after{
+  width:min(560px,64vw);
+  aspect-ratio:1.08;
+  left:-230px;
+  bottom:-380px;
+  border:1px solid var(--sm-gold);
+  border-radius:58% 42% 40% 60% / 44% 58% 42% 56%;
+  opacity:.55;
+  transform:rotate(-16deg);
+}
+#sambutan .wrap{
+  position:relative;
+  z-index:1;
+}
+#sambutan .sam{
+  display:grid!important;
+  grid-template-columns:minmax(0,40fr) minmax(0,60fr)!important;
+  gap:clamp(36px,5vw,72px)!important;
+  align-items:center!important;
+}
+#sambutan .sam-media{min-width:0}
+
+/* Kartu cover: hijau tua, ilustrasi masjid + lambang NU, foto inset */
+#sambutan .sam .pf{
+  --pf-pad:12px;
+  --pf-cover-h:clamp(78px,9vw,96px);
+  position:relative!important;
+  top:auto!important;
+  z-index:0;
+  width:100%!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border:1px solid color-mix(in srgb,var(--sm-deep) 74%,#001a10)!important;
+  border-radius:24px!important;
+  background:
+    radial-gradient(110% 140% at 86% -12%,rgba(216,209,183,.20),transparent 52%),
+    linear-gradient(150deg,#07583C 0%,#064B35 58%,#087B50 100%)!important;
+  box-shadow:0 30px 64px -36px rgba(7,88,60,.55),0 6px 18px -10px rgba(7,88,60,.18)!important;
+  isolation:isolate;
+}
+#sambutan .sam .pf::before{display:none!important}
+#sambutan .sam .pf .pf-cover{
+  position:absolute!important;
+  top:0;left:0;right:0;
+  height:var(--pf-cover-h)!important;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+#sambutan .sam .pf .pf-cover .pf-mosque{
+  position:absolute;
+  left:0;right:0;bottom:-1px;
+  width:100%;height:100%;
+  display:block;
+  color:#F7F8F3;
+}
+#sambutan .sam .pf .pf-cover .pf-nu{
+  position:absolute;
+  right:20px;top:50%;
+  width:54px;height:35px;
+  transform:translateY(-50%);
+  background:var(--sm-gold);
+  opacity:.5;
+  -webkit-mask:var(--nu) center/contain no-repeat;
+  mask:var(--nu) center/contain no-repeat;
+}
+#sambutan .sam .pf .pt{
+  position:relative!important;
+  z-index:1;
+  margin:var(--pf-cover-h) var(--pf-pad) var(--pf-pad)!important;
+  aspect-ratio:4/5!important;
+  border-radius:18px!important;
+  overflow:hidden!important;
+  background:#0A4A33!important;
+  box-shadow:none!important;
+}
+#sambutan .sam .pf .pt::after{
+  content:"";
+  position:absolute;
+  left:0;right:0;bottom:0;
+  height:54%;
+  background:linear-gradient(180deg,rgba(4,29,20,0) 0%,rgba(4,29,20,.52) 44%,var(--sm-fade) 100%);
+  pointer-events:none;
+  z-index:1;
+}
+#sambutan .sam .pf .pt img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center 16%!important;
+}
+#sambutan .sam .pf .sig{
+  position:absolute!important;
+  z-index:2!important;
+  left:calc(var(--pf-pad) + 18px)!important;
+  right:calc(var(--pf-pad) + 18px)!important;
+  bottom:calc(var(--pf-pad) + 18px)!important;
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  text-align:left!important;
+}
+#sambutan .sam .pf .sig::before{
+  content:"";
+  display:block;
+  width:34px;height:2px;
+  margin-bottom:11px;
+  border-radius:2px;
+  background:var(--sm-gold);
+}
+#sambutan .sam .pf .sig b{
+  display:block!important;
+  font:700 clamp(1.14rem,1.45vw,1.38rem)/1.22 var(--fp)!important;
+  letter-spacing:-.02em!important;
+  color:#F7F8F3!important;
+  text-shadow:0 2px 14px rgba(0,0,0,.28);
+}
+#sambutan .sam .pf .sig span{
+  display:block!important;
+  margin-top:5px!important;
+  max-width:34ch;
+  font:500 .78rem/1.5 var(--fz)!important;
+  color:rgba(247,248,243,.88)!important;
+  text-shadow:0 1px 8px rgba(0,0,0,.25);
+}
+
+/* Kolom sambutan */
+#sambutan .sm-r{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:0!important;
+  min-width:0!important;
+  padding-top:0!important;
+  margin-top:0!important;
+}
+#sambutan .sm-k{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:12px!important;
+  margin:0!important;
+  padding:0!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  color:var(--sm-accent)!important;
+  font:700 .68rem/1 var(--fp)!important;
+  letter-spacing:.22em!important;
+  text-transform:uppercase!important;
+}
+#sambutan .sm-k::before{
+  content:""!important;
+  display:block!important;
+  width:30px!important;
+  height:1px!important;
+  border-radius:0!important;
+  background:var(--sm-gold)!important;
+  opacity:1!important;
+}
+#sambutan .sm-salam{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:baseline!important;
+  gap:4px 14px!important;
+  margin:16px 0 0!important;
+  padding:0!important;
+  background:none!important;
+}
+#sambutan .sm-salam span{
+  background:none!important;
+  border:0!important;
+  padding:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+}
+#sambutan .sm-salam span:first-child{
+  font:700 1.08rem/1.45 'Amiri',Georgia,serif!important;
+  letter-spacing:0!important;
+  color:var(--sm-accent)!important;
+}
+#sambutan .sm-salam span+span{
+  font:500 .86rem/1.55 var(--fz)!important;
+  color:var(--sm-muted)!important;
+}
+#sambutan .sm-salam span+span::before{
+  content:""!important;
+  display:inline-block!important;
+  width:4px!important;height:4px!important;
+  margin-right:12px!important;
+  border-radius:50%!important;
+  background:var(--sm-gold)!important;
+  vertical-align:middle!important;
+}
+#sambutan .sm-q{
+  max-width:19ch!important;
+  margin:13px 0 20px!important;
+  font-family:'Cormorant Garamond',Georgia,serif!important;
+  font-weight:600!important;
+  font-size:clamp(2.15rem,3.5vw,3rem)!important;
+  line-height:1.07!important;
+  letter-spacing:-.018em!important;
+  color:var(--sm-text)!important;
+  text-wrap:balance;
+}
+#sambutan .sm-body{
+  position:relative;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:none!important;
+}
+#sambutan .sm-body p{
+  margin:0!important;
+  max-width:56ch!important;
+  font:400 1.01rem/1.85 var(--fz)!important;
+  color:var(--sm-text)!important;
+}
+#sambutan .sm-body mark{
+  background:var(--sm-mark)!important;
+  color:var(--sm-text)!important;
+  box-shadow:none!important;
+  border-radius:3px!important;
+  padding:1px 3px!important;
+  font-weight:600!important;
+}
+#sambutan .sm-end{
+  max-width:48ch!important;
+  margin:24px 0 0!important;
+  padding:2px 0 2px 18px!important;
+  border:0!important;
+  border-left:2px solid var(--sm-gold)!important;
+  font:500 1.14rem/1.55 'Cormorant Garamond',Georgia,serif!important;
+  font-style:italic!important;
+  color:var(--sm-muted)!important;
+}
+#sambutan .sm-link{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:12px!important;
+  min-height:48px;
+  margin-top:26px!important;
+  padding:13px 20px 13px 22px!important;
+  background:var(--sm-cta)!important;
+  border:0!important;
+  border-radius:12px!important;
+  color:#fff!important;
+  font:700 .86rem/1.2 var(--fp)!important;
+  letter-spacing:.01em!important;
+  text-decoration:none!important;
+  box-shadow:0 16px 32px -20px rgba(7,88,60,.7)!important;
+  transition:background .2s,transform .2s,box-shadow .2s!important;
+}
+#sambutan .sm-link span{
+  display:inline-grid!important;
+  place-items:center!important;
+  width:22px;height:22px;
+  border-radius:50%;
+  background:rgba(255,255,255,.14);
+  font-size:.94rem;
+  line-height:1;
+  transition:transform .2s;
+}
+#sambutan .sm-link:hover{
+  background:var(--sm-cta-hover)!important;
+  filter:none!important;
+  transform:translateY(-1px)!important;
+  box-shadow:0 20px 34px -20px rgba(7,88,60,.78)!important;
+}
+#sambutan .sm-link:hover span{transform:translateX(3px)}
+#sambutan .sm-link:focus-visible{
+  outline:3px solid var(--sm-gold)!important;
+  outline-offset:3px;
+}
+
+/* Tablet: dua kolom tetap, foto tidak mendominasi teks */
+@media(min-width:761px) and (max-width:980px){
+  #sambutan .sam{
+    grid-template-columns:minmax(0,37fr) minmax(0,63fr)!important;
+    gap:34px!important;
+    align-items:center!important;
+  }
+  #sambutan .sam .pf{
+    --pf-cover-h:78px;
+    max-width:none!important;
+    margin:0!important;
+  }
+  #sambutan .sm-q{
+    max-width:none!important;
+    font-size:clamp(1.9rem,4.2vw,2.35rem)!important;
+  }
+  #sambutan .sm-salam{
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    gap:2px!important;
+  }
+  #sambutan .sm-salam span+span::before{display:none!important}
+  #sambutan .sm-body p{font-size:.96rem!important;line-height:1.78!important}
+  #sambutan .sm-end{font-size:1.04rem!important}
+  #sambutan .sm-link{margin-top:22px!important}
+  #sambutan .sam .pf .sig b{font-size:1.15rem!important}
+  #sambutan .sam .pf .sig span{font-size:.72rem!important}
+}
+
+/* Mobile: satu kolom, foto dan identitas lebih dulu, CTA penuh */
+@media(max-width:760px){
+  #sambutan{padding:60px 0 64px!important}
+  #sambutan .sam{
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:32px!important;
+    align-items:start!important;
+  }
+  #sambutan .sam-media{width:100%}
+  #sambutan .sam .pf{
+    --pf-cover-h:84px;
+    max-width:340px!important;
+    margin:0 auto!important;
+  }
+  #sambutan .sm-r{
+    width:100%;
+    max-width:600px;
+    margin:0 auto!important;
+  }
+  #sambutan .sm-q{
+    max-width:none!important;
+    font-size:clamp(2.05rem,8.6vw,2.6rem)!important;
+    margin:12px 0 18px!important;
+  }
+  #sambutan .sm-salam{
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    gap:2px!important;
+  }
+  #sambutan .sm-salam span+span::before{display:none!important}
+  #sambutan .sm-body p{font-size:.98rem!important;line-height:1.8!important}
+  #sambutan .sm-end{font-size:1.08rem!important;margin-top:22px!important}
+  #sambutan .sm-link{width:100%!important;margin-top:24px!important}
+}
+@media(max-width:420px){
+  #sambutan .sam .pf{max-width:320px!important}
+  #sambutan .sam .pf .sig{left:24px!important;right:24px!important;bottom:24px!important}
+  #sambutan .sam .pf .sig b{font-size:1.14rem!important}
+  #sambutan .sam .pf .sig span{font-size:.74rem!important}
+  #sambutan .sm-salam{flex-direction:column!important;gap:2px!important}
+  #sambutan .sm-salam span+span::before{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #sambutan .sm-link,
+  #sambutan .sm-link span{transition:none!important}
+  #sambutan .sm-link:hover{transform:none!important}
+}
