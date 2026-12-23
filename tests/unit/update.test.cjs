@@ -93,7 +93,7 @@ function makeContext() {
     const s = ctx.__sheets[0];
     assert.strictEqual(s.title, 'Pembaruan tersedia');
     assert.ok(s.html.indexOf('upd-dl') > -1, 'tombol unduh tidak ada di sheet');
-    assert.ok(s.html.indexOf('2,4 MB') > -1, 'ukuran tidak tampil di sheet');
+    assert.ok(s.html.indexOf(ctx.MWC_UPDATE.sizeLabel(manifest.sizeBytes)) > -1, 'ukuran tidak tampil di sheet');
     assert.ok(s.html.indexOf(manifest.notes[0]) > -1, 'catatan rilis tidak ada di sheet');
     assert.ok(ctx.__toasts.some((t) => /Memeriksa pembaruan/.test(t)));
     ctx.MWC_UPDATE.openDownload(manifest.downloadUrl);
