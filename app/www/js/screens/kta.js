@@ -18,18 +18,18 @@
 
   function profileKey(p) {
     return [p.nia, p.nama, p.tempat_lahir, p.tanggal_lahir, p.alamat, p.ranting,
-      p.tingkat, p.pekerjaan, p.wadah, p.status, p.issued_at, p.foto_url].join('|');
+      p.tingkat, p.pekerjaan, p.wadah, p.status, p.issued_at, p.foto_kta_url].join('|');
   }
 
   function photoPanel(p) {
-    var src = U.img(p && p.foto_url);
+    var src = U.img(p && p.foto_kta_url);
     return '<div class="kta-photo-panel">' +
       '<div class="kta-photo-thumb' + (src ? '' : ' empty') + '" aria-hidden="true">' +
         (src ? '<img src="' + U.attr(src) + '" alt="" onerror="this.parentNode.classList.add(\'empty\');this.remove()">' : U.ic('camera')) +
       '</div>' +
       '<div class="kta-photo-info">' +
-        '<b>Foto KTA (pas foto 3×4)</b>' +
-        '<small>Latar belakang putih polos, menghadap depan, wajah terlihat jelas, kepala dan bahu masuk bingkai.</small>' +
+        '<b>Foto KTA (pas foto formal 3×4)</b>' +
+        '<small>Wajib pas foto formal: latar belakang putih polos, berpakaian rapi/formal, menghadap depan, wajah terlihat jelas, kepala dan bahu masuk bingkai. Harus berbeda dari foto profil.</small>' +
         '<button type="button" class="btn sm out" data-act="foto">' + U.ic('camera') + (src ? 'Ganti foto KTA' : 'Unggah foto KTA') + '</button>' +
       '</div>' +
       '<input type="file" id="kta-foto" accept="image/*" hidden>' +
@@ -273,9 +273,13 @@
         var unggah = null;
         try {
           var hasil = await MWC_MEDIA.passport(file);
-          unggah = await MWC.api.uploadImage(hasil.blob, 'avatar');
-          var lama = (ST.profile && ST.profile.foto_url) || '';
-          await MWC.api.setProfilePhoto(unggah.url);
+          var profilSekarang = (ST.profile && ST.profile.foto_url) || '';
+          if (MWC_MEDIA.sameAsPhoto && await MWC_MEDIA.sameAsPhoto(file, profilSekarang)) {
+            throw new Error('Foto KTA tidak boleh sama dengan foto profil. Gunakan pas foto formal yang berbeda.');
+          }
+          unggah = await MWC.api.uploadImage(hasil.blob, 'kta');
+          var lama = (ST.profile && ST.profile.foto_kta_url) || '';
+          await MWC.api.setKtaPhoto(unggah.url);
           if (lama && MWC.api.imagePath && MWC.api.imagePath(lama)) MWC.api.deleteImage(MWC.api.imagePath(lama));
           await ST.refreshUser();
           stage.key = ''; stage.pair = null;
@@ -285,7 +289,7 @@
           if (unggah && unggah.path) MWC.api.deleteImage(unggah.path);
           var pesan = String((err && err.message) || '').toLowerCase();
           if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto KTA.');
-          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah)/.test(pesan)) U.toast(err.message);
+          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah|berbeda|sama)/.test(pesan)) U.toast(err.message);
           else U.toast('Foto KTA belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
         } finally { undo(); }
       });

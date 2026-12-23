@@ -63,7 +63,9 @@ function createMock() {
         id: MEMBER_FULL_ID, email: 'lengkap@uji.id', nama: 'Anggota Lengkap', hp: '08123456789',
         jk: 'Laki-laki', wadah: 'MWCNU', tempat_lahir: 'Tangerang', tanggal_lahir: '1990-05-17',
         alamat: 'Jl. Uji', tingkat: 'PRNU', ranting: 'Pondok Karya', pekerjaan: 'Guru',
-        status: 'pending', nia: null, issued_at: null, created_at: '2026-12-01T00:00:00Z'
+        status: 'pending', nia: null, issued_at: null, created_at: '2026-12-01T00:00:00Z',
+        foto_url: 'https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/komunitas/cccccccc-cccc-4ccc-8ccc-cccccccccccc/avatar-uji.jpg',
+        foto_kta_url: 'https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/komunitas/cccccccc-cccc-4ccc-8ccc-cccccccccccc/kta-uji.jpg'
       },
       {
         id: MEMBER_PARTIAL_ID, email: 'kurang@uji.id', nama: 'Belum Lengkap', hp: '',
@@ -407,7 +409,10 @@ const toastText = (page) => page.$eval('#toast', (el) => el.textContent || '').c
           .filter((id) => !!document.getElementById(id)),
         nama: val('mem-nama'), email: val('mem-email'), emailReadOnly: !!(email && email.readOnly),
         hp: val('mem-hp'), jk: val('mem-jk'), wadah: val('mem-wadah'), tl: val('mem-tl'), tgl: val('mem-tgl'),
-        al: val('mem-al'), tingkat: val('mem-tingkat'), rt: val('mem-rt'), kerja: val('mem-kerja')
+        al: val('mem-al'), tingkat: val('mem-tingkat'), rt: val('mem-rt'), kerja: val('mem-kerja'),
+        photoCaps: Array.from(document.querySelectorAll('.tbl-photo figcaption')).map((e) => e.textContent || ''),
+        photoSrcs: Array.from(document.querySelectorAll('.tbl-photo img')).map((e) => e.getAttribute('src') || ''),
+        photoLinks: Array.from(document.querySelectorAll('.tbl-photos a')).map((e) => e.getAttribute('href') || '')
       };
     });
     rep.cek('admin Detail: dialog memuat 10 kolom data & prefilled',
@@ -417,6 +422,16 @@ const toastText = (page) => page.$eval('#toast', (el) => el.textContent || '').c
       detailState.tl === 'Tangerang' && detailState.tgl === '1990-05-17' && detailState.al === 'Jl. Uji' &&
       detailState.tingkat === 'PRNU' && detailState.rt === 'Pondok Karya' && detailState.kerja === 'Guru',
       JSON.stringify(detailState));
+    rep.cek('admin Detail: foto profil dan foto KTA tampil terpisah berlabel',
+      detailState.photoCaps.length === 2 &&
+      /Foto profil \(bebas\)/.test(detailState.photoCaps[0]) &&
+      /Foto KTA \(wajib formal 3×4, latar putih\)/.test(detailState.photoCaps[1]) &&
+      detailState.photoSrcs.length === 2 &&
+      /avatar-uji\.jpg$/.test(detailState.photoSrcs[0]) &&
+      /kta-uji\.jpg$/.test(detailState.photoSrcs[1]) &&
+      detailState.photoLinks.length === 2 &&
+      detailState.photoSrcs[0] !== detailState.photoSrcs[1],
+      JSON.stringify({ caps: detailState.photoCaps, srcs: detailState.photoSrcs }));
 
     await setInput(adminPage, '#mem-email', 'email.baru@uji.id');
     await setInput(adminPage, '#mem-al', 'Jl. Diperbarui');

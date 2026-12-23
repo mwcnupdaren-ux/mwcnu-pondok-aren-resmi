@@ -1717,13 +1717,35 @@ function openMemberDialog(p, isAdd, afterSave) {
   var old = document.querySelector('.tbl-backdrop'); if (old) old.remove();
   var admin = isAdmin();
   var statusLabel = { verified: 'Terverifikasi', pending: 'Menunggu', rejected: 'Ditolak' }[p.status] || p.status || '—';
-  var foto = safeMediaURL(p.foto_url || '');
+  var fotoProfil = safeMediaURL(p.foto_url || '');
+  var fotoKta = safeMediaURL(p.foto_kta_url || '');
+  var fotoSama = !!(fotoProfil && fotoKta && p.foto_url === p.foto_kta_url);
+  var fotoLinks = [];
+  if (fotoProfil) fotoLinks.push('<a href="' + esc(fotoProfil) + '" target="_blank" rel="noopener">Foto profil</a>');
+  if (fotoKta) fotoLinks.push('<a href="' + esc(fotoKta) + '" target="_blank" rel="noopener">Foto KTA</a>');
   var meta = isAdd
     ? '<p class="tbl-hint">Akun login dibuat otomatis dengan email terkonfirmasi. Anggota dapat masuk atau mengatur kata sandi lewat “Lupa kata sandi” di halaman Kartu Anggota.</p>'
     : '<p class="tbl-hint">Status: <b>' + esc(statusLabel) + '</b> · NIA: <b>' + esc(p.nia || 'belum terbit') + '</b>' +
       (p.verified_by ? ' · Diverifikasi oleh ' + esc(p.verified_by) : '') +
       (p.issued_at ? ' · Terbit ' + esc(new Date(p.issued_at).toLocaleDateString('id-ID')) : '') +
-      (foto ? ' · <a href="' + esc(foto) + '" target="_blank" rel="noopener">Lihat foto</a>' : '') + '</p>';
+      (fotoLinks.length ? ' · ' + fotoLinks.join(' · ') : '') + '</p>';
+  var fotoBox = isAdd ? '' :
+    '<div class="tbl-photos">' +
+      '<figure class="tbl-photo tbl-photo-profil">' +
+        (fotoProfil
+          ? '<a href="' + esc(fotoProfil) + '" target="_blank" rel="noopener"><img src="' + esc(fotoProfil) + '" alt="Foto profil anggota" loading="lazy"></a>'
+          : '<div class="tbl-noimg">Belum ada</div>') +
+        '<figcaption>Foto profil (bebas)</figcaption>' +
+      '</figure>' +
+      '<figure class="tbl-photo">' +
+        (fotoKta
+          ? '<a href="' + esc(fotoKta) + '" target="_blank" rel="noopener"><img src="' + esc(fotoKta) + '" alt="Foto KTA anggota" loading="lazy"></a>'
+          : '<div class="tbl-noimg">Belum ada</div>') +
+        '<figcaption>Foto KTA (wajib formal 3×4, latar putih)</figcaption>' +
+      '</figure>' +
+    '</div>' +
+    (fotoSama ? '<small class="tbl-note" style="color:#b64035">Peringatan: foto KTA masih sama dengan foto profil. Minta anggota mengganti foto KTA formal atau foto profil.</small>' : '') +
+    '<small class="tbl-note">Periksa foto KTA sebelum verifikasi: pas foto formal 3×4, latar putih polos, wajah dan bahu jelas, serta berbeda dari foto profil.</small>';
   var jkOpts = [['','Pilih'],['Laki-laki','Laki-laki'],['Perempuan','Perempuan']];
   var wadahOpts = [['','Pilih']].concat(MEMBER_WADAH.map(function (x) { return [x, x]; }));
   var tingkatOpts = [['','Pilih'],['MWCNU','MWCNU (Kecamatan Pondok Aren)'],['PRNU','PRNU / Ranting (Kelurahan)']];
@@ -1732,7 +1754,7 @@ function openMemberDialog(p, isAdd, afterSave) {
   wrap.className = 'tbl-backdrop';
   wrap.innerHTML = '<div class="tbl-dialog" role="dialog" aria-modal="true" aria-labelledby="memTitle">' +
     '<div class="tbl-head"><h3 id="memTitle">' + (isAdd ? 'Tambah anggota' : 'Data diri anggota') + '</h3><button type="button" class="tbl-x" data-mem-cancel aria-label="Tutup">&times;</button></div>' +
-    meta +
+    meta + fotoBox +
     '<label class="tbl-fld">Nama lengkap *<input class="in" id="mem-nama" maxlength="120" value="' + esc(p.nama || '') + '"></label>' +
     '<div class="tbl-row"><label class="tbl-fld">Email *<input class="in" id="mem-email" type="email" maxlength="254" value="' + esc(p.email || '') + '"' + (!isAdd && !admin ? ' readonly' : '') + '></label>' +
     '<label class="tbl-fld">Nomor HP / WhatsApp<input class="in" id="mem-hp" type="tel" maxlength="30" value="' + esc(p.hp || '') + '"></label></div>' +

@@ -429,7 +429,7 @@
       kerja: p.pekerjaan || '',
       wadah: p.wadah || '',
       hp: p.hp || '',
-      foto: p.foto_url || '',
+      foto: p.foto_kta_url || '',
       terbit: fmt(p.issued_at ? new Date(p.issued_at) : new Date()),
       status: p.status || 'pending'
     };
@@ -456,7 +456,7 @@
     var t1 = p1 === p0 ? t0 : await li(mediaSrc(p1.ttd));
     ttd = [ink(t0, [23, 53, 42]), ink(t1, [23, 53, 42])];
     var stempel = await li(CFG.stempel);
-    var foto = await li(mediaSrc(profile && profile.foto_url));
+    var foto = await li(mediaSrc(profile && profile.foto_kta_url));
     S.imgs = { lw: lw, ttd: ttd, stempel: stempel, photo: foto };
     return profileData(profile);
   }

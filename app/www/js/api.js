@@ -255,7 +255,8 @@
           tanggal_lahir: p.tanggal_lahir || '',
           jk: p.jk || '',
           pekerjaan: p.pekerjaan || '',
-          foto_url: p.foto_url || ''
+          foto_url: p.foto_url || '',
+          foto_kta_url: p.foto_kta_url || ''
         };
         write(K_PROFILE, { uid: s.user.id, p: m });
         return m;
@@ -534,7 +535,8 @@
 
   /* -------------------------------------------------------------- unggahan */
   /* Bucket "komunitas" hanya mengizinkan pengguna menulis di folder miliknya
-     sendiri: <uid>/post-....jpg atau <uid>/avatar-....jpg. */
+     sendiri: <uid>/post-....jpg, <uid>/avatar-....jpg (foto profil), atau
+     <uid>/kta-....jpg (pas foto KTA). */
   function imagePath(url) {
     var marker = '/storage/v1/object/public/komunitas/';
     var s = String(url || '');
@@ -562,7 +564,7 @@
     var t = await token();
     if (!t) throw new Error('session');
     var ext = blob && blob.type === 'image/png' ? 'png' : 'jpg';
-    var awal = kind === 'avatar' ? 'avatar' : 'post';
+    var awal = kind === 'avatar' ? 'avatar' : kind === 'kta' ? 'kta' : 'post';
     var path = s.user.id + '/' + awal + '-' + Date.now() + '-' +
       Math.random().toString(36).slice(2, 8) + '.' + ext;
     var url = BASE + '/storage/v1/object/komunitas/' + path;
@@ -648,6 +650,14 @@
 
   function setProfilePhoto(url) {
     return request('/rest/v1/rpc/set_profile_photo', {
+      method: 'POST',
+      auth: true,
+      body: { p_url: url || null }
+    });
+  }
+
+  function setKtaPhoto(url) {
+    return request('/rest/v1/rpc/set_kta_photo', {
       method: 'POST',
       auth: true,
       body: { p_url: url || null }
@@ -750,6 +760,7 @@
     deleteImage: deleteImage,
     imagePath: imagePath,
     setProfilePhoto: setProfilePhoto,
+    setKtaPhoto: setKtaPhoto,
     savePushToken: savePushToken,
     removePushToken: removePushToken,
     authError: authError,

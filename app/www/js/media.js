@@ -203,6 +203,115 @@
     });
   }
 
+  /* Foto profil bebas: potong tengah persegi lalu kompres JPEG (bawaan
+     512×512 px). Tidak ada syarat latar putih; foto KTA tetap memakai
+     passport() dengan aturan pas foto formal 3×4 latar putih. */
+  function avatar(file, opts) {
+    opts = opts || {};
+    var sisi = Math.max(160, Math.round(opts.size || 512));
+    var quality = Math.min(0.95, Math.max(0.55, opts.quality || 0.85));
+    if (!file) return Promise.reject(new Error('Pilih foto terlebih dahulu.'));
+    if (!/^image\//i.test(file.type || '')) return Promise.reject(new Error('Berkas yang dipilih bukan foto.'));
+    if (file.size > MAKS_BERKAS) return Promise.reject(new Error('Ukuran foto maksimal 20 MB.'));
+
+    return decode(file).then(function (src) {
+      var w = src.width || src.naturalWidth;
+      var h = src.height || src.naturalHeight;
+      if (!w || !h) throw new Error('Ukuran foto tidak dikenali.');
+      if (Math.min(w, h) < 160) throw new Error('Resolusi foto terlalu kecil. Pilih foto yang lebih jelas.');
+      var potong = Math.min(w, h);
+      var sx = Math.round((w - potong) / 2);
+      var sy = Math.round((h - potong) / 2);
+
+      var cv = document.createElement('canvas');
+      cv.width = sisi;
+      cv.height = sisi;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, sisi, sisi);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(src, sx, sy, potong, potong, 0, 0, sisi, sisi);
+      if (src.close) { try { src.close(); } catch (e) {} }
+
+      return toBlob(cv, 'image/jpeg', quality).then(function (blob) {
+        return { blob: blob, width: sisi, height: sisi, type: 'image/jpeg' };
+      });
+    });
+  }
+
+  /* Sidik jari foto untuk mendeteksi foto yang sama antara foto profil dan
+     foto KTA. Diambil dari potongan persegi tengah lalu diperkecil ke 20×20,
+     sehingga tetap cocok meski satu foto dipotong persegi (profil) dan
+     satunya lagi 3×4 (KTA). */
+  function signature(source) {
+    if (!source) return Promise.reject(new Error('Pilih foto terlebih dahulu.'));
+    var load = (typeof source === 'object' && source.tagName === 'IMG')
+      ? Promise.resolve(source)
+      : decode(source);
+    return load.then(function (src) {
+      var w = src.width || src.naturalWidth;
+      var h = src.height || src.naturalHeight;
+      if (!w || !h) throw new Error('Ukuran foto tidak dikenali.');
+      var sisi = Math.min(w, h);
+      var sx = Math.round((w - sisi) / 2);
+      var sy = Math.round((h - sisi) / 2);
+      var N = 20;
+      var cv = document.createElement('canvas');
+      cv.width = N;
+      cv.height = N;
+      var ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, N, N);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(src, sx, sy, sisi, sisi, 0, 0, N, N);
+      if (src.close) { try { src.close(); } catch (e) {} }
+      var d = ctx.getImageData(0, 0, N, N).data;
+      var out = [];
+      for (var i = 0; i < d.length; i += 4) out.push(d[i], d[i + 1], d[i + 2]);
+      return out;
+    });
+  }
+
+  function sameSignature(a, b) {
+    if (!a || !b || a.length !== b.length || !a.length) return false;
+    var total = 0;
+    for (var i = 0; i < a.length; i++) total += Math.abs(a[i] - b[i]);
+    return total / a.length <= 8;
+  }
+
+  function signatureFromUrl(url) {
+    var s = String(url || '').trim();
+    if (!s) return Promise.resolve(null);
+    function viaImage() {
+      return new Promise(function (resolve, reject) {
+        var im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = function () { resolve(im); };
+        im.onerror = function () { reject(new Error('Foto tidak dapat dibaca.')); };
+        im.src = s;
+      }).then(signature);
+    }
+    function viaFetch() {
+      return fetch(s, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('Foto tidak dapat diambil.');
+        return r.blob();
+      }).then(signature);
+    }
+    return viaImage().catch(viaFetch).catch(function () { return null; });
+  }
+
+  /* true bila foto baru sama dengan foto lain yang tersimpan di URL. Bila
+     foto pembanding tidak dapat dimuat, pemeriksaan dilewati (false) agar
+     tidak menghalangi pengguna; server tetap menolak URL yang sama. */
+  function sameAsPhoto(source, url) {
+    if (!url) return Promise.resolve(false);
+    return Promise.all([signature(source), signatureFromUrl(url)]).then(function (r) {
+      return sameSignature(r[0], r[1]);
+    }).catch(function () { return false; });
+  }
+
   function objectUrl(file) {
     try { return global.URL.createObjectURL(file); } catch (e) { return ''; }
   }
@@ -212,5 +321,13 @@
     try { global.URL.revokeObjectURL(url); } catch (e) {}
   }
 
-  global.MWC_MEDIA = { compress: compress, passport: passport, objectUrl: objectUrl, revoke: revoke };
+  global.MWC_MEDIA = {
+    compress: compress,
+    avatar: avatar,
+    passport: passport,
+    signature: signature,
+    sameAsPhoto: sameAsPhoto,
+    objectUrl: objectUrl,
+    revoke: revoke
+  };
 })(window);

@@ -296,6 +296,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tbl-fld{display:grid;gap:5px;font:700 .78rem var(--fz);color:var(--g1)}
 .tbl-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tbl-note{color:var(--mut);font-size:.75rem;line-height:1.5}
+.tbl-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:330px;margin:0 auto;width:100%}
+.tbl-photo{margin:0;display:grid;gap:6px;justify-items:center;text-align:center}
+.tbl-photo a,.tbl-photo img,.tbl-noimg{display:block;width:100%;aspect-ratio:3/4;border-radius:8px;border:1px solid var(--line);background:#f4f7f5;overflow:hidden}
+.tbl-photo-profil a,.tbl-photo-profil img,.tbl-photo-profil .tbl-noimg{aspect-ratio:1/1}
+.tbl-photo-profil img{object-position:center}
+.tbl-photo img{object-fit:cover;object-position:center 22%}
+.tbl-noimg{display:grid;place-items:center;color:var(--mut);font-size:.75rem}
+.tbl-photo figcaption{color:var(--mut);font-size:.72rem;line-height:1.4}
 .tbl-check{display:flex;align-items:center;gap:8px;font:700 .8rem var(--fz);color:var(--g1);cursor:pointer;user-select:none}
 .tbl-check input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--g2)}
 .tbl-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}

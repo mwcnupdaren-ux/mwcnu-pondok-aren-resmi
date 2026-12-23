@@ -153,13 +153,14 @@
 
     var html = '<div class="scroll" id="scroll">' +
       '<div class="prof-head">' +
-        '<button type="button" class="prof-ava" data-act="foto" aria-label="Ganti foto KTA (pas foto 3×4 latar putih)" title="Ketuk untuk mengganti foto KTA (pas foto 3×4 latar putih)">' +
+        '<button type="button" class="prof-ava" data-act="foto" aria-label="Ganti foto profil (bebas, berbeda dari foto KTA)" title="Ketuk untuk mengganti foto profil (bebas, berbeda dari foto KTA)">' +
           UI.avatar(p.nama || ST.displayName(), 'lg', p.foto_url) +
           '<span class="prof-cam">' + U.ic('camera') + '</span>' +
         '</button>' +
         '<div class="grow"><b>' + U.esc(p.nama || ST.displayName() || 'Anggota') + '</b>' +
         '<small>' + U.esc(ST.email()) + '</small>' + statusChip(p) + '</div></div>' +
       '<input type="file" id="pr-foto" accept="image/*" hidden>' +
+      '<p class="fine" style="margin:-6px 16px 12px">Ketuk foto untuk mengganti foto profil (bebas). Foto KTA formal 3×4 berlatar putih diatur di layar Kartu Anggota dan harus berbeda dari foto profil.</p>' +
       (p.nia ? '<div class="nia-box"><small>Nomor Induk Anggota</small><b class="mono">' + U.esc(p.nia) + '</b></div>' : '') +
       form +
       (editable ? '' : '<div class="pad" style="margin-top:10px"><button type="button" class="btn out block" data-act="fix">' + U.ic('chat') + 'Minta perbaikan data</button></div>') +
@@ -262,26 +263,30 @@
         var file = fotoInput.files && fotoInput.files[0];
         fotoInput.value = '';
         if (!file) return;
-        if (!window.MWC_MEDIA) { U.toast('Pemroses foto belum siap. Muat ulang aplikasi.'); return; }
+        if (!window.MWC_MEDIA || !MWC_MEDIA.avatar) { U.toast('Pemroses foto belum siap. Muat ulang aplikasi.'); return; }
         fotoBtn.disabled = true;
         fotoBtn.classList.add('busy');
-        U.toast('Memeriksa foto KTA…');
+        U.toast('Memeriksa foto profil…');
         var unggah = null;
         try {
-          var hasil = await MWC_MEDIA.passport(file);
+          var hasil = await MWC_MEDIA.avatar(file);
+          var ktaSekarang = (ST.profile && ST.profile.foto_kta_url) || '';
+          if (MWC_MEDIA.sameAsPhoto && await MWC_MEDIA.sameAsPhoto(file, ktaSekarang)) {
+            throw new Error('Foto profil tidak boleh sama dengan foto KTA. Pilih foto lain untuk profil.');
+          }
           unggah = await MWC.api.uploadImage(hasil.blob, 'avatar');
           var lama = (ST.profile && ST.profile.foto_url) || '';
           await MWC.api.setProfilePhoto(unggah.url);
           if (lama && MWC.api.imagePath(lama)) MWC.api.deleteImage(MWC.api.imagePath(lama));
           await ST.refreshUser();
-          U.toast('Foto KTA diperbarui.');
+          U.toast('Foto profil diperbarui.');
           R.rerender();
         } catch (err) {
           if (unggah && unggah.path) MWC.api.deleteImage(unggah.path);
           var pesan = String((err && err.message) || '').toLowerCase();
-          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto KTA.');
-          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah)/.test(pesan)) U.toast(err.message);
-          else U.toast('Foto KTA belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
+          if (pesan === 'session') U.toast('Sesi berakhir. Masuk kembali untuk mengganti foto profil.');
+          else if (err && err.message && /(foto|latar|wajah|resolusi|ukuran|berkas|orientasi|terlalu besar|format|penyimpanan|berhak|diunggah|berbeda|sama)/.test(pesan)) U.toast(err.message);
+          else U.toast('Foto profil belum dapat diperbarui. Periksa koneksi lalu coba lagi.');
         } finally {
           fotoBtn.disabled = false;
           fotoBtn.classList.remove('busy');
