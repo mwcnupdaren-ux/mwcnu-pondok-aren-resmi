@@ -25,6 +25,7 @@ function stubFetch(impl) { global.fetch = impl; }
 function restoreFetch() { global.fetch = realFetch; }
 
 (async () => {
+  const future = new Date(Date.now() + 7 * 3600000 + 3 * 86400000).toISOString().slice(0, 10);
   await cek('GET menghasilkan XML rute statis + berita valid, dedupe, lastmod, escape', async () => {
     const rows = [
       { slug: 'satu-berita', updated_at: '2026-01-03T10:00:00Z', tanggal: '2026-01-02' },
@@ -32,6 +33,8 @@ function restoreFetch() { global.fetch = realFetch; }
       { slug: 'Slug Tidak Valid!', updated_at: '2026-01-01T00:00:00Z' },
       { slug: 'dua-berita', updated_at: null, tanggal: '2025-12-31' },
       { slug: 'tiga-berita' },
+      { slug: 'terjadwal-tanggal', updated_at: '2026-01-04T10:00:00Z', tanggal: future },
+      { slug: 'terjadwal-data', updated_at: '2026-01-04T10:00:00Z', data: { tanggal: future } },
       { slug: '', updated_at: '2026-01-01T00:00:00Z' }
     ];
     stubFetch(async () => ({ ok: true, json: async () => rows }));
@@ -49,6 +52,8 @@ function restoreFetch() { global.fetch = realFetch; }
     assert.ok(res.body.indexOf('<loc>https://www.mwcnupondokaren.or.id/berita/satu-berita</loc>') > -1);
     assert.ok(res.body.indexOf('<loc>https://www.mwcnupondokaren.or.id/berita/dua-berita</loc>') > -1);
     assert.ok(res.body.indexOf('<loc>https://www.mwcnupondokaren.or.id/berita/tiga-berita</loc>') > -1);
+    assert.ok(res.body.indexOf('terjadwal-tanggal') === -1, 'artikel terjadwal belum boleh masuk sitemap');
+    assert.ok(res.body.indexOf('terjadwal-data') === -1, 'tanggal terjadwal di data belum boleh masuk sitemap');
     assert.strictEqual((res.body.match(/\/berita\/satu-berita</g) || []).length, 1, 'slug duplikat harus sekali');
     assert.ok(res.body.indexOf('Slug Tidak Valid') === -1, 'slug tidak valid tidak boleh masuk');
     assert.match(res.body, /<loc>https:\/\/www\.mwcnupondokaren\.or\.id\/berita\/satu-berita<\/loc>\s*<lastmod>2026-01-03<\/lastmod>/);

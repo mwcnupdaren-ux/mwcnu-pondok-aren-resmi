@@ -24,11 +24,15 @@ const realCwd = process.cwd();
 process.chdir(ROOT);
 
 const AUTHOR_ID = '11111111-2222-3333-4444-555555555555';
+function wibDate(offsetDays) {
+  return new Date(Date.now() + 7 * 3600000 + (offsetDays || 0) * 86400000).toISOString().slice(0, 10);
+}
 let mode = 'ok';
 global.fetch = async (url) => {
   if (mode === 'fail') throw new Error('network down');
   if (String(url).indexOf('/rest/v1/content_items') > -1) {
     if (mode === 'missing') return { ok: true, json: async () => [] };
+    const tanggal = mode === 'future' ? wibDate(3) : (mode === 'today' ? wibDate(0) : '2026-12-16');
     return {
       ok: true,
       json: async () => [{
@@ -40,7 +44,7 @@ global.fetch = async (url) => {
           ringkasan: 'Ringkasan artikel uji.',
           isi: '## Subjudul\n\n**Tebal** dan <script>alert(1)</script>\n\n- butir satu\n- butir dua',
           kategori: 'Kegiatan',
-          tanggal: '2026-12-16',
+          tanggal,
           penulis_id: AUTHOR_ID,
           foto: 'https://wvfcifqolohfipvepxss.supabase.co/storage/v1/object/public/media/berita/uji.webp'
         }
@@ -93,6 +97,24 @@ global.fetch = async (url) => {
     const res = fakeRes();
     await handler({ method: 'GET', query: { slug: 'tidak-ada' } }, res);
     assert.strictEqual(res.statusCode, 404);
+    mode = 'ok';
+  });
+
+  await cek('artikel terjadwal (tanggal terbit di masa depan WIB) -> 404', async () => {
+    mode = 'future';
+    const res = fakeRes();
+    await handler({ method: 'GET', query: { slug: 'judul-uji' } }, res);
+    assert.strictEqual(res.statusCode, 404);
+    assert.match(res.headers['content-type'], /text\/plain/);
+    mode = 'ok';
+  });
+
+  await cek('artikel bertanggal hari ini (WIB) tetap tampil -> 200', async () => {
+    mode = 'today';
+    const res = fakeRes();
+    await handler({ method: 'GET', query: { slug: 'judul-uji' } }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.match(res.body, /Judul &lt;Uji&gt;/);
     mode = 'ok';
   });
 

@@ -102,6 +102,12 @@ function rich(text){
   }).join('');
 }
 function validSlug(s){ return typeof s==='string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) && s.length<=100; }
+function isFutureDate(s){
+  const t=String(s||'').trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+  return t>today;
+}
 function safeImg(u){
   u=String(u||'').trim();
   if(!u) return '';
@@ -128,6 +134,12 @@ module.exports = async (req,res) => {
   if(!data){ res.status(404).setHeader('Content-Type','text/plain; charset=utf-8').send('Not Found'); return; }
 
   const d = data.data || {};
+  /* Artikel terjadwal (published=true, tanggal terbit di masa depan) belum
+     boleh tampil lewat tautan langsung sampai tanggal tayangnya tiba. */
+  if(isFutureDate(d.tanggal)){
+    res.status(404).setHeader('Content-Type', 'text/plain; charset=utf-8').send('Not Found');
+    return;
+  }
   d.slug = d.slug || slug;
   const title = d.meta_judul || d.judul || 'Berita MWCNU Pondok Aren';
   const desc = d.meta_desc || d.ringkasan || d.lead || '';

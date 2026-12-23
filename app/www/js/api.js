@@ -199,6 +199,18 @@
   /* ---------------------------------------------------------------- konten */
   function emptyContent() { return { items: {}, set: {}, authors: [], at: 0 }; }
 
+  /* Jadwal terbit: artikel berstatus terbit dengan tanggal di masa depan (WIB)
+     tidak ditampilkan di aplikasi sampai tanggalnya tiba. */
+  function todayWIB() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+  function isFutureDate(s) { s = String(s || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s > todayWIB(); }
+  function hideScheduled(d) {
+    if (!d || !d.items || !Array.isArray(d.items.berita)) return d;
+    var out = Object.assign({}, d);
+    out.items = Object.assign({}, d.items);
+    out.items.berita = d.items.berita.filter(function (x) { return !(x && isFutureDate(x.tanggal)); });
+    return out;
+  }
+
   async function loadContent() {
     var cached = read(K_DATA, null);
     try {
@@ -210,6 +222,7 @@
       ]);
       var d = emptyContent();
       (r[0] || []).forEach(function (x) {
+        if (x && x.type === 'berita' && isFutureDate(x.data && x.data.tanggal)) return;
         (d.items[x.type] = d.items[x.type] || []).push(x.data);
       });
       (r[1] || []).forEach(function (x) { d.set[x.key] = x.value; });
@@ -218,7 +231,7 @@
       write(K_DATA, d);
       return d;
     } catch (e) {
-      return cached || emptyContent();
+      return hideScheduled(cached) || emptyContent();
     }
   }
 
@@ -733,7 +746,7 @@
     recover: recover,
     resend: resend,
     loadContent: loadContent,
-    cachedContent: function () { return read(K_DATA, null); },
+    cachedContent: function () { return hideScheduled(read(K_DATA, null)); },
     myProfile: myProfile,
     cachedProfile: cachedProfile,
     saveProfile: saveProfile,

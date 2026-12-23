@@ -46,6 +46,12 @@ function validSlug(s) {
 function validDate(s) {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
 }
+function isFutureDate(s) {
+  const t = String(s || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  return t > today;
+}
 
 async function fetchNews() {
   try {
@@ -89,6 +95,8 @@ module.exports = async (req, res) => {
   const rows = await fetchNews();
   const seen = new Set();
   for (const row of rows) {
+    const tanggal = row && (row.tanggal || (row.data && row.data.tanggal));
+    if (isFutureDate(tanggal)) continue;
     const slug = row && (row.slug || (row.data && row.data.slug));
     if (!validSlug(slug) || seen.has(slug)) continue;
     seen.add(slug);

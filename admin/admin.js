@@ -233,17 +233,29 @@ function noAccess() { shell('Tidak ada akses', '', '<div class="panel empty">Per
 /* FASE 10G: status alur editorial artikel.
    Draf (belum terbit) → Menunggu tinjauan (diajukan penulis) → Terbit
    → Ditolak (dikembalikan editor dengan catatan). */
+/* Tanggal hari ini menurut WIB (UTC+7), sama dengan jadwal terbit publik. */
+function todayWIB() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+function isFutureDate(s) { s = String(s || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s > todayWIB(); }
 function itemStatus(x) {
-  /* Baris ringkas dari dashboard hanya membawa kolom tinjauan (data->>tinjauan),
+  /* Baris ringkas dari dashboard hanya membawa kolom tinjauan/tanggal,
      bukan seluruh JSON data, jadi keduanya didukung tanpa menduplikasi aturan. */
   var d = x.data || { tinjauan: x.tinjauan };
-  if (x.published) return 'published';
+  if (x.published) {
+    /* Jadwal terbit hanya berlaku untuk artikel (berita); agenda/video/galeri
+       bertanggal masa depan tetap berstatus Terbit. */
+    if (x.type === 'berita') {
+      var tgl = d.tanggal != null ? d.tanggal : x.tanggal;
+      if (isFutureDate(tgl)) return 'scheduled';
+    }
+    return 'published';
+  }
   if (d.tinjauan === 'ditolak') return 'rejected';
   if (d.tinjauan === 'diajukan') return 'review';
   return 'draft';
 }
 var STATUS_INFO = {
   published: { l: 'Terbit', cls: '' },
+  scheduled: { l: 'Terjadwal', cls: 'w' },
   review: { l: 'Menunggu tinjauan', cls: 'w' },
   rejected: { l: 'Ditolak', cls: 'd' },
   draft: { l: 'Draf', cls: 'x' }
@@ -1209,7 +1221,7 @@ function bindForm(el) {
 /* ---------- tampilan ---------- */
 async function viewHome() {
   var results = await Promise.all([
-    sb.from('content_items').select('type,published,tinjauan:data->>tinjauan'),
+    sb.from('content_items').select('type,published,tanggal:data->>tanggal,tinjauan:data->>tinjauan'),
     sb.from('content_items').select('id,type,data,published,updated_at').order('updated_at', { ascending: false }).limit(12)
   ]);
   var r = results[0], recent = results[1];
@@ -1283,7 +1295,7 @@ async function viewList(key, q, flt, pub) {
     /* Editor/pengurus yang berhak menerbitkan dapat meninjau tulisan orang lain.
        Tombol tetap tampil untuk artikel yang sedang menunggu tinjauan, karena
        keputusan terbit/kembalikan berbeda dari sekadar menyunting. */
-    var reviewable = key === 'berita' && (isAdmin() || r === 'pengurus' || r === 'editor') && itemStatus(x) !== 'published' && x.created_by !== me;
+    var reviewable = key === 'berita' && (isAdmin() || r === 'pengurus' || r === 'editor') && !x.published && x.created_by !== me;
     /* Jurnalis tidak boleh menerbitkan sendiri (ditegakkan guard_publish di schema.sql). */
     var canPub = writable && !(r === 'jurnalis' && !x.published);
     var media = safeMediaURL(x.data.foto || x.data.logo), title = c.ti(x.data) || '(tanpa judul)';
@@ -1293,7 +1305,7 @@ async function viewList(key, q, flt, pub) {
   }).join('');
   var managed = S.set.managed && S.set.managed[key];
   shell(c.l, key, (!managed ? '<div class="note">Jenis ini belum dikelola CMS, jadi situs masih memakai data bawaan. ' + (isAdmin() ? '<button class="btn s" id="mng">Aktifkan pengelolaan</button> (situs akan memakai data di sini, termasuk bila kosong)' : 'Minta admin mengaktifkannya.') + '</div>' : '') +
-    '<div class="panel"><div class="bar"><input type="search" id="q" placeholder="Cari…" value="' + esc(q || '') + '">' + (ff ? '<select id="flt" aria-label="Filter ' + esc(ff.l.toLowerCase()) + '"><option value="">Semua ' + esc(ff.l.toLowerCase()) + '</option>' + ff.o.map(function (o) { return '<option' + (o === flt ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' : '') + '<select id="pubFilter" aria-label="Status publikasi"><option value="">Semua status</option><option value="published"' + (pub === 'published' ? ' selected' : '') + '>Terbit</option><option value="review"' + (pub === 'review' ? ' selected' : '') + '>Menunggu tinjauan</option><option value="rejected"' + (pub === 'rejected' ? ' selected' : '') + '>Ditolak</option><option value="draft"' + (pub === 'draft' ? ' selected' : '') + '>Draf</option></select></div>' +
+    '<div class="panel"><div class="bar"><input type="search" id="q" placeholder="Cari…" value="' + esc(q || '') + '">' + (ff ? '<select id="flt" aria-label="Filter ' + esc(ff.l.toLowerCase()) + '"><option value="">Semua ' + esc(ff.l.toLowerCase()) + '</option>' + ff.o.map(function (o) { return '<option' + (o === flt ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' : '') + '<select id="pubFilter" aria-label="Status publikasi"><option value="">Semua status</option><option value="published"' + (pub === 'published' ? ' selected' : '') + '>Terbit</option><option value="scheduled"' + (pub === 'scheduled' ? ' selected' : '') + '>Terjadwal</option><option value="review"' + (pub === 'review' ? ' selected' : '') + '>Menunggu tinjauan</option><option value="rejected"' + (pub === 'rejected' ? ' selected' : '') + '>Ditolak</option><option value="draft"' + (pub === 'draft' ? ' selected' : '') + '>Draf</option></select></div>' +
     (shown.length ? '<table><thead><tr><th>Judul</th><th class="hm">Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="empty">' + (list.length ? 'Tidak ada yang cocok.' : 'Belum ada data.') + '</div>') + '</div>',
     '<a class="btn" data-nav href="#/' + key + '/new">+ Tambah</a>');
   var qi = $('#q'); qi.addEventListener('input', function () { clearTimeout(qi.__t); qi.__t = setTimeout(function () { viewList(key, qi.value, $('#flt') && $('#flt').value, $('#pubFilter').value); var n = $('#q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
@@ -1311,10 +1323,11 @@ async function viewList(key, q, flt, pub) {
         /* Alur eksplisit: putuskan dulu, baru minta catatan bila mengembalikan. */
         var approve = confirm('OK = Setujui & terbitkan.\nBatal = Kembalikan ke penulis.\n\n' + (c.ti(rv.data) || '(tanpa judul)'));
         var note = '';
+        var rvFuture = approve && isFutureDate(rv.data && rv.data.tanggal);
         if (!approve) {
           note = prompt('Catatan untuk penulis (alasan dikembalikan):', '');
           if (note === null) return;
-        } else if (!confirm('Konfirmasi terakhir: terbitkan artikel ini sekarang?')) { return; }
+        } else if (!confirm(rvFuture ? 'Konfirmasi terakhir: jadwalkan artikel ini terbit pada ' + fd(rv.data && rv.data.tanggal) + '?' : 'Konfirmasi terakhir: terbitkan artikel ini sekarang?')) { return; }
         var nextData = Object.assign({}, rv.data || {});
         nextData.tinjauan = approve ? 'disetujui' : 'ditolak';
         nextData.catatan_editor = approve ? '' : note.slice(0, 500);
@@ -1322,13 +1335,13 @@ async function viewList(key, q, flt, pub) {
         nextData.ditinjau_pada = new Date().toISOString().slice(0, 10);
         var rv2 = await sb.from('content_items').update({ data: nextData, published: !!approve }).eq('id', rv.id).select('id').single();
         if (rv2.error) throw rv2.error;
-        toast(approve ? 'Artikel disetujui dan diterbitkan.' : 'Artikel dikembalikan ke penulis.');
+        toast(approve ? (rvFuture ? 'Artikel disetujui dan dijadwalkan terbit pada ' + fd(nextData.tanggal) + '.' : 'Artikel disetujui dan diterbitkan.') : 'Artikel dikembalikan ke penulis.');
         viewList(key, $('#q') && $('#q').value, $('#flt') && $('#flt').value, $('#pubFilter') && $('#pubFilter').value);
         return;
       }
       if (b.hasAttribute('data-del')) { if (!isAdmin()) throw new Error('Hanya Super Admin yang dapat menghapus konten.'); if (!confirm('Hapus data ini? Tindakan ini tidak dapat dibatalkan.')) return; var r = await sb.from('content_items').delete().eq('id', b.getAttribute('data-del')); if (r.error) throw r.error; toast('Dihapus.'); }
       else if (b.hasAttribute('data-dup')) { var s = S.items[key].filter(function (x) { return x.id === b.getAttribute('data-dup'); })[0]; var d = JSON.parse(JSON.stringify(s.data)); if (d.judul) d.judul += ' (salinan)'; if (key === 'berita') d.slug = await uniqueBeritaSlug(slugify(d.judul)); var mx = S.items[key].reduce(function (m, x) { return Math.max(m, x.sort); }, 0); var r2 = await sb.from('content_items').insert({ type: key, data: d, sort: mx + 10, published: false }).select('id').single(); if (r2.error) throw r2.error; toast('Disalin sebagai draf.'); }
-      else if (b.hasAttribute('data-pub')) { var s2 = S.items[key].filter(function (x) { return x.id === b.getAttribute('data-pub'); })[0]; if (!isAdmin() && S.me.role !== 'pengurus' && S.me.role !== 'editor' && s2.created_by !== (S.user.email || '').toLowerCase()) throw new Error('Anda hanya dapat menerbitkan konten yang Anda buat.'); var r3 = await sb.from('content_items').update({ published: !s2.published }).eq('id', s2.id).select('id').single(); if (r3.error) throw r3.error; toast(s2.published ? 'Disembunyikan.' : 'Diterbitkan.'); }
+      else if (b.hasAttribute('data-pub')) { var s2 = S.items[key].filter(function (x) { return x.id === b.getAttribute('data-pub'); })[0]; if (!isAdmin() && S.me.role !== 'pengurus' && S.me.role !== 'editor' && s2.created_by !== (S.user.email || '').toLowerCase()) throw new Error('Anda hanya dapat menerbitkan konten yang Anda buat.'); var r3 = await sb.from('content_items').update({ published: !s2.published }).eq('id', s2.id).select('id').single(); if (r3.error) throw r3.error; toast(s2.published ? 'Disembunyikan.' : (key === 'berita' && isFutureDate(s2.data && s2.data.tanggal) ? 'Artikel dijadwalkan terbit pada ' + fd(s2.data.tanggal) + '.' : 'Diterbitkan.')); }
       else { if (!isAdmin()) throw new Error('Hanya Super Admin yang dapat mengubah urutan konten.'); var id = b.getAttribute('data-id'), dir = +b.getAttribute('data-mv'), vis = shown, i = vis.findIndex(function (x) { return x.id === id; }), j = i + dir; if (j < 0 || j >= vis.length) return; var A = vis[i], B = vis[j], sa = A.sort, sbv = B.sort; if (sa === sbv) { sbv = sa + dir; } var u1 = await sb.from('content_items').update({ sort: sbv }).eq('id', A.id).select('id').single(), u2 = await sb.from('content_items').update({ sort: sa }).eq('id', B.id).select('id').single(); if (u1.error || u2.error) throw (u1.error || u2.error); }
       viewList(key, $('#q') && $('#q').value, $('#flt') && $('#flt').value, $('#pubFilter') && $('#pubFilter').value);
     } catch (er) { toast(errMsg(er), 1); }
@@ -1384,6 +1397,7 @@ async function viewEdit(key, id) {
     if (_st === 'review') hint += '<div class="note">Status: <b>menunggu tinjauan</b>. Artikel belum tampil di situs sampai disetujui editor.</div>';
     else if (_st === 'rejected') hint += '<div class="note">Dikembalikan editor' + (_note ? ': <b>' + esc(_note) + '</b>' : '.') + ' Perbaiki lalu ajukan tinjauan kembali.</div>';
     else if (_st === 'draft') hint += '<div class="note">Status: <b>draf</b>. Bila sudah siap, ajukan tinjauan agar editor dapat memeriksa sebelum terbit.</div>';
+    else if (_st === 'scheduled') hint += '<div class="note">Status: <b>terjadwal</b>. Artikel tayang otomatis pada tanggal terbit yang dipilih.</div>';
   }
   var fields = c.F.map(function (f) {
     if (key === 'berita' && f.k === 'kategori') { var ff = Object.assign({}, f); ff.o = S.me.role === 'jurnalis' ? KATEGORI_JURNALIS : taxonomyCategories(); ff.h = 'Pilih satu kategori.' + (S.me.role === 'jurnalis' ? ' Peran Jurnalis hanya dapat memilih Literasi dan Opini.' : ' Kategori dan subkategori diatur di Pengaturan > Kategori & Subkategori.'); return ff; }
@@ -1415,7 +1429,7 @@ async function viewEdit(key, id) {
     var st0 = item ? itemStatus(item) : 'draft', info0 = STATUS_INFO[st0] || STATUS_INFO.draft;
     pubHTML = '<div class="pubbar"><span class="pubbar-t">Status</span><span class="chip ' + info0.cls + '" id="pubState">' + info0.l + '</span>' +
       '<div class="pubseg" role="group" aria-label="Status publikasi"><button type="button" class="pub-opt' + (pubDefault ? '' : ' on') + '" data-pubset="0" aria-pressed="' + (pubDefault ? 'false' : 'true') + '">Draf</button><button type="button" class="pub-opt' + (pubDefault ? ' on' : '') + '" data-pubset="1" aria-pressed="' + (pubDefault ? 'true' : 'false') + '"' + (pubLocked ? ' disabled title="Hanya Pengurus yang dapat menerbitkan tulisan Jurnalis."' : '') + '>Terbit</button></div>' +
-      '<small class="pubbar-h">' + (pubLocked ? 'Tulisan Jurnalis disimpan sebagai draf dan ditinjau Pengurus sebelum terbit.' : 'Pilih Draf untuk menyimpan tanpa menayangkan artikel.') + '</small>' +
+      '<small class="pubbar-h">' + (pubLocked ? 'Tulisan Jurnalis disimpan sebagai draf dan ditinjau Pengurus sebelum terbit.' : 'Pilih Draf untuk menyimpan tanpa menayangkan artikel. Bila Tanggal terbit di masa depan, artikel dijadwalkan dan tayang otomatis pada tanggal tersebut.') + '</small>' +
       '<input type="checkbox" id="pub"' + (pubDefault ? ' checked' : '') + ' hidden></div>';
   } else {
     pubHTML = '<label class="chk"><input type="checkbox" id="pub" ' + (pubDefault ? 'checked' : '') + '> Terbitkan (tampil di situs)</label>';
@@ -1442,8 +1456,10 @@ async function viewEdit(key, id) {
     /* Segmented Draf/Terbit hanya mengubah #pub; alur simpan tetap satu jalur.
        Label tombol dan chip status ikut menyesuaikan agar niat terlihat jelas. */
     var pubBox = $('#pub'), pubState = $('#pubState'), pubOpts = $$('.pub-opt', form);
+    var tanggalWrap = fieldWrap(form, 'tanggal'), tanggalIn = tanggalWrap && $('.in', tanggalWrap);
     function paintPub() {
       var on = !!(pubBox && pubBox.checked);
+      var sched = on && !!(tanggalIn && isFutureDate(tanggalIn.value));
       pubOpts.forEach(function (o) {
         var active = (o.getAttribute('data-pubset') === '1') === on;
         o.classList.toggle('on', active);
@@ -1451,14 +1467,14 @@ async function viewEdit(key, id) {
       });
       if (pubState) {
         var st = 'draft';
-        if (on) st = 'published';
+        if (on) st = sched ? 'scheduled' : 'published';
         else if (item) { var cur = itemStatus(item); if (cur === 'review' || cur === 'rejected') st = cur; }
         var info = STATUS_INFO[st] || STATUS_INFO.draft;
         pubState.className = 'chip ' + info.cls;
         pubState.textContent = info.l;
       }
       var saveBtn = $('#save');
-      if (saveBtn) saveBtn.textContent = on ? 'Simpan & terbitkan' : 'Simpan draf';
+      if (saveBtn) saveBtn.textContent = on ? (sched ? 'Simpan & jadwalkan' : 'Simpan & terbitkan') : 'Simpan draf';
     }
     pubOpts.forEach(function (o) {
       o.addEventListener('click', function () {
@@ -1467,6 +1483,10 @@ async function viewEdit(key, id) {
         S.dirty = true; paintPub();
       });
     });
+    if (tanggalIn) {
+      tanggalIn.addEventListener('input', paintPub);
+      tanggalIn.addEventListener('change', paintPub);
+    }
     paintPub();
   }
   if (canSubmitReview) {
@@ -1520,7 +1540,8 @@ async function viewEdit(key, id) {
          memicu guard route() yang masih melihat S.dirty = true dan menampilkan
          konfirmasi "Perubahan belum disimpan" padahal simpan berhasil. */
       S.dirty = false; routeGuardSkip = true;
-      var savedMsg = key !== 'berita' ? 'Tersimpan.' : submittingReview ? 'Artikel diajukan untuk tinjauan.' : pub ? 'Artikel diterbitkan.' : 'Draf tersimpan.';
+      var scheduled = key === 'berita' && pub && isFutureDate(d.tanggal);
+      var savedMsg = key !== 'berita' ? 'Tersimpan.' : submittingReview ? 'Artikel diajukan untuk tinjauan.' : pub ? (scheduled ? 'Artikel dijadwalkan terbit pada ' + fd(d.tanggal) + '.' : 'Artikel diterbitkan.') : 'Draf tersimpan.';
       toast(savedMsg + (slugNote ? ' ' + slugNote : ''));
       if (location.hash === '#/' + key) route(); else location.hash = '#/' + key;
     } catch (er) { toast('Gagal menyimpan: ' + errMsg(er), 1); btn.disabled = false; }

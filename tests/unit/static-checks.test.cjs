@@ -322,6 +322,31 @@ cek('backup database tersedia lewat npm run backup:db dan folder backup di-ignor
   assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'staging-observability-dan-performa.md')), 'dokumen operasional staging tidak ada');
 });
 
+cek('jadwal terbit artikel & thumbnail video YouTube terpasang di web, APK, CSS, dan CMS', () => {
+  const content = read('js/content.js');
+  assert.ok(content.indexOf('function isFutureDate') > -1 && content.indexOf('function visibleData') > -1, 'filter jadwal web belum ada');
+  assert.ok(content.indexOf('todayWIB') > -1, 'filter jadwal harus memakai tanggal WIB');
+  const apk = read('app/www/js/api.js');
+  assert.ok(apk.indexOf('function isFutureDate') > -1 && apk.indexOf('function hideScheduled') > -1, 'filter jadwal APK belum ada');
+  assert.ok(apk.indexOf('cachedContent: function () { return hideScheduled') > -1, 'cache APK harus ikut menyaring artikel terjadwal');
+  const meta = read('api/article-meta.js');
+  assert.ok(meta.indexOf('if(isFutureDate(d.tanggal))') > -1, 'SSR artikel harus menolak artikel terjadwal');
+  const sm = read('api/sitemap.js');
+  assert.ok(sm.indexOf('if (isFutureDate(tanggal)) continue;') > -1, 'sitemap harus melewati artikel terjadwal');
+  const admin = read('admin/admin.js');
+  assert.ok(admin.indexOf("scheduled: { l: 'Terjadwal'") > -1, 'status Terjadwal di CMS belum ada');
+  assert.ok(admin.indexOf("'Simpan & jadwalkan'") > -1, 'label simpan terjadwal belum ada');
+  assert.ok(admin.indexOf("x.type === 'berita'") > -1 && admin.indexOf('tanggal:data->>tanggal') > -1, 'status terjadwal harus khusus berita dan dashboard membaca tanggal');
+  const app = read('js/app.js');
+  assert.ok(app.indexOf('class="avid-thumb"') > -1, 'thumbnail video artikel belum dirender');
+  assert.ok(app.indexOf('/hqdefault.jpg" alt="" loading="lazy"') > -1, 'gambar thumbnail YouTube belum dipakai');
+  const css = read('css/style.css');
+  assert.ok(css.indexOf('.avid-thumb{') > -1 && css.indexOf('.avid-thumb img{') > -1, 'gaya thumbnail video belum ada');
+  const ver = json('vercel.json');
+  const csp = (ver.headers || []).flatMap((h) => h.headers || []).find((x) => x.key === 'Content-Security-Policy');
+  assert.ok(csp && /img-src[^;]*https:/.test(csp.value), 'CSP harus mengizinkan gambar https (i.ytimg.com)');
+});
+
 cek('persiapan Fase 2E sinkron dengan public.content_items dan tanpa sisa heredoc', () => {
   const dir = path.join(ROOT, 'PHASE-2E-BACKFILL-PREPARATION');
   for (const f of fs.readdirSync(dir)) {

@@ -10,6 +10,17 @@
   M.paras = function (s) { return String(s || '').split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
   M.kv = function (s) { return M.lines(s).map(function (l) { var i = l.indexOf(':'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }); };
   M.yt = function (s) { s = String(s || '').trim(); var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : s; };
+  /* Jadwal terbit: artikel berstatus terbit dengan tanggal di masa depan (WIB)
+     ditahan dari tampilan publik sampai tanggalnya tiba. */
+  function todayWIB() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+  function isFutureDate(s) { s = String(s || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) && s > todayWIB(); }
+  function visibleData(d) {
+    if (!d || !d.items || !Array.isArray(d.items.berita)) return d;
+    var out = Object.assign({}, d);
+    out.items = Object.assign({}, d.items);
+    out.items.berita = d.items.berita.filter(function (x) { return !(x && isFutureDate(x.tanggal)); });
+    return out;
+  }
   M.mark = function (s) { return M.esc(s).replace(/\*\*(.+?)\*\*/g, '<mark>$1</mark>'); };
   /* Tabel markdown: | judul | judul | + | --- | ---: | + baris data.
      Perataan kolom memakai ---:, :---:, atau :---. Sel mendukung **tebal**,
@@ -270,9 +281,10 @@
      memastikan halaman hanya dimuat ulang bila isinya memang berbeda. */
   var rendered = false, shownRaw = null;
   function go(d) {
+    d = visibleData(d);
     if (rendered) return; rendered = true; shownRaw = d ? JSON.stringify(d) : 'null'; M.D = d || null;
     try { if (d) M.prep(); } catch (e) { M.D = null; }
-    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=2f3cb9e365' : '/js/app.js?v=2f3cb9e365');
+    var s = document.createElement('script'); s.src = (location.protocol === 'file:' ? 'js/app.js?v=e7b1125e98' : '/js/app.js?v=e7b1125e98');
     s.onload = function () { try { M.apply(); } catch (e) { if (window.console) console.error(e); } };
     document.body.appendChild(s);
   }
@@ -307,7 +319,10 @@
   var timer = setTimeout(function () { go(cache); }, cache ? 0 : 3000);
   Promise.all([q('content_items?select=type,data&published=eq.true&order=sort.asc,created_at.asc,id.asc'), q('site_settings?select=key,value&order=key.asc'), q('author_profiles?select=id,nama,foto,bidang,pendidikan,pengalaman,bio,kontak&order=nama.asc').then(function (v) { return Array.isArray(v) ? v : []; }).catch(function () { return null; })]).then(function (r) {
     var d = { items: {}, set: {} };
-    r[0].forEach(function (x) { (d.items[x.type] = d.items[x.type] || []).push(x.data); });
+    r[0].forEach(function (x) {
+      if (x && x.type === 'berita' && isFutureDate(x.data && x.data.tanggal)) return;
+      (d.items[x.type] = d.items[x.type] || []).push(x.data);
+    });
     r[1].forEach(function (x) { d.set[x.key] = x.value; });
     /* Profil penulis: disimpan terpisah dari items agar tidak tercampur konten.
        Filter published TIDAK dipakai di query: hak select anon pada tabel ini
