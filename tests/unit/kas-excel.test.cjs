@@ -182,22 +182,25 @@ cek('pendaftaran CMS: field Excel, data kas, dan preferensi impor tidak tersimpa
   assert.ok(admin.indexOf("if (f.t === 'excel') return undefined;") > -1, 'readField belum melewati field excel');
   assert.ok(admin.indexOf("if (f.t === 'kasdata')") > -1, 'readField belum membaca kasdata');
   assert.ok(/MAX_FILE_SIZE\s*=\s*8\s*\*\s*1024\s*\*\s*1024/.test(read('admin/excel.js')), 'batas 8 MB tidak ada');
+  for (const token of ['kasLaporanUpsert', 'kasArchiveCurrent', 'kasSyncCurrent', 'kasLaporanSummary']) {
+    assert.ok(admin.indexOf(token) > -1, 'helper riwayat periode tidak ada di admin.js: ' + token);
+  }
 });
 
 cek('renderer publik: diagram, transaksi, arsip, dokumen, & escape aman', () => {
   const app = read('js/app.js');
   const html = read('index.html');
-  for (const id of ['kas-home', 'kas-hero', 'kas-saldo', 'kas-flow-chart', 'kas-chart-body', 'kas-chart-rows', 'kas-composition', 'kas-ring', 'kas-transactions', 'kas-trans-list', 'kas-trans-more', 'kas-arsip', 'kas-arsip-list', 'kas-docs', 'kas-doc-list', 'kas-keterangan']) {
+  for (const id of ['kas-home', 'kas-hero', 'kas-saldo', 'kas-flow-chart', 'kas-chart-body', 'kas-chart-rows', 'kas-composition', 'kas-ring', 'kas-transactions', 'kas-trans-list', 'kas-trans-more', 'kas-global', 'kas-global-in', 'kas-global-out', 'kas-global-net', 'kas-arsip', 'kas-arsip-list', 'kas-docs', 'kas-doc-list', 'kas-keterangan']) {
     assert.ok(html.indexOf('id="' + id + '"') > -1, 'elemen tidak ada di index.html: ' + id);
   }
-  for (const token of ['kas-chart-col', 'kas-comp-list', 'laporan_pdf', 'data.laporan', 'data.transaksi', 'saldoDerived', 'escText(']) {
+  for (const token of ['kas-chart-col', 'kas-comp-list', 'laporan_pdf', 'data.laporan', 'data.transaksi', 'saldoDerived', 'escText(', 'kas-global-in', 'gPeriods']) {
     assert.ok(app.indexOf(token) > -1, 'token tidak ada di app.js: ' + token);
   }
   /* Judul kartu laporan tidak boleh memakai <header>: situs memakai pemilih
      elemen global "header" untuk header utama, sehingga <header> di dalam
      kartu akan ikut menjadi position:fixed dan menutupi header situs. */
   assert.ok(!/<header\b[^>]*kas-card-head/i.test(html), 'kas-card-head tidak boleh memakai elemen <header>');
-  assert.ok((html.match(/<div class="kas-card-head">/g) || []).length === 5, 'kas-card-head harus berupa <div>');
+  assert.ok((html.match(/<div class="kas-card-head">/g) || []).length === 6, 'kas-card-head harus berupa <div>');
   /* Rasio ekstrem ditampilkan ringkas agar tidak meluber keluar ring. */
   assert.ok(app.indexOf("ratio>999?'>999%':pctLabel+'%'") > -1, 'pembatas persentase ring tidak ada');
 });

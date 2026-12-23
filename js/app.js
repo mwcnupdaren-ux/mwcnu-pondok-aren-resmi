@@ -156,6 +156,40 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
     if(typeof data.dokumen==='string'&&data.dokumen.trim())addDoc(data.dokumen,'Dokumen laporan keuangan',0);
   }
 
+  /* Total keseluruhan: gabungan seluruh periode laporan yang tersimpan.
+     Riwayat "laporan" menjadi sumber utama; bila belum ada riwayat, angka
+     periode berjalan dipakai sebagai satu periode. */
+  function kasPeriodKey(s){return String(s||'').replace(/\s+/g,' ').trim().toLowerCase()}
+  var gPeriods=[],gSeen={};
+  if(enabled&&Array.isArray(data.laporan)){
+    for(var gi=0;gi<data.laporan.length&&gPeriods.length<500;gi++){
+      var gr=data.laporan[gi];
+      if(!gr||typeof gr!=='object')continue;
+      var grIn=num(gr.pemasukan),grOut=num(gr.pengeluaran);
+      if(grIn===null&&grOut===null)continue;
+      var grPeriode=clampText(gr.periode,80),grNama=clampText(gr.nama,120);
+      var grKey=kasPeriodKey(grPeriode)?('p:'+kasPeriodKey(grPeriode)):(grNama?('n:'+kasPeriodKey(grNama)):'');
+      if(grKey&&gSeen[grKey])continue;
+      if(grKey)gSeen[grKey]=1;
+      gPeriods.push({periode:grPeriode,masuk:grIn!==null?grIn:0,keluar:grOut!==null?grOut:0});
+    }
+  }
+  if(enabled&&(pemasukan!==null||pengeluaran!==null)){
+    var curPeriodKey=kasPeriodKey(periode),gMatched=null;
+    if(curPeriodKey){
+      for(var gm=0;gm<gPeriods.length;gm++){
+        if(kasPeriodKey(gPeriods[gm].periode)===curPeriodKey){gMatched=gPeriods[gm];break}
+      }
+    }
+    if(gMatched){
+      gMatched.masuk=pemasukan!==null?pemasukan:0;
+      gMatched.keluar=pengeluaran!==null?pengeluaran:0;
+    }else if(!gPeriods.length){
+      /* Data lama tanpa riwayat: periode berjalan menjadi satu-satunya periode. */
+      gPeriods.push({periode:periode,masuk:pemasukan!==null?pemasukan:0,keluar:pengeluaran!==null?pengeluaran:0});
+    }
+  }
+
   var hasTotals=saldoAwal!==null||pemasukan!==null||pengeluaran!==null||saldo!==null;
   var hasContent=enabled&&(hasTotals||months.length>0||txs.length>0||arsip.length>0||docs.length>0);
   var note=byId('kas-keterangan');
@@ -196,6 +230,28 @@ function phSafe(u){var s=liveImageURL(u);return s?ph(s):null}
   if(hero){
     hero.hidden=saldo===null&&!anyStat;
     hero.classList.toggle('kas-hero--solo',saldo===null||!anyStat);
+  }
+
+  /* Kartu total keseluruhan lintas periode */
+  var globalBox=byId('kas-global');
+  if(globalBox){
+    if(gPeriods.length){
+      var gTotalIn=0,gTotalOut=0;
+      gPeriods.forEach(function(g){gTotalIn+=g.masuk;gTotalOut+=g.keluar});
+      var gNet=gTotalIn-gTotalOut;
+      setText('kas-global-in',rp(gTotalIn));
+      setText('kas-global-out',rp(gTotalOut));
+      setText('kas-global-net',signedRp(gNet));
+      var gNetRow=byId('kas-global-net-row');
+      if(gNetRow){
+        gNetRow.classList.toggle('is-pos',gNet>0);
+        gNetRow.classList.toggle('is-neg',gNet<0);
+      }
+      var gMeta='Akumulasi '+gPeriods.length+' periode laporan';
+      if(gPeriods.length===1&&gPeriods[0].periode)gMeta+=' \u00b7 '+gPeriods[0].periode;
+      setText('kas-global-meta',gMeta);
+      globalBox.hidden=false;
+    }else globalBox.hidden=true;
   }
 
   /* Diagram arus kas bulanan */

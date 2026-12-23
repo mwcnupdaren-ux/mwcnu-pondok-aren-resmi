@@ -223,6 +223,9 @@ async function installAdminNet(page, base, mock) {
         docsVisible: vis('kas-docs'), docCount: document.querySelectorAll('#kas-doc-list .kas-doc-item').length,
         docLinks: Array.from(document.querySelectorAll('#kas-doc-list .kas-doc-item')).map((a) => ({ href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), text: a.textContent })),
         note: t('kas-keterangan'), noteHidden: document.getElementById('kas-keterangan').hidden,
+        globalVisible: vis('kas-global'), globalIn: t('kas-global-in'), globalOut: t('kas-global-out'),
+        globalNet: t('kas-global-net'), globalMeta: t('kas-global-meta'),
+        globalNetNeg: document.getElementById('kas-global-net-row').classList.contains('is-neg'),
         noteBold: document.querySelectorAll('#kas-keterangan b').length,
         xss: window.__kasXss,
         siteHeader: (() => {
@@ -273,13 +276,18 @@ async function installAdminNet(page, base, mock) {
       full.docLinks[0].target === '_blank' && /noopener/.test(full.docLinks[0].rel || '') &&
       /Laporan Keuangan Resmi\.pdf/.test(full.docLinks[0].text) && /1,2 MB/.test(full.docLinks[0].text),
       JSON.stringify({ arsip: full.arsipCount, docs: full.docLinks }).slice(0, 450));
+    rep.cek('publik lengkap: total keseluruhan menjumlahkan seluruh periode tanpa dobel', full.globalVisible &&
+      full.globalIn === 'Rp 4.200.000' && full.globalOut === 'Rp 3.100.000' &&
+      full.globalNet === 'Rp 1.100.000' && /Akumulasi 2 periode laporan/.test(full.globalMeta) &&
+      !full.globalNetNeg,
+      JSON.stringify({ vis: full.globalVisible, i: full.globalIn, o: full.globalOut, n: full.globalNet, m: full.globalMeta, neg: full.globalNetNeg }).slice(0, 450));
     rep.cek('publik lengkap: teks berbahaya di-escape tanpa eksekusi', full.transXssImg === 0 && full.xss === undefined &&
       full.noteBold === 0 && /<b>Bukan HTML\.<\/b>/.test(full.note) && full.noteHidden === false,
       JSON.stringify({ img: full.transXssImg, xss: full.xss, bold: full.noteBold, note: full.note }).slice(0, 300));
     rep.cek('publik lengkap: header situs utuh & judul kartu kas tidak menutupi header',
       !!full.siteHeader && full.siteHeader.pos === 'fixed' && full.siteHeader.navDisplay !== 'none' &&
       full.siteHeader.navW > 0 && full.siteHeader.navH > 0 &&
-      full.kasHeads.length === 5 && full.kasHeads.every((h) => h.pos === 'static' && h.inCard) &&
+      full.kasHeads.length === 6 && full.kasHeads.every((h) => h.pos === 'static' && h.inCard) &&
       full.kasHeadCover === 0,
       JSON.stringify({ siteHeader: full.siteHeader, kasHeads: full.kasHeads, cover: full.kasHeadCover }).slice(0, 600));
 
@@ -373,6 +381,42 @@ async function installAdminNet(page, base, mock) {
       JSON.stringify(ext));
     rep.cek('publik rasio ekstrem: tanpa error JS', pExt.errs.length === 0, pExt.errs.slice(0, 3).join(' | '));
     await pExt.page.close();
+
+    /* ===================== 2c. PUBLIK: TOTAL GLOBAL LINTAS PERIODE ===================== */
+    const multiKas = {
+      tampil: true,
+      periode: 'Desember 2026',
+      saldo_awal: 8850143,
+      pemasukan: 500000,
+      pengeluaran: 200000,
+      saldo: 9150143,
+      laporan: [
+        { nama: 'Kas Desember.xlsx', diunggah: '2026-12-31', periode: 'Desember 2026', baris: 10, sumber: 'Transaksi', pemasukan: 500000, pengeluaran: 200000 },
+        { nama: 'Kas November.xlsx', diunggah: '2026-11-30', periode: 'November 2026', baris: 12, sumber: 'Transaksi', pemasukan: 1, pengeluaran: 10000 },
+        { nama: 'Kas November ulang.xlsx', diunggah: '2026-12-01', periode: 'November 2026', baris: 9, sumber: 'Transaksi', pemasukan: 999999, pengeluaran: 999999 }
+      ]
+    };
+    const pMulti = await newMockPage(browser, web.base, { site_settings: [{ key: 'kas', value: multiKas }] }, { width: 1366, height: 900 });
+    await pMulti.page.goto(web.base + '/?t=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const multiReady = await waitFor(async () => pMulti.page.evaluate(() => {
+      const s = document.getElementById('kas-global');
+      return !!s && !s.hidden && (document.getElementById('kas-global-in').textContent || '').indexOf('500.001') > -1;
+    }), 12000);
+    const multi = await pMulti.page.evaluate(() => {
+      const t = (id) => { const e = document.getElementById(id); return e ? (e.textContent || '').trim() : ''; };
+      const row = document.getElementById('kas-global-net-row');
+      return {
+        in: t('kas-global-in'), out: t('kas-global-out'), net: t('kas-global-net'),
+        meta: t('kas-global-meta'), neg: row.classList.contains('is-neg'),
+        periodeHero: t('kas-periode')
+      };
+    });
+    rep.cek('publik multi-periode: total global dijumlah otomatis & periode ganda tidak dihitung', multiReady &&
+      multi.in === 'Rp 500.001' && multi.out === 'Rp 210.000' && multi.net === 'Rp 290.001' &&
+      /Akumulasi 2 periode laporan/.test(multi.meta) && !multi.neg && multi.periodeHero === 'Desember 2026',
+      JSON.stringify(multi));
+    rep.cek('publik multi-periode: tanpa error JS', pMulti.errs.length === 0, pMulti.errs.slice(0, 3).join(' | '));
+    await pMulti.page.close();
 
     /* ===================== 3. PUBLIK: KOSONG / NONAKTIF ===================== */
     const hiddenKas = Object.assign({}, fullKas(), { tampil: false });
@@ -570,6 +614,74 @@ async function installAdminNet(page, base, mock) {
     await sleep(200);
     const adminMob = await adminPage.evaluate(() => ({ docW: document.documentElement.scrollWidth, winW: window.innerWidth }));
     rep.cek('CMS kas: formulir mobile 390px tidak overflow horizontal', adminMob.docW <= adminMob.winW + 1, JSON.stringify(adminMob));
+
+    /* ===================== 4b. CMS: PERIODE LAMA TERARSIP & TIDAK DOBEL ===================== */
+    const prevKas = { tampil: true, periode: 'November 2026', saldo_awal: 8860142, pemasukan: 1, pengeluaran: 10000, saldo: 8850143 };
+    const mockPrev = { staff: [{ email: 'admin@uji.id', role: 'super_admin', nama: 'Admin Uji' }], settings: [{ key: 'kas', value: prevKas }], saved: [], tables: {} };
+    const adminPage2 = await browser.newPage();
+    await adminPage2.setViewport({ width: 1366, height: 950 });
+    const adminErrs2 = [];
+    adminPage2.on('pageerror', (e) => adminErrs2.push(e.message));
+    await adminPage2.evaluateOnNewDocument((sess) => {
+      try { localStorage.setItem('sb-wvfcifqolohfipvepxss-auth-token', JSON.stringify(sess)); } catch (e) {}
+    }, ADMIN_SESSION);
+    await installAdminNet(adminPage2, web.base, mockPrev);
+    await adminPage2.goto(web.base + '/admin/#/set/kas', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const prevReady = await waitFor(async () => adminPage2.evaluate(() => {
+      const f = document.getElementById('form');
+      return !!f && (document.querySelector('[data-k="periode"] .in') || {}).value === 'November 2026';
+    }), 12000);
+    const input2 = await adminPage2.$('.xls-file');
+    await input2.uploadFile(csvPath);
+    const preview2 = await waitFor(async () => adminPage2.evaluate(() => {
+      const b = document.querySelector('.xls-result');
+      return !!b && !b.hidden && !!b.querySelector('[data-act="xls-apply"]');
+    }), 8000);
+    if (preview2) await adminPage2.click('[data-act="xls-apply"]');
+    const archived = await waitFor(async () => adminPage2.evaluate(() => {
+      try {
+        const lap = JSON.parse((document.querySelector('[data-k="laporan"] .in') || {}).value || '[]');
+        return lap.length === 2 && lap.some((x) => x.periode === 'November 2026' && x.pemasukan === 1 && x.pengeluaran === 10000);
+      } catch (e) { return false; }
+    }), 5000);
+    const prevState = await adminPage2.evaluate(() => {
+      const val = (k) => (document.querySelector('[data-k="' + k + '"] .in') || {}).value || '';
+      const lap = JSON.parse(val('laporan') || '[]');
+      return { periode: val('periode'), lap: lap.map((x) => ({ periode: x.periode, pemasukan: x.pemasukan, pengeluaran: x.pengeluaran, nama: x.nama })) };
+    });
+    rep.cek('CMS periode baru: data periode lama otomatis diarsipkan untuk total keseluruhan', prevReady && preview2 && archived &&
+      prevState.periode === 'Januari 2026' && prevState.lap[0].periode === 'Januari 2026' &&
+      prevState.lap.some((x) => x.periode === 'November 2026' && x.pemasukan === 1 && x.pengeluaran === 10000),
+      JSON.stringify(prevState).slice(0, 500));
+
+    /* Impor ulang periode yang sama: baris diperbarui, jumlah laporan tetap 2 */
+    const input3 = await adminPage2.$('.xls-file');
+    await input3.uploadFile(csvPath);
+    const preview3 = await waitFor(async () => adminPage2.evaluate(() => {
+      const b = document.querySelector('.xls-result');
+      return !!b && !b.hidden && !!b.querySelector('[data-act="xls-apply"]');
+    }), 8000);
+    if (preview3) await adminPage2.click('[data-act="xls-apply"]');
+    const afterReimport = await waitFor(async () => adminPage2.evaluate(() => {
+      try {
+        const lap = JSON.parse((document.querySelector('[data-k="laporan"] .in') || {}).value || '[]');
+        return lap.length === 2 && lap.filter((x) => x.periode === 'Januari 2026').length === 1;
+      } catch (e) { return false; }
+    }), 5000);
+    const reState = await adminPage2.evaluate(() => {
+      const lap = JSON.parse((document.querySelector('[data-k="laporan"] .in') || {}).value || '[]');
+      return lap.map((x) => x.periode);
+    });
+    rep.cek('CMS impor ulang periode sama: riwayat tidak dobel', preview3 && afterReimport &&
+      reState.filter((p) => p === 'Januari 2026').length === 1 && reState.filter((p) => p === 'November 2026').length === 1,
+      JSON.stringify(reState));
+    await adminPage2.click('#save');
+    const saved2Ok = await waitFor(async () => mockPrev.saved.length > 0, 8000);
+    const saved2Lap = saved2Ok ? (mockPrev.saved[0].body.value.laporan || []) : [];
+    rep.cek('CMS periode baru: Simpan menyimpan riwayat dua periode tanpa error', saved2Ok &&
+      saved2Lap.length === 2 && saved2Lap.some((x) => x.periode === 'November 2026') &&
+      adminErrs2.length === 0, JSON.stringify({ n: saved2Lap.length, errs: adminErrs2.slice(0, 2) }));
+    await adminPage2.close();
   } finally {
     try { await browser.close(); } catch (e) {}
     try { web.server.close(); } catch (e) {}

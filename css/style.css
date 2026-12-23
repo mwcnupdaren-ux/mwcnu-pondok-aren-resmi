@@ -9928,6 +9928,18 @@ footer.cie-footer {
 #kas-home .kas-stat-in .kas-stat-value{color:var(--acc-deep)}
 #kas-home .kas-stat-out .kas-stat-value{color:var(--kas-out)}
 
+/* Rekap total keseluruhan lintas periode */
+#kas-home .kas-global-card{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 7%,var(--surf)),var(--surf));
+}
+#kas-home .kas-global-stats{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;align-items:stretch;
+}
+#kas-home .kas-global-stats .kas-stat{flex:initial;background:var(--surf)}
+#kas-home .kas-global-net.is-pos .kas-stat-value{color:var(--acc-deep)}
+#kas-home .kas-global-net.is-neg .kas-stat-value{color:var(--kas-out)}
+
 /* Kartu umum */
 #kas-home .kas-card{
   min-width:0;padding:clamp(18px,2vw,24px);
@@ -10173,6 +10185,7 @@ footer.cie-footer {
   #kas-home{padding:44px 0}
   #kas-home .kas-head-meta{align-items:flex-start}
   #kas-home .kas-balance{padding:20px;border-radius:20px}
+  #kas-home .kas-global-stats{grid-template-columns:minmax(0,1fr)}
   #kas-home .kas-stat{flex-basis:100%;padding:14px 16px}
   #kas-home .kas-chart-bars{height:132px;min-height:124px}
   #kas-home .kas-empty{padding:18px;border-radius:18px}

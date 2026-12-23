@@ -105,7 +105,7 @@ var SETS = {
   T('saldo','Saldo akhir (Rp)',{t:'num',h:'Terisi otomatis dari Excel atau dihitung dari saldo awal + pemasukan \u2212 pengeluaran. Boleh negatif bila defisit.'}),
   T('transaksi','Transaksi terbaru',{t:'kasdata',h:'Rincian transaksi hasil impor Excel. Tampil di situs publik sebagai daftar transaksi.'}),
   T('arus_kas','Arus kas bulanan',{t:'kasdata',h:'Data diagram arus kas per bulan hasil impor Excel.'}),
-  T('laporan','Riwayat impor laporan',{t:'kasdata',h:'Rekaman berkas Excel yang pernah diimpor. Tampil sebagai riwayat laporan di situs publik.'}),
+  T('laporan','Riwayat impor laporan & total keseluruhan',{t:'kasdata',h:'Setiap periode yang diimpor otomatis tercatat di sini. Situs publik menjumlahkan pemasukan dan pengeluaran seluruh periode untuk kartu Total Keseluruhan. Impor ulang periode yang sama memperbarui baris yang ada sehingga tidak dihitung ganda.'}),
   T('keterangan','Keterangan laporan',{t:'area',h:'Sumber, catatan singkat, atau penjelasan tambahan untuk warga.'}),
   T('laporan_pdf','Dokumen laporan PDF',{t:'files',max:6,h:'Opsional. Unggah PDF laporan keuangan resmi (maks. 10 MB per berkas). Tampil sebagai daftar dokumen di situs publik.'}),
   T('dokumen','Tautan dokumen laporan (URL)',{t:'url',h:'Opsional. Tautan lama atau eksternal dokumen laporan keuangan.'})
@@ -261,6 +261,122 @@ function kasDateLabel(iso) {
   var s = String(iso || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? fd(s) : s;
 }
+/* ---------- laporan kas: riwayat periode untuk total keseluruhan ---------- */
+function kasNumOrNull(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function kasNormKey(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function kasLaporanKey(rec) {
+  if (!rec || typeof rec !== 'object') return '';
+  var p = kasNormKey(rec.periode);
+  if (p) return 'p:' + p;
+  var n = kasNormKey(rec.nama);
+  return n ? 'n:' + n : '';
+}
+function kasLaporanFind(arr, key) {
+  if (!key) return -1;
+  for (var i = 0; i < arr.length; i++) if (kasLaporanKey(arr[i]) === key) return i;
+  return -1;
+}
+function kasLaporanUpsert(arr, rec, moveFront) {
+  arr = Array.isArray(arr) ? arr.slice() : [];
+  var key = kasLaporanKey(rec), idx = kasLaporanFind(arr, key);
+  if (idx >= 0) {
+    arr[idx] = rec;
+    if (moveFront) { arr.splice(idx, 1); arr.unshift(rec); }
+  } else arr.unshift(rec);
+  return arr.slice(0, 240);
+}
+function kasLaporanSummary(arr) {
+  var seen = {}, count = 0, pemasukan = 0, pengeluaran = 0;
+  (Array.isArray(arr) ? arr : []).forEach(function (r) {
+    if (!r || typeof r !== 'object') return;
+    var a = kasNumOrNull(r.pemasukan), b = kasNumOrNull(r.pengeluaran);
+    if (a === null && b === null) return;
+    var k = kasLaporanKey(r);
+    if (k) { if (seen[k]) return; seen[k] = 1; }
+    count++; pemasukan += a || 0; pengeluaran += b || 0;
+  });
+  return { count: count, pemasukan: pemasukan, pengeluaran: pengeluaran };
+}
+function kasSummaryFromForm(form) {
+  var val = function (k) { var w = fieldWrap(form, k), el = w && $('.in', w); return el ? el.value : ''; };
+  var txCount = 0, txW = fieldWrap(form, 'transaksi');
+  if (txW) { try { var a = JSON.parse($('.in', txW).value || '[]'); if (Array.isArray(a)) txCount = a.length; } catch (e) {} }
+  return {
+    periode: String(val('periode') || '').trim(),
+    saldo_awal: val('saldo_awal'), pemasukan: val('pemasukan'),
+    pengeluaran: val('pengeluaran'), saldo: val('saldo'), transCount: txCount
+  };
+}
+function kasMakeReport(sum, existing) {
+  if (!sum || typeof sum !== 'object') return null;
+  var inN = kasNumOrNull(sum.pemasukan), outN = kasNumOrNull(sum.pengeluaran);
+  var saN = kasNumOrNull(sum.saldo_awal), salN = kasNumOrNull(sum.saldo);
+  if (inN === null && outN === null && saN === null && salN === null) return null;
+  var periode = String(sum.periode || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  var ex = existing && typeof existing === 'object' ? existing : null;
+  var today = new Date().toISOString().slice(0, 10);
+  return {
+    nama: (ex && ex.nama) || (periode ? 'Laporan ' + periode : 'Laporan keuangan'),
+    diunggah: (ex && ex.diunggah) || today,
+    periode: periode,
+    baris: (ex && Number(ex.baris)) || Number(sum.transCount) || 0,
+    sumber: (ex && ex.sumber) || 'Ringkasan tersimpan',
+    pemasukan: inN === null ? null : Math.round(inN),
+    pengeluaran: outN === null ? null : Math.round(outN),
+    saldo_awal: saN === null ? null : Math.round(saN),
+    saldo: salN === null ? null : Math.round(salN)
+  };
+}
+/* Simpan periode lama yang datanya akan diganti periode baru. Ringkasan
+   agregat yang jumlahnya sudah sama dengan riwayat tidak digandakan. */
+function kasArchiveCurrent(arr, sum, incomingPeriode) {
+  arr = Array.isArray(arr) ? arr.slice() : [];
+  if (!sum) return arr;
+  var curKey = kasNormKey(sum.periode), inKey = kasNormKey(incomingPeriode);
+  if (curKey && inKey && curKey === inKey) return arr;
+  var idx = curKey ? kasLaporanFind(arr, 'p:' + curKey) : -1;
+  if (idx < 0) {
+    var s = kasLaporanSummary(arr), curIn = kasNumOrNull(sum.pemasukan), curOut = kasNumOrNull(sum.pengeluaran);
+    if (s.count > 0 && curIn !== null && curOut !== null &&
+      Math.abs(s.pemasukan - curIn) <= 1 && Math.abs(s.pengeluaran - curOut) <= 1) return arr;
+  }
+  var rec = kasMakeReport(sum, idx >= 0 ? arr[idx] : null);
+  return rec ? kasLaporanUpsert(arr, rec, false) : arr;
+}
+/* Pastikan ringkasan periode berjalan tercatat di riwayat; impor ulang
+   periode yang sama memperbarui baris yang ada agar total tidak dobel. */
+function kasSyncCurrent(arr, sum) {
+  arr = Array.isArray(arr) ? arr.slice() : [];
+  if (!sum) return arr;
+  var inN = kasNumOrNull(sum.pemasukan), outN = kasNumOrNull(sum.pengeluaran);
+  var saN = kasNumOrNull(sum.saldo_awal), salN = kasNumOrNull(sum.saldo);
+  if (inN === null && outN === null && saN === null && salN === null) return arr;
+  var key = kasNormKey(sum.periode);
+  var idx = key ? kasLaporanFind(arr, 'p:' + key) : -1;
+  if (idx >= 0) {
+    var rec = kasMakeReport(sum, arr[idx]);
+    return rec ? kasLaporanUpsert(arr, rec, false) : arr;
+  }
+  if (!key) {
+    if (arr.length && arr[0] && !kasNormKey(arr[0].periode)) {
+      var rec0 = kasMakeReport(sum, arr[0]);
+      if (rec0) { var copy = arr.slice(); copy[0] = rec0; return copy; }
+    }
+    if (!arr.length) {
+      var recU = kasMakeReport(sum, null);
+      return recU ? kasLaporanUpsert(arr, recU, true) : arr;
+    }
+    return arr;
+  }
+  var s = kasLaporanSummary(arr);
+  if (s.count > 0 && Math.abs(s.pemasukan - (inN || 0)) <= 1 && Math.abs(s.pengeluaran - (outN || 0)) <= 1) return arr;
+  var recN = kasMakeReport(sum, null);
+  return recN ? kasLaporanUpsert(arr, recN, true) : arr;
+}
 function excelPreviewHTML(res) {
   var stats = [
     ['Total pemasukan', rpKas(res.pemasukan)],
@@ -301,7 +417,8 @@ function kasDataBodyHTML(kind, arr) {
       return '<li class="kasdata-row"><span class="kd-main"><b>' + esc(String((m && m.bulan) || '').slice(0, 40) || 'Bulan') + '</b><small>Masuk ' + esc(rpKas(m && m.masuk)) + ' \u00b7 Keluar ' + esc(rpKas(m && m.keluar)) + '</small></span><button type="button" class="act d" data-act="kasrowdel" data-i="' + i + '" aria-label="Hapus baris">&times;</button></li>';
     });
   } else {
-    sum = '<div class="kasdata-sum"><span>' + arr.length + ' laporan tercatat</span></div>';
+    var lsum = kasLaporanSummary(arr);
+    sum = '<div class="kasdata-sum"><span>' + lsum.count + ' periode/laporan tercatat</span><span>Total masuk: <b>' + esc(rpKas(lsum.pemasukan)) + '</b></span><span>Total keluar: <b>' + esc(rpKas(lsum.pengeluaran)) + '</b></span></div>';
     rows = arr.slice(0, 12).map(function (r, i) {
       var meta = [r && r.diunggah ? kasDateLabel(r.diunggah) : '', r && r.periode ? String(r.periode).slice(0, 60) : '', r && r.baris ? (Number(r.baris) || 0) + ' baris' : ''].filter(Boolean).join(' \u00b7 ') || 'Rekaman impor';
       var amounts = [];
@@ -339,6 +456,12 @@ function readExcelInto(box, file) {
 function applyExcelToForm(box) {
   var res = box && box.__parsed; if (!res) return;
   var form = box.closest('form'); if (!form) return;
+  var arsipW = fieldWrap(form, 'laporan'), arsip = [];
+  if (arsipW) { try { arsip = JSON.parse($('.in', arsipW).value || '[]'); } catch (e) { arsip = []; } }
+  if (!Array.isArray(arsip)) arsip = [];
+  /* Periode lama pada formulir disimpan lebih dulu agar total keseluruhan
+     di situs publik tidak kehilangan data saat data periode baru diterapkan. */
+  arsip = kasArchiveCurrent(arsip, kasSummaryFromForm(form), res.periode || '');
   var setVal = function (k, v) {
     var w = fieldWrap(form, k), el = w && $('.in', w);
     if (el) el.value = (v === null || v === undefined) ? '' : String(v);
@@ -350,9 +473,6 @@ function applyExcelToForm(box) {
   setVal('saldo', res.saldo);
   setKasData(form, 'transaksi', res.transaksi || []);
   setKasData(form, 'arus_kas', res.arus_kas || []);
-  var arsipW = fieldWrap(form, 'laporan'), arsip = [];
-  if (arsipW) { try { arsip = JSON.parse($('.in', arsipW).value || '[]'); } catch (e) { arsip = []; } }
-  if (!Array.isArray(arsip)) arsip = [];
   var rec = {
     nama: String(res.fileName || 'Laporan Excel').slice(0, 120),
     diunggah: new Date().toISOString().slice(0, 10),
@@ -364,7 +484,7 @@ function applyExcelToForm(box) {
     saldo_awal: res.saldo_awal === null || res.saldo_awal === undefined ? null : Math.round(res.saldo_awal),
     saldo: res.saldo === null || res.saldo === undefined ? null : Math.round(res.saldo)
   };
-  arsip = [rec].concat(arsip).slice(0, 12);
+  arsip = kasLaporanUpsert(arsip, rec, true);
   setKasData(form, 'laporan', arsip);
   S.dirty = true;
   var input = $('.xls-file', box); if (input) input.value = '';
@@ -1483,6 +1603,27 @@ function viewSet(key) {
       d.slots = adRows;
       if (d.client && !/^ca-pub-\d{16}$/.test(d.client)) return toast('Publisher ID AdSense harus berformat ca-pub- diikuti 16 digit.', 1);
       if (adRows.some(function (slot) { return slot.active && slot.mode === 'Google AdSense'; }) && !/^ca-pub-\d{16}$/.test(d.client || '')) return toast('Isi Publisher ID AdSense sebelum mengaktifkan slot AdSense.', 1);
+    }
+    if (key === 'kas') {
+      var arsip = Array.isArray(d.laporan) ? d.laporan.slice() : [];
+      var oldIn = kasNumOrNull(data.pemasukan), oldOut = kasNumOrNull(data.pengeluaran);
+      var oldSa = kasNumOrNull(data.saldo_awal), oldSal = kasNumOrNull(data.saldo);
+      if (kasNormKey(data.periode) !== kasNormKey(d.periode) &&
+        (oldIn !== null || oldOut !== null || oldSa !== null || oldSal !== null)) {
+        var oldIdx = kasNormKey(data.periode) ? kasLaporanFind(arsip, 'p:' + kasNormKey(data.periode)) : -1;
+        var oldRec = kasMakeReport({
+          periode: data.periode, pemasukan: oldIn, pengeluaran: oldOut,
+          saldo_awal: oldSa, saldo: oldSal,
+          transCount: Array.isArray(data.transaksi) ? data.transaksi.length : 0
+        }, oldIdx >= 0 ? arsip[oldIdx] : null);
+        if (oldRec) arsip = kasLaporanUpsert(arsip, oldRec, false);
+      }
+      arsip = kasSyncCurrent(arsip, {
+        periode: d.periode, pemasukan: d.pemasukan, pengeluaran: d.pengeluaran,
+        saldo_awal: d.saldo_awal, saldo: d.saldo,
+        transCount: Array.isArray(d.transaksi) ? d.transaksi.length : 0
+      });
+      d.laporan = arsip;
     }
     if (key === 'taksonomi') {
       var rows = (d.subkategori || []).filter(function (row) { return String((row && row.kategori) || '').trim() || String((row && row.daftar) || '').trim(); });
